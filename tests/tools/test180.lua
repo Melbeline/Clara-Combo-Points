@@ -99,17 +99,24 @@ function Pins:AddMinimapIconMap(ref, icon, map, x, y, parent, edge) added[#added
 function Pins:RemoveMinimapIcon(ref, icon) removed[#removed + 1] = icon end
 local where = { party1 = { 100, 200, 0, 1 }, party2 = { 300, 400, 0, 1 } }
 function UnitPosition(u) local w = where[u] if w then return w[1], w[2], w[3], w[4] end end
-local members = { party1 = "MAGE", party2 = "PRIEST" }
+local members = { party1 = "SHAMAN", party2 = "PRIEST" }
 local oldExists, oldClass = UnitExists, UnitClass
 UnitExists = function(u) return members[u] ~= nil or oldExists(u) end
 UnitClass = function(u) if members[u] then return members[u], members[u] end return oldClass(u) end
 function UnitIsConnected(u) return members[u] ~= nil end
-RAID_CLASS_COLORS = { MAGE = { r = .25, g = .78, b = .92 }, PRIEST = { r = 1, g = 1, b = 1 } }
+-- (WoW Forever's shaman: blue, as the game's own colors give it)
+function GetClassColor(class) if class == "SHAMAN" then return 0, .44, .87 end return 1, 1, 1 end
+C_Texture = C_Texture or {}
+local oldAtlasInfo = C_Texture.GetAtlasInfo
+C_Texture.GetAtlasInfo = function(name) if name == "WhiteCircle-RaidBlips" or name == "WhiteDotCircle-RaidBlips" then return {} end return oldAtlasInfo and oldAtlasInfo(name) end
 S.group = "party"
 ns.MapGroupDots()
 local d1, d2 = ns.MapGroupDotOf("party1"), ns.MapGroupDotOf("party2")
 check(d1 and d2 and #added == 2 and added[1][1] == "world" and added[1][4] == 200 and added[1][5] == 100, "a dot for each, at their world place")
 check(d1:GetFrameLevel() == 2500 and d2:GetFrameLevel() == 2500, "above Questie's minimap icons (2077): 2500 (" .. d1:GetFrameLevel() .. ")")
+check(d1.fill._atlas == "WhiteCircle-RaidBlips" and d1.fill._vc[1] == 0 and d1.fill._vc[2] == .44 and d1.fill._vc[3] == .87,
+  "the game's own circle, the shaman in the game's blue (not darkened)")
+check(d2.fill._atlas == "WhiteCircle-RaidBlips" and d2.fill._vc[1] == 1 and d2.fill._vc[3] == 1, "the priest in white")
 ns.MapGroupDots()
 check(#added == 2, "not moved: not given again")
 where.party1 = { 110, 200, 0, 1 }
