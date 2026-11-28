@@ -8,7 +8,8 @@
 -- Also, each with its box: the same message from the same player again within a time (a minute by default; its slider,
 -- or its box: 30, 30s, 5m; seconds or minutes with its button), the copies hidden, the
 -- lines in Cyrillic, the lines in Chinese. Public channels, say, yell and emotes always; whispers (on by default),
--- group, raid, guild and communities each with its own box.
+-- group, raid and guild each with its own box. Not the communities' channels: the game gives their messages as
+-- protected strings no addon can read.
 -- Its window, from the button under the chat's channel button (right-click: the blacklist turned off or on): a box to
 -- write in, the eight raid symbols to put in it, the list (each word with its box, its count of lines hidden, a click
 -- to change it, its cross to take it out), the options, and the lines hidden lately (a click: the line to copy).
@@ -63,7 +64,7 @@ local LEET = { ["0"] = "o", ["1"] = "i", ["3"] = "e", ["4"] = "a", ["5"] = "s", 
 
 ---------------------------------------------------------------------------
 -- The settings: { words = { { text, variants, inword, off, hits } }, repeats, cyrillic, chinese, whisper (false: not
--- filtered), party, raid, guild, communities, off }
+-- filtered), party, raid, guild, off }
 ---------------------------------------------------------------------------
 local function Store()
   local sv = ns.sv
@@ -72,8 +73,9 @@ local function Store()
   local s = sv.chatFilter
   if type(s.words) ~= "table" then s.words = {} end
   if s.group then -- (the first version's one box for all of them)
-    s.party, s.raid, s.guild, s.communities, s.group = true, true, true, true, nil
+    s.party, s.raid, s.guild, s.group = true, true, true, nil
   end
+  s.communities = nil -- (no longer filtered)
   return s
 end
 ns.ChatFilterStore = Store -- (for the tests)
@@ -197,7 +199,7 @@ local SCOPE = { CHAT_MSG_CHANNEL = "public", CHAT_MSG_SAY = "public", CHAT_MSG_Y
   CHAT_MSG_TEXT_EMOTE = "public", CHAT_MSG_WHISPER = "whisper",
   CHAT_MSG_PARTY = "party", CHAT_MSG_PARTY_LEADER = "party", CHAT_MSG_INSTANCE_CHAT = "party", CHAT_MSG_INSTANCE_CHAT_LEADER = "party",
   CHAT_MSG_RAID = "raid", CHAT_MSG_RAID_LEADER = "raid", CHAT_MSG_RAID_WARNING = "raid",
-  CHAT_MSG_GUILD = "guild", CHAT_MSG_OFFICER = "guild", CHAT_MSG_COMMUNITIES_CHANNEL = "communities" }
+  CHAT_MSG_GUILD = "guild", CHAT_MSG_OFFICER = "guild" }
 local function Covered(s, event)
   local scope = SCOPE[event]
   if scope == "public" then return true end
@@ -275,20 +277,9 @@ local function Decide(event, message, author, flags, guid)
 end
 ns.ChatFilterDecide = Decide -- (for the tests)
 
--- A community's message can come protected (a Battle.net string no addon can read): its text from the community's own
--- record of the line being shown (the game's, for this very event)
-local function CommunityText(message)
-  if not (C_Club and C_Club.GetInfoFromLastCommunityChatLine) then return message end
-  local ok, info = pcall(C_Club.GetInfoFromLastCommunityChatLine)
-  local text = ok and type(info) == "table" and info.content or nil
-  if type(text) == "string" and Plain(text) and text ~= "" and not text:find("|K", 1, true) then return text end
-  return message
-end
-
 local function Filter(_, event, message, author, _, channel, _, flags, _, _, _, _, lineID, guid)
   if not (Plain(message) and Plain(author) and Plain(lineID)) or type(message) ~= "string" then return false end
   if lineID ~= 0 and lineID == last.id and event == last.event then return last.result end
-  if event == "CHAT_MSG_COMMUNITIES_CHANNEL" and message:find("|K", 1, true) then message = CommunityText(message) end
   local why = Decide(event, message, author, Plain(flags) and flags or nil, Plain(guid) and guid or nil)
   last.id, last.event, last.result = lineID, event, why ~= nil
   if why then
@@ -692,7 +683,6 @@ local function Build()
   win.optParty = Scope("party", L.CF_PARTY, 142)
   win.optRaid = Scope("raid", L.CF_RAID, 232)
   win.optGuild = Scope("guild", L.CF_GUILD, 314)
-  win.optCommunities = Scope("communities", L.CF_COMMUNITIES, 396)
 
   -- the foot: the lines hidden lately (a click: to copy), the blacklist on or off at the right
   local recent = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
