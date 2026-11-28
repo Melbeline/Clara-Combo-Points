@@ -10,7 +10,8 @@
 -- table of sizes untouched.
 -- The minimap: the game draws the members' dots inside the minimap's own drawing, under every icon an addon puts on
 -- it (Questie's, through HereBeDragons, from 2016 up), and nothing lets an addon raise them. So a dot of Clara's is put
--- on each member there (in their class's color, the game's dot's size), by HereBeDragons as it puts Questie's, above
+-- on each member there (the game's own: its white circle, WhiteCircle-RaidBlips, the one with a dot for your raid
+-- group's, in the class's color the game gives it), by HereBeDragons as it puts Questie's, above
 -- every icon of the minimap; gone when the member leaves, is out of reach (the minimap's edge) or out of the world.
 -- Only with HereBeDragons loaded (Questie, GatherMate, TomTom...): without it nothing covers the game's dots. No mouse
 -- on them (the game's tooltip of the dot under the mouse stays).
@@ -110,8 +111,10 @@ end
 ---------------------------------------------------------------------------
 -- The minimap's dots
 ---------------------------------------------------------------------------
-local REF, DOT, EVERY = "ClaraMapGroup", 12, 0.2
+local REF, DOT, EVERY = "ClaraMapGroup", 13, 0.2
+local CIRCLE, CIRCLE_DOT = "WhiteCircle-RaidBlips", "WhiteDotCircle-RaidBlips" -- (the game's, as its map draws the members)
 local HBD, Pins
+local Look
 local dots, placed = {}, {} -- (unit: its dot; its last place given, not given again while the same)
 local level, levelAt = FLOOR + 100, -100
 
@@ -128,14 +131,8 @@ local function Dot(unit)
   dot = CreateFrame("Frame", nil, Minimap)
   dot:SetSize(DOT, DOT)
   dot:EnableMouse(false)
-  dot.edge = dot:CreateTexture(nil, "ARTWORK")
-  dot.edge:SetAllPoints()
-  dot.edge:SetTexture("Interface\\COMMON\\Indicator-Gray")
-  dot.edge:SetVertexColor(0, 0, 0, 1)
   dot.fill = dot:CreateTexture(nil, "OVERLAY")
-  dot.fill:SetPoint("CENTER")
-  dot.fill:SetSize(DOT - 3, DOT - 3)
-  dot.fill:SetTexture("Interface\\COMMON\\Indicator-Gray")
+  dot.fill:SetAllPoints()
   dot:Hide()
   dots[unit] = dot
   return dot
@@ -185,6 +182,36 @@ local function Where(unit)
   return "map", mapID, px, py
 end
 
+-- The game's look for a member: its white circle (with a dot: your own group's, in a raid), in their class's color
+local function HasAtlas(name)
+  return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
+end
+local function ClassColor(unit)
+  local _, class = UnitClass(unit)
+  if not Plain(class) or not class then return 1, 1, 1 end
+  if GetClassColor then
+    local ok, r, g, b = pcall(GetClassColor, class)
+    if ok and type(r) == "number" and Plain(r) then return r, g, b end
+  end
+  local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+  if c then return c.r, c.g, c.b end
+  return 1, 1, 1
+end
+Look = function(dot, unit)
+  local atlas = CIRCLE
+  if IsInRaid and IsInRaid() and UnitInSubgroup and UnitInSubgroup(unit) then atlas = CIRCLE_DOT end
+  if dot.atlas ~= atlas then
+    dot.atlas = atlas
+    if HasAtlas(atlas) then
+      dot.fill:SetAtlas(atlas)
+    else -- (the game without it: a plain white round)
+      dot.fill:SetTexture("Interface\\Buttons\\WHITE8X8")
+      if dot.fill.SetMask then dot.fill:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+    end
+  end
+  dot.fill:SetVertexColor(ClassColor(unit))
+end
+
 local function Members()
   local list = {}
   if IsInRaid and IsInRaid() then
@@ -205,9 +232,7 @@ local function UpdateDots()
       if kind then
         seen[unit] = true
         local dot = Dot(unit)
-        local _, class = UnitClass(unit)
-        local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-        dot.fill:SetVertexColor(c and c.r or 0.4, c and c.g or 0.6, c and c.b or 1, 1)
+        Look(dot, unit)
         local last = placed[unit]
         if not last or last.kind ~= kind or last.where ~= where or math.abs(last.x - x) > 1e-4 or math.abs(last.y - y) > 1e-4 then
           local ok
