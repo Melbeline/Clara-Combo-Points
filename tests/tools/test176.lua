@@ -122,20 +122,10 @@ check(copied == "[19:46:37] [Party] [40] [Lia Moon]: re", "the right click: " ..
 copied = nil
 ns.ChatLookClicked(nil, k2, "", "LeftButton", cf)
 check(copied == "[19:46:37] [Party] [40] [Lia Moon]: re", "a click on the head (the same link): the same line")
-out("== a community's line, its message protected in the chat: read from the community")
-local COMM = "|Haddon:ClaraComboPoints:line:zz-1|h[12:39:07]|h |Hchannel:channel:1|h[1. L2P]|h |cffb8b8b8[40]|r |HplayerCommunity:Charlotte Moon-Forever:42:1:1700:55|h[Charlotte Moon]|h: |Km12|k"
-shown = { COMM }
-local asked
-C_Club = C_Club or {}
-C_Club.GetMessageInfo = function(club, stream, id) asked = { club, stream, id.epoch, id.position } return { content = "test" } end
-copied = nil
-ns.ChatLookClicked(nil, "addon:ClaraComboPoints:line:zz-1", "", "RightButton", cf)
-check(copied == "[12:39:07] [1. L2P] [40] [Charlotte Moon]: test", "the message from the community: " .. tostring(copied))
-check(asked and asked[1] == "42" and asked[2] == "1" and asked[3] == 1700 and asked[4] == 55, "asked by the line's link (club, stream, message)")
-C_Club.GetMessageInfo = function() return nil end
-copied = nil
-ns.ChatLookClicked(nil, "addon:ClaraComboPoints:line:zz-1", "", "RightButton", cf)
-check(copied and copied:find("|Km12|k", 1, true), "not found: the line as it is (the box shows the protected part as ?)")
+out("== a community's channel: its level and head, no copy (its messages protected by the game)")
+local COMM = "[12:39:07] |Hchannel:channel:1|h[1. L2P]|h |HplayerCommunity:Lia-Forever:42:1:1700:55|h[Lia Moon]|h: |Km12|k"
+local oc = ns.ChatLookBuild(COMM, args, frame, "CHAT_MSG_COMMUNITIES_CHANNEL")
+check(oc and oc:find("[40]", 1, true) and oc:find("|A:raceicon", 1, true) and not oc:find("|Haddon:", 1, true), "the level and the head, nothing clickable: " .. tostring(oc))
 shown = { ns.ChatLookBuild(LINE, args, frame) }
 copied = nil
 ns.ChatLookClicked(nil, "addon:Other:x", "x", "LeftButton", cf)
