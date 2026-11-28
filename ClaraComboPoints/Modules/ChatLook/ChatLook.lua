@@ -209,7 +209,7 @@ local function PratLevels()
   return profile ~= nil and profile.level == true
 end
 
-local function Build(text, eventArgs, frame)
+local function Build(text, eventArgs, frame, event)
   local guid, sender = eventArgs[12], eventArgs[2]
   if not (Plain(guid) and type(guid) == "string" and guid:find("^Player%-")) then return nil end
   local s, e = text:find("|Hplayer[^:]*:[^|]*|h.-|h")
@@ -219,7 +219,8 @@ local function Build(text, eventArgs, frame)
     local ok, _, _, _, r, x, _, _, lv = pcall(GetPlayerInfoByGUID, guid)
     if ok then race, sex, gameLevel = r, x, lv end
   end
-  local copy = On("copy")
+  -- (not on a community's channel: the game gives its messages as protected strings, which no addon can read nor copy)
+  local copy = On("copy") and event ~= "CHAT_MSG_COMMUNITIES_CHANNEL"
   local key
   if copy then
     serial = serial + 1
@@ -253,10 +254,10 @@ end
 ns.ChatLookBuild = Build -- (for the tests)
 
 -- After the game's AddMessage: the line just put in the window, if it is this event's
-local function Apply(frame, entry, eventArgs)
+local function Apply(frame, entry, eventArgs, event)
   local text = entry.message
   if not (Plain(text) and type(text) == "string") then return end
-  local ok, out = pcall(Build, text, eventArgs, frame)
+  local ok, out = pcall(Build, text, eventArgs, frame, event)
   if ok and type(out) == "string" and out ~= text then
     entry.message = out
     if frame.MarkDisplayDirty then frame:MarkDisplayDirty() end
@@ -271,7 +272,7 @@ runner:SetScript("OnUpdate", function(self)
   self:Hide()
   local q = queue
   queue = {}
-  for _, item in ipairs(q) do Apply(item[1], item[2], item[3]) end
+  for _, item in ipairs(q) do Apply(item[1], item[2], item[3], item[4]) end
 end)
 local function Later()
   return ns.PratModule ~= nil and ns.PratModule("Timestamps") ~= nil
@@ -288,11 +289,11 @@ local function After(frame, text, _, _, _, _, _, _, event, eventArgs)
   local extra = entry.extraData
   if not (type(extra) == "table" and extra[5] == eventArgs and extra[4] == event) then return end
   if Later() then
-    queue[#queue + 1] = { frame, entry, eventArgs }
+    queue[#queue + 1] = { frame, entry, eventArgs, event }
     runner:Show()
     return
   end
-  Apply(frame, entry, eventArgs)
+  Apply(frame, entry, eventArgs, event)
 end
 ns.ChatLookAfter = After -- (for the tests)
 
@@ -327,42 +328,10 @@ local function Find(link, frame)
     end
   end
 end
--- A community's line: its message can be protected in the chat (a Battle.net string, which no addon can read nor a text
--- box show: "?" in the copy box). Read instead from the community's own record of it, which the line's link names (its
--- club, stream and message: the game's own way to that message, as its menu for the line does).
-local function CommunityText(msg)
-  if not (C_Club and C_Club.GetMessageInfo) then return nil end
-  local club, stream, epoch, position = msg:match("|HplayerCommunity:[^:|]*:([^:|]+):([^:|]+):([^:|]+):([^:|]+)|h")
-  if not club then
-    club, stream, epoch, position = msg:match("|HBNplayerCommunity:[^:|]*:[^:|]*:([^:|]+):([^:|]+):([^:|]+):([^:|]+)|h")
-  end
-  if not club then return nil end
-  local ok, info = pcall(C_Club.GetMessageInfo, club, stream, { epoch = tonumber(epoch), position = tonumber(position) })
-  local text = ok and type(info) == "table" and info.content or nil
-  if type(text) ~= "string" or issecret(text) or text == "" or text:find("|K", 1, true) then return nil end
-  return text
-end
-
--- The line, its protected message (after the sender's name) given its text from the community, when it can be read
-local function Readable(msg)
-  if not msg:find("|K", 1, true) then return msg, nil end
-  local text = CommunityText(msg)
-  if not text then return msg, "protected" end
-  local _, e = msg:find("|H[Bb]?[Nn]?player[^|]*|h.-|h")
-  if not e then return msg, "protected" end
-  local before, after = msg:sub(1, e), msg:sub(e + 1)
-  local n
-  after, n = after:gsub("|K.-|k", function() return text end, 1)
-  return before .. after, n > 0 and "from the community" or "protected"
-end
-
 local function Clicked(_, link, _, _, frame)
   if type(link) ~= "string" or link:sub(1, #LINK) ~= LINK then return end
   local msg = Find(link, frame)
-  if not msg or not ns.ShowCopyBox then return end
-  local line, how = Readable(msg)
-  ns.ShowCopyBox(PlainLine(line), msg)
-  if how and ns.lastCopy then ns.lastCopy.message = how end
+  if msg and ns.ShowCopyBox then ns.ShowCopyBox(PlainLine(msg), msg) end
 end
 ns.ChatLookClicked = Clicked -- (for the tests)
 if EventRegistry and EventRegistry.RegisterCallback then
