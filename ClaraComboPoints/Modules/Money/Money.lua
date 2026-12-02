@@ -66,13 +66,36 @@ function G.Clean(db)
   for key, rec in pairs(type(db.chars) == "table" and db.chars or {}) do
     if type(key) == "string" then out.chars[key] = CleanChar(rec) end
   end
+  -- Records kept by the first name alone ("Lia-Realm", earlier versions): under the whole name now ("Lia Moon-Realm"),
+  -- the newer kept where both are; the order lists follow
+  local moved = {}
+  for key, rec in pairs(out.chars) do
+    if rec.s and key == rec.n .. "-" .. rec.r then
+      local whole = rec.n .. " " .. rec.s .. "-" .. rec.r
+      local there = out.chars[whole]
+      if not there or (there.at or 0) < (rec.at or 0) then moved[whole] = rec end
+      moved[key] = false
+    end
+  end
+  for key, rec in pairs(moved) do
+    if rec then out.chars[key] = rec else out.chars[key] = nil end
+  end
   for key, at in pairs(type(db.gone) == "table" and db.gone or {}) do
     if type(key) == "string" and type(at) == "number" and not out.chars[key] then out.gone[key] = at end
   end
   for id, list in pairs(type(db.order) == "table" and db.order or {}) do
     if type(id) == "string" and type(list) == "table" then
       local keep = {}
-      for _, key in ipairs(list) do if type(key) == "string" then keep[#keep + 1] = key end end
+      for _, key in ipairs(list) do
+        if type(key) == "string" then
+          if out.chars[key] == nil and moved[key] == false then -- (moved under the whole name: its place kept)
+            for whole, rec in pairs(out.chars) do
+              if rec.n and rec.s and key == rec.n .. "-" .. rec.r and whole == rec.n .. " " .. rec.s .. "-" .. rec.r then key = whole break end
+            end
+          end
+          keep[#keep + 1] = key
+        end
+      end
       out.order[id] = keep
     end
   end
@@ -128,15 +151,6 @@ ns:SetQolOpener("money", function() if G.Toggle then G.Toggle(true) end end)
 if not runs then return end
 ns.Money = G
 
--- This character, as it is now
-local function Me()
-  local name = UnitName("player")
-  if type(name) ~= "string" then return nil end
-  local realm = GetNormalizedRealmName and GetNormalizedRealmName() or (GetRealmName and GetRealmName() or ""):gsub("%s", "")
-  return name .. "-" .. (realm or ""), name, realm or ""
-end
-G.Me = Me
-
 -- This character's surname (WoW Forever: "First Surname"), or nil
 local function Surname()
   if not UnitNameUnmodified then return nil end
@@ -144,6 +158,23 @@ local function Surname()
   if not ok or type(surname) ~= "string" or issecretvalue(surname) or surname == "" then return nil end
   return surname
 end
+
+-- A character's key: its whole name ("First Surname") and realm. WoW Forever gives the first name alone (UnitName), and
+-- two characters can share it on a realm (Lia Moon, Lia Love): keyed by the first name alone, the second took the
+-- first's record (its profession cooldowns showed under the other's name).
+local function KeyFor(name, surname, realm)
+  return name .. ((surname and surname ~= "") and (" " .. surname) or "") .. "-" .. (realm or "")
+end
+G.KeyFor = KeyFor
+
+-- This character, as it is now
+local function Me()
+  local name = UnitName("player")
+  if type(name) ~= "string" then return nil end
+  local realm = GetNormalizedRealmName and GetNormalizedRealmName() or (GetRealmName and GetRealmName() or ""):gsub("%s", "")
+  return KeyFor(name, Surname(), realm or ""), name, realm or ""
+end
+G.Me = Me
 
 local function Record()
   if not G.db then return end
@@ -154,7 +185,23 @@ local function Record()
   local _, class = UnitClass("player")
   local surname = Surname()
   local old = G.db.chars[key]
-  if old and old.m == money and old.l == level and old.c == class and old.a == G.db.me and old.s == surname then return end
+  -- Its record kept by the first name alone ("Lia-Realm"), made before surnames were kept: under the whole name now.
+  -- Only this character's (this account's, its class, a level not above its own): another character of that first
+  -- name (another account's, a twin of another surname) keeps its own.
+  local plain, moved = name .. "-" .. realm, false
+  if not old and plain ~= key then
+    local was = G.db.chars[plain]
+    if was and not was.s and was.a == G.db.me and was.c == class and (was.l or 0) <= (level or 0) then
+      old, moved = was, true
+      G.db.chars[plain] = nil
+      G.db.gone[plain] = time()
+      if G.Touched then G.Touched("g", plain) end
+      for _, list in pairs(G.db.order) do
+        for i, k in ipairs(list) do if k == plain then list[i] = key end end
+      end
+    end
+  end
+  if not moved and old and old.m == money and old.l == level and old.c == class and old.a == G.db.me and old.s == surname then return end
   G.db.chars[key] = { n = name, s = surname, r = realm, c = class, l = level, m = money, a = G.db.me, t = old and old.t or nil,
     at = time() }
   G.db.gone[key] = nil
@@ -211,6 +258,25 @@ end
 
 -- A character's whole name: "First Surname" (the first name alone for a record made before surnames were kept)
 function G.FullName(rec) return rec.s and (rec.n .. " " .. rec.s) or rec.n end
+
+-- A character named as the game's senders and Clara's other modules name it, by its first name and realm ("Lia-Realm"):
+-- its record and key in the gold tracker. Two characters of that first name (Lia Moon, Lia Love): this account's
+-- when here is set, else none (which one cannot be told).
+function G.ByPlain(plain, here)
+  if not (G.db and type(plain) == "string") then return nil end
+  local rec = G.db.chars[plain]
+  if rec then return rec, plain end
+  local found, foundKey, n = nil, nil, 0
+  for key, r in pairs(G.db.chars) do
+    if r.n and (r.n .. "-" .. (r.r or "")) == plain then
+      if here and r.a == G.db.me then return r, key end
+      n = n + 1
+      found, foundKey = r, key
+    end
+  end
+  if n == 1 then return found, foundKey end
+  return nil
+end
 
 function G.Total(id)
   local sum = 0
