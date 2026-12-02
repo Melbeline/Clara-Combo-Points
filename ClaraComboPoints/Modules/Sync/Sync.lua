@@ -430,8 +430,10 @@ local function Push(text, chatType, target)
 end
 
 local msgCount = 0
+local Peers -- (below)
 -- A message, signed with the key and cut in parts; to: a character (whispered), or everyone (the hidden channel:
--- never the group, whose addons could read it); unsigned: the key itself, whispered
+-- never the group, whose addons could read it, and whispered to the player's characters online the channel does not
+-- reach: Peers, below); unsigned: the key itself, whispered
 local function Send(msg, to, unsigned)
   local payload = ns.Encode64(ns.Serialize(msg))
   local text = (unsigned and "------" or Hex(Hash(sdb.key .. payload))) .. payload
@@ -444,6 +446,7 @@ local function Send(msg, to, unsigned)
       Push(part, "WHISPER", to)
     else
       if channelId then Push(part, "CHANNEL", tostring(channelId)) end
+      for _, peer in ipairs(Peers and Peers() or {}) do Push(part, "WHISPER", peer) end
     end
   end
 end
@@ -486,6 +489,26 @@ S.Trusted = Trusted
 ---------------------------------------------------------------------------
 -- The channel: its name from the key; hidden from the chat
 ---------------------------------------------------------------------------
+-- The player's characters on their other accounts, online (the friends list's checks say so: AltFriends.lua) and not
+-- heard on the hidden channel lately: whispered to. WoW Forever's realm is many servers: a channel may not reach a
+-- character on another one, a whisper does; without this, a change went over only with the files, after a logout.
+S.heardOn = {} -- character -> "CHANNEL" or "WHISPER": how it was heard last
+function Peers()
+  local list, AF = {}, ns.AltFriends
+  if not (AF and AF.Online and Gd and Gd.db and Gd.db.chars) then return list end
+  for _, rec in pairs(Gd.db.chars) do
+    if type(rec) == "table" and rec.n and rec.a and rec.a ~= Gd.db.me and OwnAccount(rec.a) then
+      local whole = Gd.FullName and Gd.FullName(rec) or rec.n
+      local plain = rec.n .. "-" .. (rec.r or "")
+      local heard = S.seen[plain]
+      local byChannel = channelId and S.heardOn[plain] == "CHANNEL" and heard and GetTime() - heard < S.PRESENT
+      if not byChannel and (rec.r or "") == (realm or "") and AF.Online(whole) then list[#list + 1] = whole end
+    end
+  end
+  return list
+end
+S.Peers = Peers
+
 local function ChannelName(key) return "ClaraSync" .. Hex(Hash(key)) end
 
 local joinTries, settleWaits = 0, 0
@@ -656,6 +679,7 @@ local function Handle(sender, chatType, text)
   end
   local was = S.seen[key]
   S.seen[key] = GetTime()
+  S.heardOn[key] = chatType
   if not was or GetTime() - was > S.PRESENT then S.Presence(key, true) end
   if msg.t == "H" then
     OnHello(key, msg)
@@ -919,8 +943,24 @@ function S.Status()
   local trusted = 0 -- (the player's own accounts known: this one and those the script brought)
   for id in pairs(sdb.own) do if not (Gd and Gd.db and Gd.db.me == id) then trusted = trusted + 1 end end
   if Gd and Gd.db and Gd.db.me then trusted = trusted + 1 end
-  return { on = S.On(), channel = channelId ~= nil, online = online, trusted = trusted, key = myKey and Hex(Hash(myKey)) }
+  return { on = S.On(), channel = channelId ~= nil, online = online, trusted = trusted, key = myKey and Hex(Hash(myKey)),
+    peers = #Peers() }
 end
+
+-- The player's characters online the channel does not reach: greeted (whispered) as they are found online, again
+-- every few minutes at most; their answers come back the same way
+local peerGreeted = {}
+C_Timer.NewTicker(20, function()
+  if not (S.On() and sdb and myKey) then return end
+  for _, peer in ipairs(Peers()) do
+    local last = peerGreeted[peer]
+    if not last or GetTime() - last > 300 then
+      peerGreeted[peer] = GetTime()
+      Hello(peer)
+    end
+  end
+end)
+S.PeerGreeted = peerGreeted -- (for the tests)
 
 local login = CreateFrame("Frame")
 login:RegisterEvent("PLAYER_LOGIN")

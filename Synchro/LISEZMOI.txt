@@ -29,6 +29,8 @@ Deux moyens, qui se complètent :
   1. En jeu, en direct : tes personnages connectés en même temps s'envoient leurs changements
      au fil de l'eau (par ton groupe et un canal caché ; même royaume et même faction).
      Rien à installer : c'est dans l'addon.
+     Si le canal caché ne relie pas tes comptes (ils sont sur des serveurs différents du royaume),
+     Clara chuchote ses changements à tes personnages qu'il sait connectés.
   2. Entre deux sessions : ce script Windows. Quand WoW enregistre le fichier d'un compte
      (déconnexion, /reload, fermeture du jeu), il en passe une copie aux autres comptes.
      Ils la prennent à leur prochaine connexion. L'entrée la plus récente gagne, entrée par
