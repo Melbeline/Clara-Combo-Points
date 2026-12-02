@@ -2548,6 +2548,8 @@ SlashCmdList.CLARACOMBOPOINTS = function(msg)
   elseif cmd == "hunt" then
     ns:SetScanHunt(raw)
     Print(raw ~= "" and L.SCAN_HUNT_SET:format(raw) or L.SCAN_HUNT_CLEARED)
+  elseif cmd == "net" and ns.NetWatch then
+    for _, line in ipairs(ns.NetWatch.Lines()) do Print(line) end
   elseif cmd == "sync" and (arg == "restore" or arg == "retablir" or arg == "rétablir") and ns.Money and ns.Money.Undrop then
     Print(L.SYNC_RESTORED:format(ns.Money.Undrop()))
   elseif cmd == "sync" and ns.Sync and ns.Sync.db then
