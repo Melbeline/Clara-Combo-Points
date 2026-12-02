@@ -39,7 +39,10 @@ end
 ---------------------------------------------------------------------------
 -- The characters and their banks
 ---------------------------------------------------------------------------
-local function Me() return C.me end
+local function Me()
+  if not C.me and C.Identify and C.db then C.Identify() end
+  return C.me
+end
 
 -- A character's whole name ("First Surname"): as kept with its bank, else as the gold tracker knows it, else from its key
 local function NameOf(key)
@@ -106,9 +109,12 @@ local frame, search, dropdown, seenText, bagText
 local buttons, bagButtons, pageTabs = {}, {}, {}
 local state = { who = nil, bank = "char", page = 1 }
 
+-- The character shown: the one picked, else this one, else the first whose bank was seen
+local function Who() return state.who or Me() or Characters()[1] end
+
 local function CurrentView()
   if state.bank == "account" then return C.db.accountView end
-  local c = C.db.chars[state.who or Me() or ""]
+  local c = C.db.chars[Who() or ""]
   return c and c.view
 end
 
@@ -187,7 +193,7 @@ local function LayTabs()
       last = tab
     end
   end
-  local c = C.db.chars[state.who or Me() or ""]
+  local c = C.db.chars[Who() or ""]
   Add("char", c and c.view)
   if C.db.accountView then Add("account", C.db.accountView) end
   for i = n + 1, #pageTabs do pageTabs[i]:Hide() end
@@ -224,7 +230,7 @@ Refresh = function()
     b:SetShown(state.bank == "char")
   end
   bagText:SetShown(state.bank == "char")
-  local name = state.bank == "account" and L.BV_ACCOUNT or L.BV_TITLE:format(NameOf(state.who or Me() or "?"))
+  local name = state.bank == "account" and L.BV_ACCOUNT or L.BV_TITLE:format(Who() and NameOf(Who()) or (UnitName("player") or "?"))
   if frame.SetTitle then frame:SetTitle(name) end
   local ago = Ago(view and view.at)
   if not view then
@@ -235,9 +241,9 @@ Refresh = function()
     seenText:SetText(L.BV_SEEN:format(ago or "?"))
   end
   if dropdown and dropdown.SetText then
-    local who = state.who or Me()
+    local who = Who()
     local c = C.db.chars[who or ""]
-    dropdown:SetText(("|c%s%s|r"):format(ClassHex(c and c.class), NameOf(who or "?")))
+    dropdown:SetText(("|c%s%s|r"):format(ClassHex(c and c.class), who and NameOf(who) or (UnitName("player") or "?")))
   end
   LayTabs()
 end
@@ -341,7 +347,7 @@ local function Build()
       for _, key in ipairs(Characters()) do
         local c = C.db.chars[key]
         local label = ("|c%s%s|r"):format(ClassHex(c and c.class), NameOf(key))
-        root:CreateRadio(label, function() return (state.who or Me()) == key end, function()
+        root:CreateRadio(label, function() return Who() == key end, function()
           state.who, state.bank, state.page = key, "char", 1
           Refresh()
         end, key)

@@ -349,6 +349,30 @@ local function ViewOf(list, tabIndex)
 end
 C.ViewOf = ViewOf -- (for the tests)
 
+-- What the bank reading knows, for /cl souris: this character, the banks seen, the bank's tabs as the game tells them
+function C.BankReport()
+  local seen, names = 0, {}
+  for key, c in pairs(db and db.chars or {}) do
+    if type(c) == "table" and c.view then
+      seen = seen + 1
+      local n = 0
+      for _, x in ipairs(c.view.t or {}) do n = n + x end
+      if #names < 6 then names[#names + 1] = ("%s (%d slots)"):format(key, n) end
+    end
+  end
+  local tabs = {}
+  if bankOpen and C_Container and C_Container.GetContainerNumSlots then
+    for _, bag in ipairs(BANK) do
+      local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
+      tabs[#tabs + 1] = bag .. ":" .. tostring(ok and n or "?")
+    end
+  end
+  return ("bank: this character %s, banks seen %d%s%s, the account bank %s, the bank %s"):format(tostring(me or "not known yet"),
+    seen, #names > 0 and " (" or "", table.concat(names, ", ") .. (#names > 0 and ")" or ""),
+    db and db.accountView and "seen" or "never seen",
+    bankOpen and ("open, its tabs " .. (#tabs > 0 and table.concat(tabs, " ") or "none")) or "closed")
+end
+
 local function SameView(a, b)
   if not (a and b) or #a.t ~= #b.t then return false end
   for i, n in ipairs(a.t) do if b.t[i] ~= n then return false end end
@@ -675,7 +699,10 @@ end
 
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, arg, arg2)
-  if event == "BAG_UPDATE_DELAYED" then
+  if not me and db and C.Identify and C.Identify() then MergeWholeNames() end
+  if event == "PLAYER_ENTERING_WORLD" then
+    if me then C.ScanBags() end
+  elseif event == "BAG_UPDATE_DELAYED" then
     Soon("bags", function()
       C.ScanBags()
       if bankOpen then C.ScanBank() end
@@ -711,29 +738,40 @@ events:SetScript("OnEvent", function(_, event, arg, arg2)
   end
 end)
 
+-- This character: its key and its entry. (Its realm, at the login, may not be told yet: asked again as the world is
+-- entered and as a bank or the bags are read; till then nothing of this character's is kept, and the bank window had no
+-- name for it: "?'s Bank".)
+local function Identify()
+  if me then return true end
+  local r = GetNormalizedRealmName and GetNormalizedRealmName()
+  if type(r) ~= "string" or issecret(r) or r == "" then r = ((GetRealmName and GetRealmName()) or ""):gsub("%s", "") end
+  local name = UnitName("player")
+  if type(name) ~= "string" or issecret(name) or name == "" or type(r) ~= "string" or issecret(r) or r == "" then return false end
+  realm = r
+  me = name .. "-" .. realm
+  mine = db.chars[me]
+  if not mine then
+    mine = { bags = {}, bank = {}, mail = {}, at = 0 }
+    db.chars[me] = mine
+  end
+  mine.remote = nil
+  mine.class = select(2, UnitClass("player"))
+  C.me = me
+  return true
+end
+C.Identify = Identify
+
 local function Start()
   ClaraCraftDB = Clean(ClaraCraftDB)
   db = ClaraCraftDB
   C.db = db
-  realm = GetNormalizedRealmName and GetNormalizedRealmName() or (GetRealmName and GetRealmName() or ""):gsub("%s", "")
-  local name = UnitName("player")
-  if type(name) == "string" and realm and realm ~= "" then
-    me = name .. "-" .. realm
-    mine = db.chars[me]
-    if not mine then
-      mine = { bags = {}, bank = {}, mail = {}, at = 0 }
-      db.chars[me] = mine
-    end
-    mine.remote = nil
-    mine.class = select(2, UnitClass("player"))
-  end
-  C.me = me
+  Identify()
   MergeWholeNames()
   for uid, s in pairs(db.sends) do
     if time() - s.at > MAIL_KEEP then db.sends[uid] = nil end
   end
   C.ScanBags()
-  for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_SHOW",
+  for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_SHOW",
     "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }) do
     pcall(events.RegisterEvent, events, e)
   end
