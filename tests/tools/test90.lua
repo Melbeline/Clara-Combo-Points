@@ -1,5 +1,5 @@
 -- Characters in the friends list online or not (AltFriends.lua): an unseen addon whisper to each by its whole name,
--- one a second (each every 10 s, every 5 s with the list open, all at once at login and as the list opens); the
+-- one every 2 s (each every 45 s, every 10 s with the list open, all at once at login and as the list opens); the
 -- server's "No player named" = offline (that line hidden), 2 s of silence = online; heard in the chat by the whole
 -- name = online; two
 -- Clara with each other in their lists: hello and answer (level, class, zone) and goodbye at once, none at a reload;
@@ -73,26 +73,30 @@ check(not A.Online("Piou Piou"), "Piou: not yet after 1 s")
 M.now = 1002; M.Tick()
 check(A.Online("Piou Piou"), "Piou: no answer in 2 s, online")
 check(not Chat("has come online"), "the first answers after login: not announced")
-check(Sent() == 2, "nobody asked again before 10 s")
+check(Sent() == 2, "nobody asked again before 45 s")
 
-out("== 10 s later: each asked again, one a second")
-M.now = 1010; M.Tick()
+out("== 45 s later: each asked again, one every 2 s (fewer questions: the chat server)")
+M.now = 1045; M.Tick()
 check(Sent() == 3, "one asked")
-M.now = 1011; M.Tick()
-check(Sent() == 4, "the other a second later")
+M.now = 1046; M.Tick()
+check(Sent() == 3, "not the other a second later")
+M.now = 1047; M.Tick()
+check(Sent() == 4, "the other 2 s later")
 M.chat = {}
 M.Fire("CHAT_MSG_SYSTEM", ERR_CHAT_PLAYER_NOT_FOUND_S:format("Piou Piou"))
-M.now = 1013; M.Tick()
+M.now = 1049; M.Tick()
 check(A.Online("Elle Woods") and not A.Online("Piou Piou"), "Elle online, Piou offline")
 check(Chat("[Elle Woods]|h has come online") and Chat("Piou Piou has gone offline"), "both announced, as the game says it")
 
-out("== the friends list opened: everyone asked at once, then every 3 s")
+out("== the friends list opened: everyone asked at once, then every 10 s")
 M.addonSent = {}
-M.now = 1015
+M.now = 1055
 FriendsFrame:Show()
 check(Sent() == 2, "both asked as it opens")
-M.now = 1018; M.Tick()
-check(Sent() == 3, "asked again 3 s on while it stays open")
+M.now = 1058; M.Tick()
+check(Sent() == 2, "not again 3 s on")
+M.now = 1065; M.Tick()
+check(Sent() == 3, "asked again 10 s on while it stays open")
 FriendsFrame:Hide()
 
 out("== a whisper of the player's own to an offline friend: held back 3 s, then shown")
@@ -196,6 +200,7 @@ local lateText = ERR_CHAT_PLAYER_NOT_FOUND_S:format(lateName or "?")
 M.now = M.now + 6
 check(lateName ~= nil and filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", lateText) == true, "answered 6 s late: hidden")
 M.addonSent = {}
+M.now = M.now + 45 -- (the next round)
 for _ = 1, 3 do M.Tick() M.now = M.now + 1 end
 local pend
 for _, m in ipairs(Ours()) do if m[2] == "?" then pend = m[4] end end

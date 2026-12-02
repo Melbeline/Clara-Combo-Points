@@ -178,14 +178,15 @@ for _ = 1, 15 do
   M.now = M.now + 1 M.Tick()
   if AskedOf("Uma Ulm") > before then t0 = M.now break end
 end
-M.now = t0 + 2; M.Tick() -- (unanswered 2 s)
-M.now = t0 + 2.5
+local w = A.Wait() -- (its question unanswered that long: taken for online; 2 s, a little more while the pace is remembered)
+M.now = t0 + w; M.Tick()
+M.now = t0 + w + 0.5
 FriendsFrame:Show()
 check(AskedOf("Uma Ulm") == before + 2, "asked again as the list opens")
-M.now = t0 + 3
-check(Answer("Uma Ulm"), "the first answer (3 s late): hidden")
+M.now = t0 + w + 1
+check(Answer("Uma Ulm"), "the first answer (late): hidden")
 check(not A.Online("Uma Ulm"), "and offline")
-M.now = t0 + 3.2
+M.now = t0 + w + 1.2
 check(Answer("Uma Ulm"), "the second: hidden too")
 FriendsFrame:Hide()
 

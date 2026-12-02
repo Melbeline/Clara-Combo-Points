@@ -101,7 +101,7 @@ Timers()
 check(A.Online("Xxjeanne Darkxx") and not Chat(nf) and not Chat("has gone offline"), "still online, nothing in the chat")
 
 out("== our answer long ago, a question since unanswered by her Clara: its not-found is that question's: offline")
-M.now = M.now + 15
+M.now = M.now + 45
 before = Asked("Xxjeanne Darkxx")
 guard = 0 while Asked("Xxjeanne Darkxx") == before and guard < 20 do Tick(1) guard = guard + 1 end
 M.now = M.now + 0.2
