@@ -80,7 +80,7 @@ check(o3:find("[22]", 1, true) ~= nil, "his level from the unit around")
 
 out("== each part's box")
 local sw = ns.qolSwitches.chatlook
-check(sw and #sw == 3 and sw[1].label == "CL_HEADS" and sw[2].label == "CL_LEVEL" and sw[3].label == "CL_COPY", "its three boxes on its card")
+check(sw and #sw == 4 and sw[1].label == "CL_HEADS" and sw[2].label == "CL_LEVEL" and sw[3].label == "CL_COPY" and sw[4].label == "CL_CHANNEL", "its four boxes on its card (the channel numbers too)")
 sw[1].set(false)
 local o4 = ns.ChatLookBuild(LINE, args, frame)
 check(not o4:find("|A:", 1, true) and o4:find("[40]", 1, true), "the head unticked: no head, the level still")
