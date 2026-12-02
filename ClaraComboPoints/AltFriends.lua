@@ -367,6 +367,13 @@ function AltFriends.Online(name)
   return SyncOnline(name) and true or false
 end
 
+-- Whether Clara heard it said, online or not: the server's answer (or its silence), the sync, a Clara's word, its
+-- Battle.net friend playing it. Only such a word is a coming or a going (the "long enough since login" below shows it
+-- offline in the list, but a later word that it is online is no "has come online": it was, already)
+function AltFriends.Heard(name)
+  return IsMe(name) or Elsewhere(name) or SyncOnline(name) or Verdict(name) ~= nil
+end
+
 -- Whether Clara knows yet if it is online: the server answered, or the sync heard it, or long enough since login
 function AltFriends.Known(name)
   if IsMe(name) or Elsewhere(name) or SyncOnline(name) or Verdict(name) ~= nil then return true end
@@ -1911,7 +1918,7 @@ local function Look(announce)
   MendKnown()
   local changed = false
   for key, alt in pairs(List() or {}) do
-    if not IsMe(alt.name) and AltFriends.Known(alt.name) then
+    if not IsMe(alt.name) and AltFriends.Heard(alt.name) then
       local on = AltFriends.Online(alt.name) and true or false
       if wasOnline[key] ~= nil and wasOnline[key] ~= on then
         changed = true
@@ -1939,12 +1946,15 @@ AltFriends.Look = Look
 -- 30 seconds after a login; the server's answer does not).
 ---------------------------------------------------------------------------
 local PROBE_PREFIX = "ClaraFriends"
-local PROBE_EVERY = 1     -- seconds between two questions
-local PROBE_ROUND = 10    -- seconds at least between two questions to the same character
-local PROBE_ROUND_OPEN = 3 -- the same while the friends list is open
+-- (the questions are hidden whispers, and each offline character makes the server answer: a question every second,
+-- each character every 10 seconds, weighed on the chat server, its "disconnected from the Chat Server" seen right
+-- after a login's burst of them; /cl net counts them)
+local PROBE_EVERY = 2     -- seconds between two questions
+local PROBE_ROUND = 45    -- seconds at least between two questions to the same character
+local PROBE_ROUND_OPEN = 10 -- the same while the friends list is open
 local PROBE_WAIT = 2      -- seconds without the server's "no player named": online (longer while the server is slow)
 local PROBE_WAIT_MAX = 20 -- the most it waits (a server very slow to answer)
-local PROBE_BURST = 8     -- questions asked at once at login, goodbyes said at once at logout
+local PROBE_BURST = 4     -- questions asked at once at login, goodbyes said at once at logout
 local PROBE_HIDE = 30     -- seconds the server's answer to a question is still taken for it (hidden, offline)
 local PROBE_SETTLE = 3    -- seconds after the world shows before asking (answers held in a loading screen came late)
 local pausedUntil = math.huge -- (no question before the world shows)
@@ -2032,11 +2042,35 @@ local function AskOne(alt, now)
   return true
 end
 
+-- The characters Battle.net friends play now (their whole names and first names, lower-case): online, not asked
+function AltFriends.BNetPlaying()
+  local playing = {}
+  if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends) then return playing end
+  local okN, count = pcall(BNGetNumFriends)
+  if not okN or issecretvalue(count) or type(count) ~= "number" then return playing end
+  for i = 1, math.min(count, 200) do
+    local ok, info = pcall(C_BattleNet.GetFriendAccountInfo, i)
+    local game = ok and type(info) == "table" and info.gameAccountInfo
+    local name = type(game) == "table" and game.isOnline and not issecretvalue(game.characterName) and game.characterName
+    if type(name) == "string" and name ~= "" and (not BNET_CLIENT_WOW or game.clientProgram == nil or game.clientProgram == BNET_CLIENT_WOW) then
+      playing[name:lower()] = true
+    end
+  end
+  return playing
+end
+
 -- The characters to ask, the longest unasked first
 local function Due(now, round)
   local due = {}
+  local playing = AltFriends.BNetPlaying()
   for _, alt in pairs(List() or {}) do
-    if not IsMe(alt.name) and not Elsewhere(alt.name) then
+    local key = Key(alt.name)
+    if key and (playing[key] or (not key:find(" ", 1, true) and playing[GameName(key)])) then
+      -- (its Battle.net friend plays it: online, said so without a question)
+      local p = probes[key]
+      if not (p and p.verdict == true) then SetVerdict(key, true) end
+      if p or probes[key] then probes[key].tried = now end
+    elseif not IsMe(alt.name) and not Elsewhere(alt.name) then
       local p = probes[Key(alt.name)]
       local last = p and p.tried or 0
       if not (p and p.sent) and now - last >= round then due[#due + 1] = { alt = alt, last = last } end

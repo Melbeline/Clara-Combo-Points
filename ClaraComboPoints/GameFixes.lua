@@ -783,6 +783,10 @@ function ns:MouseReport()
     local ok, line = pcall(ns.Craft.BankReport)
     out[#out + 1] = ok and line or ("bank: " .. tostring(line))
   end
+  if ns.NetWatchReport then
+    local ok, line = pcall(ns.NetWatchReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
   if ns.PlayerInfoReport then
     local ok, line = pcall(ns.PlayerInfoReport, ns)
     if ok and line then out[#out + 1] = line end
