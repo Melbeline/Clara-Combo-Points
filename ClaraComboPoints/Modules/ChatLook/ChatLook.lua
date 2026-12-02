@@ -5,6 +5,7 @@
 -- too): the level and the copy on by default; the head off by default, on by default on the owner's own accounts
 -- (ICKSTU, WANJ and the WoW1 linked to them on the same computer: the gold tracker knows them by their folders'
 -- names, brought by the Windows script; another player's WoW1 is not linked to them). Its box ticked or unticked: kept.
+-- A channel's name shortened to its number ("[4]" for "[4. Trade - French 43]"), on by default.
 -- As BetterForeverChat shows them, its code left aside: the line, once the game has put it in a window (a post-hook on
 -- the window's AddMessage, the game's own code untouched), has its text changed in place, the newest line only (the
 -- game's own TransformMessages goes through the whole history, thousands of lines, at each line: what made the game
@@ -61,6 +62,7 @@ ns:SetQolSwitches("chatlook", {
   { label = "CL_HEADS", get = function() return On("heads") end, set = function(on) Set("heads", on) end },
   { label = "CL_LEVEL", get = function() return On("level") end, set = function(on) Set("level", on) end },
   { label = "CL_COPY", get = function() return On("copy") end, set = function(on) Set("copy", on) end },
+  { label = "CL_CHANNEL", get = function() return On("channel") end, set = function(on) Set("channel", on) end },
 })
 if not ns:QolRuns("chatlook") then return end
 
@@ -253,12 +255,25 @@ local function Build(text, eventArgs, frame, event)
 end
 ns.ChatLookBuild = Build -- (for the tests)
 
+-- A channel's name as its number alone: "[4. Trade - French 43]" becomes "[4]" (the link kept: a click on it still
+-- writes in that channel). Prat's own channel names (its ChannelNames) first.
+local CHANNEL_EVENTS = { CHAT_MSG_CHANNEL = true, CHAT_MSG_COMMUNITIES_CHANNEL = true }
+local function Short(text)
+  return (text:gsub("(|Hchannel:channel:%d+|h)%[(%d+)%.[^%]|]*%](|h)", "%1[%2]%3", 1))
+end
+ns.ChatLookShort = Short -- (for the tests)
+local function ShortChannels(event)
+  return CHANNEL_EVENTS[event] and On("channel") and not (ns.PratModule and ns.PratModule("ChannelNames"))
+end
+
 -- After the game's AddMessage: the line just put in the window, if it is this event's
 local function Apply(frame, entry, eventArgs, event)
   local text = entry.message
   if not (Plain(text) and type(text) == "string") then return end
   local ok, out = pcall(Build, text, eventArgs, frame, event)
-  if ok and type(out) == "string" and out ~= text then
+  if not (ok and type(out) == "string") then out = text end
+  if ShortChannels(event) then out = Short(out) end
+  if out ~= text then
     entry.message = out
     if frame.MarkDisplayDirty then frame:MarkDisplayDirty() end
   end
@@ -282,7 +297,7 @@ ns.ChatLookFlush = function() runner:GetScript("OnUpdate")(runner) end -- (for t
 local function After(frame, text, _, _, _, _, _, _, event, eventArgs)
   if not (Plain(text) and type(text) == "string" and Plain(event) and EVENTS[event]) then return end
   if not (Plain(eventArgs) and type(eventArgs) == "table") or (canaccesstable and not canaccesstable(eventArgs)) then return end
-  if not (On("heads") or On("level") or On("copy")) then return end
+  if not (On("heads") or On("level") or On("copy") or ShortChannels(event)) then return end
   local buffer = frame.historyBuffer
   local entry = buffer and buffer.GetEntryAtIndex and buffer:GetEntryAtIndex(1)
   if type(entry) ~= "table" or entry.message ~= text then return end
