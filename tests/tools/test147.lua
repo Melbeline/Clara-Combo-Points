@@ -47,9 +47,10 @@ check(ClaraSyncDB.gen == 1 and ClaraSyncDB.key ~= "oldkeyknown0000a" and next(Cl
   "a new key, the trusted list of before let go")
 
 out("== the friend's account dropped")
-check(Gd.db.chars["Friendy-Forever"] == nil and Gd.db.gone["Friendy-Forever"], "its characters forgotten in the gold tracker")
+check(Gd.db.chars["Friendy Pal-Forever"] == nil and Gd.db.gone["Friendy Pal-Forever"] and Gd.db.chars["Friendy-Forever"] == nil,
+  "its characters forgotten in the gold tracker (kept by the whole name now)")
 check(Gd.db.accounts.friend1 == nil and Gd.db.accounts.acc1, "its account out of the gold window, ours kept")
-check(Gd.db.chars["Lola-Forever"] and Gd.db.chars["Frank-Forever"], "the player's characters kept")
+check(Gd.db.chars["Lola Moon-Forever"] and Gd.db.chars["Frank-Forever"], "the player's characters kept")
 check(ClaraMailDB.own.friendy == nil and ClaraMailDB.own["friendy pal"] == nil and ClaraMailDB.own.lola, "out of the mail module's own list")
 check(ClaraMailDB.recipients.friendy ~= nil, "still a recipient (a friend one sends mail to)")
 check(ClaraCraftDB.chars["Friendy-Forever"] == nil, "its stock out of Reverse Engineering")

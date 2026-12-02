@@ -25,7 +25,7 @@ RAID_CLASS_COLORS.MAGE = { r = 0.25, g = 0.78, b = 0.92 }
 -- this WoW account (ICKSTU) with an alt that knows Mooncloth; WANJ's Frank, brought by the sync, an alchemist
 ClaraMoneyDB = { me = "acc1", accounts = { acc1 = { n = "ICKSTU", at = 1 }, acc2 = { n = "WANJ", at = 1 } },
   chars = {
-    ["Lia-Forever"] = { n = "Lia", s = "Love", r = "Forever", c = "PRIEST", l = 40, m = 5, a = "acc1", at = 100,
+    ["Lia Love-Forever"] = { n = "Lia", s = "Love", r = "Forever", c = "PRIEST", l = 40, m = 5, a = "acc1", at = 100,
       t = { s18560 = { e = now + 3 * 86400 + 3600 }, bad = { e = 1 }, s1 = "x" } },
     ["Frank-Forever"] = { n = "Frank", r = "Forever", c = "MAGE", l = 20, m = 5, a = "acc2", at = 100,
       t = { s17187 = { e = 0, g = 1 } } },
@@ -86,7 +86,7 @@ check(me and me.t and me.t.s17187 and math.abs(me.t.s17187.e - (now + 86300)) <=
   "Arcanite: a day less 100 s, a transmute: " .. tostring(me and me.t and me.t.s17187 and me.t.s17187.e - now))
 check(me.t.i15846 and me.t.i15846.e == 0, "the Salt Shaker in the bags: ready")
 check(me.t.s18560 == nil, "Mooncloth not known here: not listed")
-check(G.CleanChar(ClaraMoneyDB.chars["Lia-Forever"]).t.bad == nil and G.CleanChar(ClaraMoneyDB.chars["Lia-Forever"]).t.s18560 ~= nil,
+check(G.CleanChar(ClaraMoneyDB.chars["Lia Love-Forever"]).t.bad == nil and G.CleanChar(ClaraMoneyDB.chars["Lia Love-Forever"]).t.s18560 ~= nil,
   "a record's bad entries dropped, the good kept")
 
 out("== the professions window: the recipes' own cooldowns, a transmute of WoW Forever found by its name")

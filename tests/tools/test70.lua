@@ -130,7 +130,11 @@ out("== the surname, the other accounts' age")
 UnitNameUnmodified = function(u) if u == "player" then return "Lola", "Rose" end return UnitName(u) end
 money = 2000001
 M.Fire("PLAYER_MONEY")
-check(G.db.chars["Lola-Forever"].s == "Rose" and G.FullName(G.db.chars["Lola-Forever"]) == "Lola Rose", "its surname kept: Lola Rose")
+local whole = G.db.chars["Lola Rose-Forever"]
+check(whole and whole.s == "Rose" and G.FullName(whole) == "Lola Rose" and whole.m == 2000001,
+  "its surname kept: Lola Rose, keyed by its whole name")
+check(G.db.chars["Lola-Forever"] == nil and G.db.gone["Lola-Forever"] ~= nil,
+  "its record of before (the first name alone): moved, gone under the old key (for the other accounts)")
 check(G.FullName({ n = "Bob" }) == "Bob", "a record from before surnames: the first name alone")
 check(G.Updated("wanjwanj") ~= nil, "another account: when it was last heard of")
 local gold = ContainerFrame1.MoneyFrame.GoldButton
