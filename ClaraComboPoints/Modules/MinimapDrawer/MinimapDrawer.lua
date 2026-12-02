@@ -604,6 +604,7 @@ local BLACKLIST = {
     QueueStatusMinimapButton = true, QueueStatusButton = true,
     GarrisonLandingPageMinimapButton = true, ExpansionLandingPageMinimapButton = true,
     AddonCompartmentFrame = true, HelpOpenTicketButton = true, HelpOpenWebTicketButton = true,
+    ClaraBiomeIndicator = true, -- (Clara's biome, on the rim beside the day and night circle: Biome.lua)
 }
 
 -- Marqueurs de carte (pins) à ne pas confondre avec des boutons
