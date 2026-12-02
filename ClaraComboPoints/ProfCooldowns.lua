@@ -235,6 +235,33 @@ local function Format(sec)
 end
 P.Format = Format
 
+-- When a cooldown is over, on this computer's clock: "03:12" today, "tomorrow 03:12", "Thu 03:12" within the week,
+-- else its date. The game's clock setting followed (24 h, or 12 h with AM/PM).
+local function Clock(t)
+  local twelve = GetCVar and GetCVar("timeMgrUseMilitaryTime") == "0"
+  if not twelve then return ("%02d:%02d"):format(t.hour, t.min) end
+  local h = t.hour % 12
+  return ("%d:%02d %s"):format(h == 0 and 12 or h, t.min, t.hour < 12 and (TIMEMANAGER_AM or "AM") or (TIMEMANAGER_PM or "PM"))
+end
+local function ReadyAt(e)
+  local now, Date = time(), date or (os and os.date)
+  if type(e) ~= "number" or e <= now or not Date then return nil end
+  local t, n = Date("*t", e), Date("*t", now)
+  if type(t) ~= "table" or type(n) ~= "table" then return nil end
+  local days = floor((e - (now - (n.hour * 3600 + n.min * 60 + n.sec))) / 86400) -- (0 today, 1 tomorrow...)
+  if days == 0 then return Clock(t) end
+  if days == 1 then return L.PCD_TOMORROW .. " " .. Clock(t) end
+  if days < 7 then
+    local names = {}
+    for w in (L.PCD_WEEKDAYS or ""):gmatch("[^,]+") do names[#names + 1] = w end
+    if names[t.wday] then return names[t.wday] .. " " .. Clock(t) end
+  end
+  local a, b = t.day, t.month
+  if L.PCD_MONTH_FIRST == "1" then a, b = b, a end
+  return ("%d/%d"):format(a, b) .. " " .. Clock(t)
+end
+P.ReadyAt = ReadyAt
+
 local function Label(key)
   local kind, id = key:match("^(%a)(%d+)$")
   id = tonumber(id)
@@ -307,10 +334,14 @@ P.Characters = Characters
 
 local function Shift() return IsShiftKeyDown and IsShiftKeyDown() and true or false end
 
+-- (each line: the time left, then when it is ready again, grey)
 local function Rows(tip, t, indent)
   for _, line in ipairs(P.Lines(t)) do
     local ready = line[2] <= 0
-    tip:AddDoubleLine((indent or "") .. line[1], Format(line[2]), 1, 1, 1, ready and 0.25 or 1, ready and 1 or 1, ready and 0.25 or 1)
+    local right = Format(line[2])
+    local at = not ready and ReadyAt(time() + line[2])
+    if at then right = right .. "  |cff9d9d9d" .. at .. "|r" end
+    tip:AddDoubleLine((indent or "") .. line[1], right, 1, 1, 1, ready and 0.25 or 1, ready and 1 or 1, ready and 0.25 or 1)
   end
 end
 
@@ -393,6 +424,39 @@ local function Soon(fn, delay)
   C_Timer.After(delay or 1, function() wait = false; fn() end)
 end
 
+-- The professions window: under the game's "Cooldown remaining: 2 Days 23 Hr", when it is ready again
+local formHooked = false
+local function HookForm()
+  local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
+  local form = page and page.SchematicForm
+  if formHooked or not (form and form.Cooldown) then return end
+  formHooked = true
+  local busy = false
+  local function Add(fs, text)
+    if busy or not ns:ProfCooldowns() or type(text) ~= "string" or issecret(text) then return end
+    local head = COOLDOWN_REMAINING
+    if type(head) ~= "string" or head == "" or text:sub(1, #head) ~= head or text:find("\n", 1, true) then return end
+    local ok, info = pcall(form.GetRecipeInfo, form)
+    local id = ok and type(info) == "table" and info.recipeID or nil
+    if not (id and C_TradeSkillUI and C_TradeSkillUI.GetRecipeCooldown) then return end
+    local okCd, left = pcall(C_TradeSkillUI.GetRecipeCooldown, id)
+    if not okCd or type(left) ~= "number" or issecret(left) or left <= 0 then return end
+    local at = ReadyAt(floor(time() + left + 0.5))
+    if not at then return end
+    busy = true
+    pcall(fs.SetText, fs, text .. "\n|cffffd100" .. L.PCD_READY_AT:format(at) .. "|r")
+    busy = false
+  end
+  for _, key in ipairs({ "Cooldown", "MinimizedCooldown" }) do
+    local fs = form[key]
+    if fs and fs.SetText then
+      hooksecurefunc(fs, "SetText", Add)
+      if fs:IsShown() then Add(fs, fs:GetText()) end -- (a recipe shown already)
+    end
+  end
+end
+P.HookForm = HookForm
+
 local events = CreateFrame("Frame")
 -- (a character with none of these cooldowns: the cooldown events not even heard)
 local function Listen()
@@ -411,10 +475,13 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event, a, _, c)
   if event == "PLAYER_LOGIN" then
     Hook()
+    HookForm()
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "UNIT_SPELLCAST_SUCCEEDED",
-      "MODIFIER_STATE_CHANGED" }) do
+      "MODIFIER_STATE_CHANGED", "ADDON_LOADED" }) do
       pcall(self.RegisterEvent, self, e)
     end
+  elseif event == "ADDON_LOADED" then
+    if a == "Blizzard_Professions" then HookForm() end
   elseif event == "PLAYER_ENTERING_WORLD" then
     if started then return end
     started = true
@@ -438,6 +505,7 @@ events:SetScript("OnEvent", function(self, event, a, _, c)
   elseif event == "MODIFIER_STATE_CHANGED" then
     if a == "LSHIFT" or a == "RSHIFT" then Redraw() end
   elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
+    HookForm()
     Soon(P.ScanRecipes, 0.5)
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
     if a == "player" and not issecret(c) and (SPELLS[c] or extra[c] or live["s" .. tostring(c)]) then
