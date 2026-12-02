@@ -103,6 +103,7 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Touche Interagir** : une icône sur ce qu'elle va prendre.
 - **Pistage** : rendu après la mort ; un clic droit sur son bouton de la minicarte l'arrête.
 - **Fenêtre Legacy** ouverte directement sur l'onglet Legacy Tree.
+- **Biome** : le biome où tu es (les objets à biome de WoW Forever), en image ronde sur le bord de la minicarte à côté du cercle jour et nuit, et sur la carte du monde après « Player: x, y ».
 
 ### Métiers
 
@@ -348,6 +349,13 @@ La page **Clara** elle-même défile d'un bloc quand elle est plus haute que la 
 **Clic droit sur le bouton de pistage de la minicarte** : arrête le pistage en cours (Pister les bêtes, Découverte d'herbes…), comme un clic droit sur son buff en 1.x, en combat aussi ; l'infobulle du bouton le dit quand un pistage est actif. Le clic gauche ouvre toujours le menu du jeu.
 
 **Le pistage comme dans ClassicUI** (la version de Clara avec ClassicUI les a déjà) : **l'icône du sort de pistage actif** (Découverte d'herbes, de gisements, Pister les bêtes…) s'affiche, ronde, **sur le bouton de pistage de la minicarte** (coché par défaut) ; et, en option (décochée par défaut), **son buff quitte la barre des buffs**, les buffs suivants remontant d'une place pour ne pas laisser de trou (seules leurs places changent, jamais leurs données ni leurs clics ; tout revient en place dès que la case est décochée ou le pistage arrêté). Leurs deux cases sont sur la page de Clara.
+
+**Le biome où tu es** : dans WoW Forever, beaucoup de bijoux, d'anneaux et d'ensembles ne marchent, ou ne marchent mieux, que dans leur biome (Forêt et prairie, Marais et marécage, Terres désolées, Désert, Enneigé, Montagneux, Hanté, Souterrain, Forteresse ou cité, Volcanique). Le jeu ne l'affiche nulle part et ne le donne pas aux addons : Clara le lit dans une table des lieux (zones, donjons, raids, quelques villes comme Baie-du-Butin ou Gadgetzan), celle du guide des biomes de Wowhead telle que l'addon BiomeInfo la tient (licence MIT, voir `Media/Biomes/LICENSE-BiomeInfo.txt`). Un lieu peut avoir plusieurs biomes.
+- **Sur le bord de la minicarte**, à côté du cercle jour et nuit du jeu et avec le même anneau doré : une image ronde du biome (dessinée pour Clara, une par biome). Un lieu à plusieurs biomes a son image **coupée en deux, en trois ou en quatre**, une part par biome. Au survol, l'infobulle donne le lieu et ses biomes. **Glissée**, l'image fait le tour de la minicarte (le long du bord d'une **minicarte carrée de Leatrix Plus**, où le cercle jour et nuit est caché) ; un **clic droit** la remet à côté du cercle jour et nuit.
+- **Sur la carte du monde**, dans la bande des coordonnées en bas : les biomes en petit, avec leur image, juste après « Player: 66.4, 24.0 ».
+- **En option (décochée par défaut)** : un nouveau biome annoncé au milieu de l'écran, comme le jeu affiche le nom d'une nouvelle zone.
+
+Les trois cases sont sur la page de Clara. Un lieu absent de la table montre un point d'interrogation. `/cl souris` dit le lieu lu et ses biomes.
 
 **`/played` toujours affiché** : en combat, la réponse du jeu à `/played` arrivait sans qu'aucune fenêtre de chat ne l'affiche. Si aucune ligne « Temps de jeu total » n'apparaît dans le chat juste après la réponse, Clara l'écrit dans la fenêtre de chat principale avec la fonction du jeu elle-même (même texte, même couleur) ; affichée par le jeu, elle n'est jamais écrite deux fois.
 
