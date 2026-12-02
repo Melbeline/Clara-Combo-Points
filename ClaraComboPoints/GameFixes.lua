@@ -775,6 +775,10 @@ function ns:MouseReport()
       ownerName, okU and Show(unit) or "error", okU and (guid ~= nil and (issecretTip(guid) and "secret" or "known") or "none") or "error",
       owner and Show(owner.unit) or "none")
   end
+  if ns.PlayerInfoReport then
+    local ok, line = pcall(ns.PlayerInfoReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
   if ns.LootFFAReport then
     local ok, line = pcall(ns.LootFFAReport, ns)
     if ok and line then out[#out + 1] = line end

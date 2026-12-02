@@ -432,19 +432,45 @@ function AltFriends.Facts(name)
   end
   local money = ns.Money and ns.Money.db and ns.Money.db.chars
   local rec = money and AltFriends.MoneyRec(money, name)
-  if rec then facts.level, facts.class, facts.at = rec.l, rec.c, rec.at end
+  local levelAt -- (when the level shown was learned)
+  if rec then facts.level, facts.class, facts.at, levelAt = rec.l, rec.c, rec.at, rec.at end
   -- What its own Clara said (newer than the gold tracker's), and when Clara last found it online
   local alt = (List() or {})[name:lower()]
+  local zoneAt
   if type(alt) == "table" then
     if alt.level and (not facts.at or (alt.levelAt or 0) >= facts.at) then
-      facts.level, facts.class = alt.level, alt.class or facts.class
+      facts.level, facts.class, levelAt = alt.level, alt.class or facts.class, alt.levelAt
     end
     if alt.class then facts.class = alt.class end -- (a class never changes: known from the game alone too)
-    if alt.zone and AltFriends.Online(name) then facts.zone = alt.zone end
+    if alt.zone and AltFriends.Online(name) then facts.zone, zoneAt = alt.zone, alt.levelAt end
     if type(alt.seen) == "number" and (not facts.at or alt.seen > facts.at) then facts.at = alt.seen end
+  end
+  -- What the game told of it since, from any source (PlayerInfo.lua: /who, its Battle.net friend, the friends, the
+  -- guild, the units seen): the newest kept
+  local P = ns.PlayerInfo
+  local known = P and P.Get(name)
+  if known then
+    if known.level and known.levelAt and (not levelAt or known.levelAt >= levelAt) then facts.level = known.level end
+    facts.class = facts.class or known.class
+    if known.zone and known.zoneAt and AltFriends.Online(name) and (not zoneAt or known.zoneAt >= zoneAt) then
+      facts.zone = known.zone
+    end
+    facts.guild = known.guild
   end
   facts.sex = (type(alt) == "table" and alt.sex) or SexOf(name)
   return facts
+end
+
+-- A newer word of the game on one of the list (its level, zone, guild): the list redrawn
+if ns.PlayerInfo then
+  ns.PlayerInfo.Listen(function(key)
+    for _, alt in pairs(List() or {}) do
+      if type(alt) == "table" and type(alt.name) == "string" and ns.PlayerInfo.Key(alt.name) == key then
+        if AltFriends.Refresh then AltFriends.Refresh() end
+        return
+      end
+    end
+  end)
 end
 
 local function ClassName(class, sex)
@@ -910,6 +936,7 @@ local function Tip(catcher)
   if facts.level and facts.class then
     GameTooltip:AddLine((FRIENDS_LEVEL_TEMPLATE or "Level %d %s"):format(facts.level, ClassName(facts.class, facts.sex)), 1, 1, 1)
   end
+  if facts.guild then GameTooltip:AddLine("<" .. facts.guild .. ">", 0.25, 1, 0.25) end
   if AltFriends.Online(alt.name) then
     GameTooltip:AddLine(facts.zone or L.ALT_ONLINE, 0.2, 1, 0.2)
   else
@@ -990,6 +1017,7 @@ function AltFriends.DrawRow(button, entry)
       nameText = ClassColored(alt.name, facts.class) .. ", " .. (FRIENDS_LEVEL_TEMPLATE or "Level %d %s"):format(facts.level, ClassName(facts.class, facts.sex))
     end
     info = facts.zone or L.ALT_ONLINE
+    if facts.guild then info = info .. "  |cff9d9d9d<" .. facts.guild .. ">|r" end
   else
     info = Ago(facts.at) or FRIENDS_LIST_OFFLINE or "Offline"
   end
@@ -2296,6 +2324,7 @@ probeEvents:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, ...)
       if level then
         alt.level, alt.class, alt.zone = tonumber(level), class ~= "" and class or nil, zone ~= "" and zone or nil
         alt.levelAt = time and time() or nil
+        if ns.PlayerInfo then ns.PlayerInfo.Put(sender, { level = level, class = alt.class, zone = alt.zone }, "clara") end
         AltFriends.Refresh()
       end
       local sex = tonumber(text:match("^S|(%d)$") or "")
