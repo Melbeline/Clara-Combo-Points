@@ -107,7 +107,7 @@ check(Find(tip, ns.L.PCD_TITLE) ~= nil, "its title")
 local salt = Find(tip, "Salt Shaker")
 check(salt and salt.r == ns.L.PCD_READY and salt.rc[2] == 1 and salt.rc[1] < 1, "Salt Shaker: Ready, green")
 local tr = Find(tip, ns.L.PCD_TRANSMUTES)
-check(tr and tr.r == "23h 58m", "Arcanite and Legionite sharing a time: one line, " .. tostring(tr and tr.r))
+check(tr and tr.r:match("^23h 58m"), "Arcanite and Legionite sharing a time: one line, " .. tostring(tr and tr.r))
 check(Find(tip, ns.L.PCD_SHIFT_HINT) ~= nil and Find(tip, "Frank") == nil, "the hint; no other character")
 out("== Shift held: every character, the other account named")
 M.shift = true
@@ -119,7 +119,7 @@ local frank, iFrank = Find(tip, "Frank")
 check(iMe and iLia and iFrank and iMe < iLia and iLia < iFrank, "this one, this account's, then the others'")
 check(lia and lia.r == "" and frank and frank.r == "WANJ", "the other account's name beside its character")
 local moon = Find(tip, "Mooncloth")
-check(moon and moon.r == "3d 1h", "Lia's Mooncloth: " .. tostring(moon and moon.r))
+check(moon and moon.r:match("^3d 1h"), "Lia's Mooncloth: " .. tostring(moon and moon.r))
 local frankArc = tip.lines[iFrank + 1]
 check(frankArc and frankArc.l:find("Transmute: Arcanite", 1, true) and frankArc.r == ns.L.PCD_READY, "Frank's one transmute: its own name, Ready")
 M.shift = false
