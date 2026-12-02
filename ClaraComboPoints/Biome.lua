@@ -236,7 +236,7 @@ end
 -- Put it on the rim at `angle` degrees (counter-clockwise from the right), as the day and night circle sits on it:
 -- the same distance from the centre, its size kept whatever the minimap's scale
 local function Place(angle)
-  if not ind or not Minimap then return end
+  if not ind or not Minimap or ind.classic then return end
   local container = ind:GetParent()
   local s = container and container ~= Minimap and Num(container:GetScale()) or 1
   if s <= 0 then s = 1 end
@@ -327,7 +327,7 @@ local function Tooltip(self)
     end
   end
   GameTooltip:AddLine(L.BIOME_TIP, 0.6, 0.6, 0.6, true)
-  GameTooltip:AddLine(L.BIOME_DRAG, 0.5, 0.5, 0.5, true)
+  GameTooltip:AddLine(self.classic and L.BIOME_DRAG_SHIFT or L.BIOME_DRAG, 0.5, 0.5, 0.5, true)
   GameTooltip:Show()
 end
 
@@ -343,8 +343,75 @@ local function FollowCursor(self)
   Place(a)
 end
 
+-- The picture's parts on `frame`, over `disc` (a round `size` wide): four pieces and three lines, masked round
+local function Slices(frame, disc, size)
+  frame.disc, frame.inner = disc, size
+  frame.mask = frame:CreateMaskTexture()
+  frame.mask:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  frame.mask:SetAllPoints(disc)
+  frame.slices, frame.lines = {}, {}
+  for i = 1, 4 do
+    local tex = frame:CreateTexture(nil, "ARTWORK", nil, 3)
+    tex:AddMaskTexture(frame.mask)
+    frame.slices[i] = tex
+  end
+  for i = 1, 3 do
+    local line = frame:CreateTexture(nil, "ARTWORK", nil, 5)
+    line:SetColorTexture(0.1, 0.07, 0.03, 0.9)
+    line:AddMaskTexture(frame.mask)
+    frame.lines[i] = line
+  end
+end
+
+-- With ClassicUI built in (Clara's version with ClassicUI): a button of its minimap ring, with its look and rules (the
+-- nearest clear spot, beside the day and night circle's; its drag, Shift held; its square minimap), the picture
+-- cut the same way on its face
+local ringSpec, ringShow, ringHide
+local function ClassicRing()
+  local cui = ns.QolRuns and ns:QolRuns("classicui") and ns.ClassicUIPrivate
+  return cui and cui.RingButton and cui or nil
+end
+
+local function ResetClassic()
+  local cui = ClassicRing()
+  if cui and cui.db then cui.db.minimapBiomeAngle = nil end
+  if ringSpec then ringSpec.freeAngle = nil end
+  if ringShow then ringShow() end
+end
+
+local function BuildClassic(cui)
+  if not ringSpec then
+    ringSpec = {
+      name = "ClaraBiomeIndicator", key = "minimapBiome", angleKey = "minimapBiomeAngle",
+      angle = 350, free = true, -- (the nearest clear spot: under the mail, right of the map)
+      face = function(icon) icon:SetTexture(B.Icon(nil)) end,
+      onClick = function(_, mouse) if mouse == "RightButton" then ResetClassic() end end,
+      tip = { anchor = "ANCHOR_LEFT", text = L.BIOME_TITLE, r = 1, g = 0.82, b = 0, lines = {} },
+    }
+    ringShow, ringHide = cui.RingButton(ringSpec)
+  end
+  ringShow()
+  local b = ringSpec.button
+  if not b then return nil end
+  if not b.slices then
+    local face = b.icon
+    Slices(b, face, Num(face and face:GetWidth()) or 24)
+    if face then face:SetAlpha(0) end
+    b.classic = true
+    b:SetScript("OnEnter", Tooltip)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  return b
+end
+
 local function Build()
   if ind or not Minimap then return ind end
+  local cui = ClassicRing()
+  if cui then
+    ind = BuildClassic(cui)
+    if ind then Paint() end
+    return ind
+  end
   local parent = Container() or Minimap
   ind = CreateFrame("Button", "ClaraBiomeIndicator", parent)
   local w, h = Size()
@@ -355,25 +422,10 @@ local function Build()
   ind:RegisterForDrag("LeftButton")
   local disc = Atlas(DISC_ATLAS)
   local inner = disc and math.min(disc.width, w - 4) or (w - 8)
-  ind.inner = inner
-  ind.disc = CreateFrame("Frame", nil, ind)
-  ind.disc:SetSize(inner, inner)
-  ind.disc:SetPoint("CENTER")
-  ind.mask = ind:CreateMaskTexture()
-  ind.mask:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-  ind.mask:SetAllPoints(ind.disc)
-  ind.slices, ind.lines = {}, {}
-  for i = 1, 4 do
-    local tex = ind:CreateTexture(nil, "ARTWORK")
-    tex:AddMaskTexture(ind.mask)
-    ind.slices[i] = tex
-  end
-  for i = 1, 3 do
-    local line = ind:CreateTexture(nil, "ARTWORK", nil, 2)
-    line:SetColorTexture(0.1, 0.07, 0.03, 0.9)
-    line:AddMaskTexture(ind.mask)
-    ind.lines[i] = line
-  end
+  local holder = CreateFrame("Frame", nil, ind)
+  holder:SetSize(inner, inner)
+  holder:SetPoint("CENTER")
+  Slices(ind, holder, inner)
   ind.ring = ind:CreateTexture(nil, "OVERLAY")
   if Atlas(RING_ATLAS) then
     ind.ring:SetAtlas(RING_ATLAS)
@@ -413,7 +465,11 @@ local function ShowIcon()
   local on = ns:BiomeIcon()
   if on then Build() end
   if not ind then return end
-  ind:SetShown(on)
+  if ind.classic then
+    if on then ringShow() else ringHide() end
+  else
+    ind:SetShown(on)
+  end
   if on then Place(SavedAngle()); Paint() end
 end
 B.ShowIcon = ShowIcon
@@ -559,7 +615,8 @@ function ns:BiomeReport()
   local h = B.Here()
   return ("biome: %s / %s%s -> %s; minimap %s%s, map line %s, announce %s"):format(tostring(h.zone), tostring(h.subzone),
     h.instance and (" (" .. h.instance .. ")") or "", #h.list > 0 and table.concat(h.list, ",") or "none",
-    ind and ind:IsShown() and "shown" or "off", ind and ind.angle and (" at " .. math.floor(ind.angle)) or "",
+    ind and ind:IsShown() and (ind.classic and "on ClassicUI's ring" or "shown") or "off",
+    ind and ind.angle and (" at " .. math.floor(ind.angle)) or "",
     mapLine and mapLine:IsShown() and "on" or (ns:BiomeMapText() and "waiting for the map" or "off"),
     ns:BiomeAnnounce() and "on" or "off")
 end
