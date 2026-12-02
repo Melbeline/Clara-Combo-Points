@@ -3350,7 +3350,37 @@ local function AltsPicker(p, textBox)
     ToggleMenu(self, function(_, root)
       if root.CreateTitle then root:CreateTitle(L.ALTS_PICK_TITLE) end
       for _, name in ipairs(names) do
-        root:CreateRadio(name, function() return ns:AltDefault() == name end, function() ns:SetAltDefault(name) end)
+        local radio = root:CreateRadio(name, function() return ns:AltDefault() == name end, function() ns:SetAltDefault(name) end)
+        -- a cross at the row's right: delete that profile (after its confirmation)
+        if radio and radio.AddInitializer then
+          radio:AddInitializer(function(row)
+            local cross = row.claraCross
+            if not cross then
+              cross = CreateFrame("Button", nil, row)
+              cross:SetSize(14, 14)
+              cross:SetPoint("RIGHT", -4, 0)
+              cross:SetNormalTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+              cross:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight", "ADD")
+              cross:SetPushedTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Down")
+              row.claraCross = cross
+            end
+            cross:SetScript("OnClick", function()
+              if Menu and Menu.GetManager then pcall(function() Menu.GetManager():CloseMenus() end) end
+              Delete(name)
+            end)
+            cross:SetScript("OnEnter", function(self)
+              if not GameTooltip then return end
+              GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+              GameTooltip:SetText(L.ALTS_DELETE:format(name), 1, .3, .3)
+              GameTooltip:Show()
+            end)
+            cross:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            cross:Show()
+          end)
+          if radio.AddResetter then
+            radio:AddResetter(function(row) if row.claraCross then row.claraCross:Hide() end end)
+          end
+        end
       end
       root:CreateRadio(L.ALTS_NONE, function() return ns:AltDefault() == nil end, function() ns:SetAltDefault(nil) end)
       if root.CreateDivider then root:CreateDivider() end
