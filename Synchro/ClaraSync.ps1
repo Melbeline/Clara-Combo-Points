@@ -92,11 +92,47 @@ function Lua-String([string]$Text) {
   return '"' + ($Text -replace '\\', '\\' -replace '"', '\"') + '"'
 }
 
-# Ce que le fichier d'un compte doit recevoir : les données partagées de chaque autre compte
-function Build-Incoming([string]$Target, $Accounts, $Values) {
+# L'identifiant Clara d'un compte (ClaraMoneyDB.me), et ceux des comptes qu'il a retirés du suivi d'or (la croix
+# sur sa colonne : « pas l'un des miens ») : ["id"] = { ... ["x"] = 1, ... }
+function Get-Me([string]$Money) {
+  $m = [regex]::Match($Money, '\["me"\] = "([^"]+)"')
+  if ($m.Success) { return $m.Groups[1].Value }
+  return ''
+}
+function Get-Dropped([string]$Money) {
+  $ids = @{}
+  foreach ($m in [regex]::Matches($Money, '\["([a-z0-9]+)"\] = \{[^{}]*?\["x"\] = 1[^0-9]')) { $ids[$m.Groups[1].Value] = $true }
+  return $ids
+}
+
+# Les paires de comptes qui ne s'échangent plus rien : l'un a retiré l'autre (« A|B » et « B|A »)
+function Get-Blocked($Accounts, $Values) {
+  $ids = @{}
+  $drops = @{}
+  foreach ($a in $Accounts) {
+    $money = if ($Values[$a.Name].Contains('ClaraMoneyDB')) { $Values[$a.Name]['ClaraMoneyDB'] } else { '' }
+    $ids[$a.Name] = Get-Me $money
+    $drops[$a.Name] = Get-Dropped $money
+  }
+  $blocked = @{}
+  foreach ($a in $Accounts) {
+    foreach ($b in $Accounts) {
+      if ($a.Name -eq $b.Name -or $ids[$b.Name] -eq '') { continue }
+      if ($drops[$a.Name].ContainsKey($ids[$b.Name])) {
+        $blocked[$a.Name + '|' + $b.Name] = $true
+        $blocked[$b.Name + '|' + $a.Name] = $true
+      }
+    }
+  }
+  return $blocked
+}
+
+# Ce que le fichier d'un compte doit recevoir : les données partagées de chaque autre compte (sauf d'un compte retiré)
+function Build-Incoming([string]$Target, $Accounts, $Values, $Blocked) {
   $parts = New-Object System.Collections.Generic.List[string]
   foreach ($a in $Accounts) {
     if ($a.Name -eq $Target) { continue }
+    if ($Blocked.ContainsKey($Target + '|' + $a.Name)) { continue }
     $theirs = $Values[$a.Name]
     if ($theirs.Count -eq 0) { continue }
     $parts.Add('[' + (Lua-String $a.Name) + '] = {')
@@ -156,15 +192,17 @@ function Sync-All {
     }
     $values[$a.Name] = $mine
   }
+  $blocked = Get-Blocked $accounts $values
   if ($Test) {
     Write-Host ('Comptes trouvés dans {0} :' -f $AccountRoot)
     foreach ($a in $accounts) {
       $has = if ($values[$a.Name].Count -gt 0) { 'listes et stock de Clara présents' } else { 'Clara pas encore utilisé' }
       Write-Host ('  - {0} ({1})' -f $a.Name, $has)
     }
+    foreach ($pair in $blocked.Keys) { Write-Host ('  retiré : {0}' -f ($pair -replace '\|', ' ne reçoit plus rien de ')) }
   }
   foreach ($t in $accounts) {
-    $expected = Build-Incoming $t.Name $accounts $values
+    $expected = Build-Incoming $t.Name $accounts $values $blocked
     $split = Split-Blocks $texts[$t.Name]
     $current = ''
     if ($split.Blocks.Contains($Incoming)) { $current = $split.Blocks[$Incoming].TrimEnd() }
@@ -181,7 +219,7 @@ function Sync-All {
       if (-not $block.EndsWith("`n")) { [void]$out.Append("`n") }
     }
     if ($expected -ne '') { [void]$out.Append($expected + "`n") }
-    $from = @($accounts | Where-Object { $_.Name -ne $t.Name -and $values[$_.Name].Count -gt 0 } | ForEach-Object { $_.Name }) -join ', '
+    $from = @($accounts | Where-Object { $_.Name -ne $t.Name -and $values[$_.Name].Count -gt 0 -and -not $blocked.ContainsKey($t.Name + '|' + $_.Name) } | ForEach-Object { $_.Name }) -join ', '
     if ($Test) {
       Write-Host ('{0} : recevrait les données de {1} (rien n''est écrit en test)' -f $t.Name, $from)
       continue

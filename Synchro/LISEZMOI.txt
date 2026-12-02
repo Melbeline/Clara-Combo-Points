@@ -19,6 +19,12 @@ Après une mise à jour de Clara qui ajoute une donnée partagée (comme l'or ou
 il remplace l'ancienne copie du script.
 La barre, les profils et les réglages des modules restent propres à chaque compte.
 
+Un compte qui n'est pas à toi (quelqu'un qui joue sur le même ordinateur) : dans la fenêtre « Or des
+personnages », la croix sur sa colonne le retire. Ses personnages sont oubliés sur tous tes comptes,
+Clara ne lui envoie plus rien et ne prend plus rien de lui, et le script ne lui passe plus tes données
+(ni les siennes à tes comptes). Relance Installer.bat une fois pour que le script installé le sache.
+Pour annuler : /cl sync restore en jeu.
+
 Deux moyens, qui se complètent :
   1. En jeu, en direct : tes personnages connectés en même temps s'envoient leurs changements
      au fil de l'eau (par ton groupe et un canal caché ; même royaume et même faction).

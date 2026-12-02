@@ -48,6 +48,11 @@ StaticPopupDialogs.CLARA_MONEY_RENAME = {
   end,
   timeout = 0, whileDead = true, hideOnEscape = true,
 }
+StaticPopupDialogs.CLARA_MONEY_DROP = {
+  text = "%s", button1 = YES or "Yes", button2 = NO or "No",
+  OnAccept = function(_, data) G.Drop(data.id) end,
+  timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
+}
 StaticPopupDialogs.CLARA_MONEY_FORGET = {
   text = "%s", button1 = YES or "Yes", button2 = NO or "No",
   OnAccept = function(_, data) G.Forget(data.key) end,
@@ -185,9 +190,25 @@ local function Col(id)
   end)
   col.check:SetScript("OnLeave", function() GameTooltip:Hide() end)
   ns:DressCheck(col.check)
+  -- another account's: a cross to remove it (not one of the player's: one sharing this computer)
+  col.drop = CreateFrame("Button", nil, box)
+  col.drop:SetSize(14, 14)
+  col.drop:SetPoint("TOPRIGHT", box, "TOPRIGHT", -2, -3)
+  col.drop:SetNormalTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+  col.drop:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight", "ADD")
+  col.drop:SetPushedTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Down")
+  col.drop:SetScript("OnClick", function()
+    StaticPopup_Show("CLARA_MONEY_DROP", L.MONEY_DROP_ASK:format(G.AccountName(id) or id), nil, { id = id })
+  end)
+  col.drop:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L.MONEY_DROP_TIP, 1, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  col.drop:SetScript("OnLeave", function() GameTooltip:Hide() end)
   col.title = CreateFrame("Button", nil, box)
   col.title:SetPoint("LEFT", col.check, "RIGHT", 2, 0)
-  col.title:SetSize(COL_W - 24, HEAD_H)
+  col.title:SetSize(COL_W - 24 - 16, HEAD_H)
   col.title:RegisterForClicks("RightButtonUp")
   col.title.text = col.title:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   col.title.text:SetPoint("LEFT")
@@ -318,6 +339,7 @@ function Refresh()
       col.box:SetSize(COL_W, 10)
       col.box:Show()
       col.check:SetChecked(true)
+      col.drop:SetShown(id ~= G.db.me)
       col.title.text:SetText(label)
       col.keys = G.List(id)
       col.offset = math.max(0, math.min(col.offset, #col.keys - MAX_ROWS))
