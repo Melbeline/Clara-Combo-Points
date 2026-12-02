@@ -77,7 +77,7 @@ out("== its button")
 local f = CreateFrame("Frame", "ClaraSniperFrame", AuctionHouseFrame)
 ClaraSniper_OnLoad(f)
 f:Show()
-check(f.Full and f.Full:GetText() == "Full scan" and f.Full:IsEnabled(), "at the top right: Full scan")
+check(f.Full and f.Full:GetText() == "Full AH scan" and f.Full:IsEnabled(), "at the top right: Full AH scan")
 out("== the whole auction house at once")
 M.chat = {}
 played = 0
@@ -102,12 +102,12 @@ check(Pr and Pr.db and Pr.db.items["Forever/2589"] and Pr.db.items["Forever/2589
   "among the prices shared with the other accounts (as Auctionator's scans' prices)")
 check(records["2589"].m == 50 and records["9999"] and records["9999"].m == 500, "and in Auctionator's records (its tooltips' price)")
 out("== then: the game's 15 minutes")
-check(not f.Full:IsEnabled() and f.Full:GetText() == "Full scan (15 min)", "waiting: " .. f.Full:GetText())
+check(not f.Full:IsEnabled() and f.Full:GetText() == "Full AH scan (15 min)", "waiting: " .. f.Full:GetText())
 f.Full:Click()
 check(replicated == 1, "not asked again meanwhile")
 now = now + 16 * 60
 Sn.Refresh()
-check(f.Full:IsEnabled() and f.Full:GetText() == "Full scan", "16 minutes on: ready again")
+check(f.Full:IsEnabled() and f.Full:GetText() == "Full AH scan", "16 minutes on: ready again")
 out("== nothing sent back")
 M.chat = {}
 f.Full:Click()
