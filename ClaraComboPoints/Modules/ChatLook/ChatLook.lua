@@ -77,7 +77,7 @@ end
 -- The level: the units around, the game's player info, the last /who (a few minutes)
 ---------------------------------------------------------------------------
 local levels, byName, order = {}, {}, {}
-local KEEP = 600 -- seconds a level seen is trusted
+local KEEP = 3600 -- seconds a level seen is trusted (a newer one, told by any source, rewrites the recent lines: below)
 local function Valid(level) return Plain(level) and type(level) == "number" and level >= 1 and level <= 255 and level % 1 == 0 end
 local function Remember(guid, name, level)
   if not Valid(level) then return end
@@ -88,7 +88,10 @@ local function Remember(guid, name, level)
     end
     levels[guid] = { level = level, at = GetTime() }
   end
-  if Plain(name) and type(name) == "string" and name ~= "" then byName[name:gsub("%-.*$", ""):lower()] = { level = level, at = GetTime() } end
+  if Plain(name) and type(name) == "string" and name ~= "" then
+    byName[name:gsub("%-.*$", ""):lower()] = { level = level, at = GetTime() }
+    if ns.PlayerInfo then ns.PlayerInfo.Put(name, { level = level }, "chat") end
+  end
 end
 local function Observe(unit)
   if not (UnitExists and UnitExists(unit) and UnitIsPlayer and UnitIsPlayer(unit)) then return end
@@ -107,6 +110,10 @@ local function LevelOf(guid, sender, gameLevel)
     end
   end
   if Valid(gameLevel) then return gameLevel end
+  -- (what every source told of this player, the newest: /who, the friends, Battle.net, the guild, the units seen)
+  local P = ns.PlayerInfo
+  local rec = P and Plain(sender) and P.Get(sender)
+  if rec and Valid(rec.level) and rec.levelAt and time() - rec.levelAt <= KEEP then return rec.level end
   local now = GetTime()
   local known = levels[guid]
   if known and now - known.at <= KEEP then return known.level end
@@ -266,17 +273,63 @@ local function ShortChannels(event)
   return CHANNEL_EVENTS[event] and On("channel") and not (ns.PratModule and ns.PratModule("ChannelNames"))
 end
 
+-- A line as Clara shows it, from the line the game made
+local function Make(frame, text, eventArgs, event)
+  local ok, out = pcall(Build, text, eventArgs, frame, event)
+  if not (ok and type(out) == "string") then out = text end
+  if ShortChannels(event) then out = Short(out) end
+  return out
+end
+
+-- Each player's last lines (as the game made them, as shown): a newer level learned of that player (the /who of a
+-- shift-click on the name, a Battle.net friend's level up, the friends, the guild) rewrites them, the level updated
+local recent, recentKeys = {}, {}
+local RECENT_LINES, RECENT_PLAYERS = 6, 300
+local function Keep(frame, entry, before, after, eventArgs, event)
+  local P = ns.PlayerInfo
+  local key = P and P.Key(eventArgs[2])
+  if not key then return end
+  local list = recent[key]
+  if not list then
+    list = {}
+    recent[key] = list
+    recentKeys[#recentKeys + 1] = key
+    if #recentKeys > RECENT_PLAYERS then recent[table.remove(recentKeys, 1)] = nil end
+  end
+  list[#list + 1] = { frame = frame, entry = entry, before = before, after = after, args = eventArgs, event = event }
+  if #list > RECENT_LINES then table.remove(list, 1) end
+end
+local function Relevel(key)
+  local list = recent[key]
+  if not list then return 0 end
+  local n = 0
+  for _, r in ipairs(list) do
+    if r.entry.message == r.after then -- (the line still as Clara left it)
+      local out = Make(r.frame, r.before, r.args, r.event)
+      if out ~= r.after then
+        r.entry.message, r.after = out, out
+        if r.frame.MarkDisplayDirty then r.frame:MarkDisplayDirty() end
+        n = n + 1
+      end
+    end
+  end
+  return n
+end
+ns.ChatLookRelevel = Relevel -- (for the tests)
+if ns.PlayerInfo then
+  ns.PlayerInfo.Listen(function(key, _, changed) if changed.level and On("level") then Relevel(key) end end)
+end
+
 -- After the game's AddMessage: the line just put in the window, if it is this event's
 local function Apply(frame, entry, eventArgs, event)
   local text = entry.message
   if not (Plain(text) and type(text) == "string") then return end
-  local ok, out = pcall(Build, text, eventArgs, frame, event)
-  if not (ok and type(out) == "string") then out = text end
-  if ShortChannels(event) then out = Short(out) end
+  local out = Make(frame, text, eventArgs, event)
   if out ~= text then
     entry.message = out
     if frame.MarkDisplayDirty then frame:MarkDisplayDirty() end
   end
+  Keep(frame, entry, text, out, eventArgs, event)
 end
 
 -- Lines changed at the next frame: Prat's time put first (its hook, after Clara's, leaves a line already changed as it is)

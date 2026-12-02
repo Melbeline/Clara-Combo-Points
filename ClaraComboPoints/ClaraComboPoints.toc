@@ -27,6 +27,7 @@ Who.lua
 Flyout.lua
 GameFixes.lua
 RestedXP.lua
+PlayerInfo.lua
 AltFriends.lua
 WheelPages.lua
 UnitBoxes.lua
