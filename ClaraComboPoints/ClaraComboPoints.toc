@@ -47,6 +47,7 @@ RareSpots.lua
 UnitScan.lua
 RareMap.lua
 TrackingSpell.lua
+Biome.lua
 PageArrows.lua
 MapGroup.lua
 Screenshots.lua

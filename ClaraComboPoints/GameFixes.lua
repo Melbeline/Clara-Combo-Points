@@ -791,6 +791,10 @@ function ns:MouseReport()
     local ok, line = pcall(ns.PlayerInfoReport, ns)
     if ok and line then out[#out + 1] = line end
   end
+  if ns.BiomeReport then
+    local ok, line = pcall(ns.BiomeReport, ns)
+    out[#out + 1] = ok and line or ("biome: " .. tostring(line))
+  end
   if ns.LootFFAReport then
     local ok, line = pcall(ns.LootFFAReport, ns)
     if ok and line then out[#out + 1] = line end
