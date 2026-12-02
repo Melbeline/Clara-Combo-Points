@@ -779,6 +779,10 @@ function ns:MouseReport()
       ownerName, okU and Show(unit) or "error", okU and (guid ~= nil and (issecretTip(guid) and "secret" or "known") or "none") or "error",
       owner and Show(owner.unit) or "none")
   end
+  if ns.Craft and ns.Craft.BankReport then
+    local ok, line = pcall(ns.Craft.BankReport)
+    out[#out + 1] = ok and line or ("bank: " .. tostring(line))
+  end
   if ns.MailGuardReport then
     local ok, line = pcall(ns.MailGuardReport, ns)
     if ok and line then out[#out + 1] = line end
