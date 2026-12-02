@@ -45,6 +45,7 @@ Rares.lua
 RareSpots.lua
 UnitScan.lua
 RareMap.lua
+PageArrows.lua
 MapGroup.lua
 Screenshots.lua
 ChatPlace.lua
