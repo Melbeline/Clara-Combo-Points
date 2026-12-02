@@ -371,6 +371,8 @@ local function Build(f)
   status:SetPoint("LEFT", go, "RIGHT", 10, 0)
   status:SetPoint("RIGHT", full, "LEFT", -10, 0)
   status:SetJustifyH("LEFT")
+  status:SetWordWrap(true) -- (between Start and the full scan: two lines at most, never over the buttons under it)
+  if status.SetMaxLines then status:SetMaxLines(2) end
   f.Status = status
   -- (the minutes before the next full scan, kept up while the tab is shown)
   C_Timer.NewTicker(5, function() if Visible() and (Sn.full or Sn.FullLeft() > 0) then Sn.Refresh() end end)
@@ -561,8 +563,14 @@ local function Build(f)
     row:Hide()
     f.rows[i] = row
   end
+  -- (the hint, when nothing is listed: inside the frame, on as many lines as it needs, centered)
   f.empty = f:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-  f.empty:SetPoint("TOP", f, "TOP", 0, top - 60)
+  f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", 60, top - 60)
+  f.empty:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, top - 60)
+  f.empty:SetJustifyH("CENTER")
+  f.empty:SetJustifyV("TOP")
+  f.empty:SetWordWrap(true)
+  if f.empty.SetNonSpaceWrap then f.empty:SetNonSpaceWrap(true) end
   f:EnableMouseWheel(true)
   f:SetScript("OnMouseWheel", function(self, delta)
     local count = #Sn.Sorted()
