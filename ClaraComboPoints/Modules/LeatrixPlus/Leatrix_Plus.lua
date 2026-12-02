@@ -9043,14 +9043,12 @@
 			titleFrame.m:SetText(L["Leatrix Plus"])
 			titleFrame.m:SetFont(titleFrame.m:GetFont(), 16, nil)
 
-			-- Add right-click to close message
-			titleFrame.x = titleFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-			titleFrame.x:SetPoint("RIGHT", -4, 0)
-			titleFrame.x:SetText(L["Right-click to close"])
-			titleFrame.x:SetFont(titleFrame.x:GetFont(), 16, nil)
-			titleFrame.x:SetWidth(600 - titleFrame.m:GetStringWidth() - 30)
-			titleFrame.x:SetWordWrap(false)
-			titleFrame.x:SetJustifyH("RIGHT")
+			-- A cross to close it, as every window of the game (Clara Combo Points: instead of "Right-click to close")
+			titleFrame.x = CreateFrame("Button", nil, titleFrame, "UIPanelCloseButton")
+			titleFrame.x:SetPoint("RIGHT", 2, 0)
+			titleFrame.x:SetScript("OnClick", function()
+				editFrame:Hide()
+			end)
 
 			-- Create editbox
 			local editBox = CreateFrame("EditBox", nil, editFrame)
@@ -9130,6 +9128,50 @@
 			-- Function to get node name
 			local function GetNodeName(i)
 				return strmatch(TaxiNodeName(i), "[^,]+")
+			end
+
+			-- The flights the database doesn't know, or knows with another time (Clara Combo Points): kept without any window, each
+			-- route once (its times averaged), in Clara's saved settings (flightLog, for the account), to export from the flight
+			-- bar's settings (Export unknown flightpath timers) and give to be added. "Help contribute flight times" turns it off.
+			local function FlightLog()
+				local sv = ClaraNS.sv
+				if type(sv) ~= "table" then return nil end
+				sv.flightLog = type(sv.flightLog) == "table" and sv.flightLog or {}
+				return sv.flightLog
+			end
+			local function LogFlight(faction, continent, routeString, debugString, timeTaken, saved)
+				if LeaPlusLC["FlightBarContribute"] ~= "On" then return end
+				local log = FlightLog()
+				if not log or type(routeString) ~= "string" then return end
+				local key = tostring(faction) .. ":" .. tostring(continent) .. ":" .. routeString
+				local names = type(debugString) == "string" and debugString:match("%-%- (.+)$") or ""
+				local e = log[key]
+				if e then
+					e.sum, e.count = (e.sum or 0) + timeTaken, (e.count or 1) + 1
+				else
+					log[key] = { faction = faction, continent = continent, route = routeString, names = names, sum = timeTaken, count = 1, saved = saved }
+				end
+			end
+			ClaraNS.LogFlight = LogFlight -- (for the tests)
+			ClaraNS.FlightLogText = function()
+				local log = FlightLog() or {}
+				local keys = {}
+				for k in pairs(log) do keys[#keys + 1] = k end
+				table.sort(keys)
+				local out, head = {}, nil
+				for _, k in ipairs(keys) do
+					local e = log[k]
+					local h = tostring(e.faction) .. ", map " .. tostring(e.continent) .. ":"
+					if h ~= head then
+						if head then out[#out + 1] = "" end
+						out[#out + 1] = h
+						head = h
+					end
+					local avg = math.floor((e.sum or 0) / math.max(1, e.count or 1) + 0.5)
+					out[#out + 1] = ('["%s"] = %d, -- %s%s'):format(e.route, avg, e.names or "",
+						e.saved and (" (saved " .. tostring(e.saved) .. ")") or "")
+				end
+				return #out > 0 and table.concat(out, "\n") or nil
 			end
 
 			local RememberFlight
@@ -9368,15 +9410,15 @@
 								if savedDuration then
 									if timeTaken > (savedDuration + timeBuffer) or timeTaken < (savedDuration - timeBuffer) then
 										local editMsg = introMsg .. flightMsg .. L["This flight's actual time of"] .. " " .. string.format("%0.0f", timeTaken) .. " " .. L["seconds does not match the saved flight time of"] .. " " .. savedDuration .. " " .. L["seconds"] .. "."
-										editBox:SetText(editMsg); if LeaPlusLC["FlightBarContribute"] == "On" then editFrame:Show() end
+										editBox:SetText(editMsg); LogFlight(faction, continent, routeString, debugString, timeTaken, savedDuration)
 									end
 								else
 									local editMsg = introMsg .. flightMsg .. L["This flight does not have a saved duration in the database."]
-									editBox:SetText(editMsg); if LeaPlusLC["FlightBarContribute"] == "On" then editFrame:Show() end
+									editBox:SetText(editMsg); LogFlight(faction, continent, routeString, debugString, timeTaken)
 								end
 							else
 								local editMsg = introMsg .. flightMsg .. L["This flight does not exist in the database."]
-								editBox:SetText(editMsg); if LeaPlusLC["FlightBarContribute"] == "On" then editFrame:Show() end
+								editBox:SetText(editMsg); LogFlight(faction, continent, routeString, debugString, timeTaken)
 							end
 							flightFrame:UnregisterEvent("PLAYER_CONTROL_GAINED")
 
@@ -9623,7 +9665,15 @@
 			LeaPlusLC:MakeCB(FlightPanel, "FlightBarSpeech", "Speak the remaining time", 16, -152, false, "If checked, the remaining flight time will be spoken using text to speech.|n|nChanges to this setting will take effect on the next flight you take.")
 
 			LeaPlusLC:MakeTx(FlightPanel, "Contribute", 16, -192)
-			LeaPlusLC:MakeCB(FlightPanel, "FlightBarContribute", "Help contribute flight times", 16, -212, false, "If checked, you will be prompted to submit missing flight times.")
+			LeaPlusLC:MakeCB(FlightPanel, "FlightBarContribute", "Help contribute flight times", 16, -212, false, "If checked, the flight times the database doesn't know (or knows with another time) are kept, without any window: Export unknown flightpath timers below gives them to copy.")
+			-- (Clara Combo Points) the flight times kept, to copy and give
+			LeaPlusLC:CreateButton("ExportFlightTimesButton", FlightPanel, "Export unknown flightpath timers", "TOPLEFT", 16, -240, 0, 25, true, "The flight times the database doesn't know (or knows with another time), each route once: to copy and give, so they are added.")
+			LeaPlusCB["ExportFlightTimesButton"]:SetScript("OnClick", function()
+				local text = ClaraNS.FlightLogText and ClaraNS.FlightLogText()
+				if ClaraNS.ShowCopyText then
+					ClaraNS:ShowCopyText("Leatrix Plus: unknown flightpath timers", "Ctrl+C to copy, then give them to be added.", text or "No unknown flight time kept yet.")
+				end
+			end)
 
 			LeaPlusLC:MakeTx(FlightPanel, "Scale", 356, -72)
 			LeaPlusLC:MakeSL(FlightPanel, "FlightBarScale", "Drag to set the flight progress bar scale.", 1, 5, 0.1, 356, -92, "%.2f")

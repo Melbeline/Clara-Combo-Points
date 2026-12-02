@@ -173,6 +173,7 @@ if not Leatrix_Plus then return end -- dormant: the standalone Leatrix Plus runs
 				["0.56:0.70:0.43:0.67:0.51:0.49:0.48:0.30"] = 573, -- Lakeshire, Stormwind, Ironforge, Southshore
 				["0.56:0.70:0.43:0.67:0.51:0.49:0.57:0.32"] = 567, -- Lakeshire, Stormwind, Ironforge, Refuge Pointe
 				["0.56:0.70:0.68:0.68"] = 132, -- Lakeshire, Farholde Keep
+				["0.68:0.68:0.56:0.70:0.43:0.67"] = 244, -- Farholde Keep, Lakeshire, Stormwind (Clara Combo Points: timed in game)
 				["0.56:0.70:0.68:0.68:0.59:0.52:0.49:0.44"] = 456, -- Seenhain, Burg Farholde, Thelsamar, Hafen von Menethil
 				["0.56:0.70:0.68:0.68:0.59:0.52:0.57:0.32:0.48:0.30"] = 553, -- Lakeshire, Farholde Keep, Thelsamar, Refuge Pointe, Southshore
 				["0.56:0.70:0.68:0.68:0.59:0.52"] = 305, -- Lakeshire, Farholde Keep, Thelsamar
