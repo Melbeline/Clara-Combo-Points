@@ -172,6 +172,7 @@ Modules\QuestLog\QuestLogWindow.lua
 Modules\QuestLog\QuestLogOpen.lua
 Modules\GroupQuests\GroupQuests.lua
 Modules\FriendsXP\FriendsXP.lua
+Modules\LootFFA\LootFFA.lua
 Modules\WhoCooldown\WhoCooldown.lua
 Modules\ChatSearch\ChatSearch.lua
 Modules\IdTip\IdTip.lua
