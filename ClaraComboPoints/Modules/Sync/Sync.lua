@@ -255,10 +255,16 @@ if Gd then
   K.n = { buckets = 1,
     keys = function(d, out) for id in pairs(d.money.accounts) do out[id] = true end end,
     stamp = function(d, id) local a = d.money.accounts[id]; return a and a.at or 0 end,
-    get = function(d, id) local a = d.money.accounts[id]; return a and { n = a.n } or nil end,
+    get = function(d, id) local a = d.money.accounts[id]; return a and { n = a.n, x = a.x } or nil end,
     put = function(id, rec, at)
       if type(id) ~= "string" or type(rec) ~= "table" or type(rec.n) ~= "string" or rec.n == "" then return end
-      Gd.db.accounts[id] = { n = rec.n:sub(1, 24), at = at }
+      -- (an account removed on another of the player's: removed here too; this one never)
+      local x = rec.x == 1 and id ~= Gd.db.me and 1 or nil
+      Gd.db.accounts[id] = { n = rec.n:sub(1, 24), at = at, x = x }
+      if x then
+        local list = Gd.ForgetAccount(id, at, false)
+        if Gd.OnDrop then Gd.OnDrop(id, list) end
+      end
       if Gd.Changed then Gd.Changed() end
     end,
   }
@@ -275,6 +281,7 @@ if Gd then
     put = function(key, rec, at)
       if type(key) ~= "string" then return end
       local clean = rec and Gd.CleanChar(rec, at)
+      if clean and Gd.Dropped(clean.a) then return end -- (an account removed: nothing of it taken)
       -- (a record kept by the first name alone, from an earlier version: under the whole name, unless one newer is)
       if clean and clean.s and key == clean.n .. "-" .. clean.r then
         key = clean.n .. " " .. clean.s .. "-" .. clean.r
@@ -455,6 +462,7 @@ end
 local function OwnAccount(id)
   if not id then return false end
   if Gd and Gd.db and Gd.db.me == id then return true end
+  if Gd and Gd.Dropped and Gd.Dropped(id) then return false end
   return sdb ~= nil and sdb.own[id] == true
 end
 S.OwnAccount = OwnAccount
@@ -690,16 +698,46 @@ local function TakeIncoming()
   ClaraSyncIncoming = nil
   if type(incoming) ~= "table" then return false end
   local any = false
+  local all = {}
   for folder, src in pairs(incoming) do
     -- (an account without gold has no ClaraMoneyDB: the script copies what exists. Nothing said: it is simply left out
     -- of the gold window, which lists the accounts with characters; an old script cannot be told from it)
     if type(src) == "table" then
-      local d = {
+      all[folder] = { src = src, d = {
         mail = M and type(src.ClaraMailDB) == "table" and M.Clean(src.ClaraMailDB) or (M and M.Clean(nil)),
         craft = C and type(src.ClaraCraftDB) == "table" and C.Clean(src.ClaraCraftDB) or (C and C.Clean(nil)),
         money = Gd and Gd.Clean(src.ClaraMoneyDB),
         prices = Pr and Pr.Clean(src.ClaraPricesDB),
-      }
+      } }
+    end
+  end
+  -- The accounts the player removed (here, or on another of theirs): nothing taken from their files, their characters
+  -- not the player's
+  local dropped, skip = {}, {}
+  if Gd then
+    for id, a in pairs(Gd.db and Gd.db.accounts or {}) do if a.x == 1 then dropped[id] = true end end
+    for _, x in pairs(all) do
+      local money = x.d.money
+      for id, a in pairs(money and money.accounts or {}) do
+        if a.x == 1 and id ~= money.me and not (Gd.db and id == Gd.db.me) then dropped[id] = true end
+      end
+    end
+  end
+  for _, x in pairs(all) do
+    local money = x.d.money
+    if money and money.me and dropped[money.me] then
+      x.dropped = true
+      for key, rec in pairs(money.chars or {}) do
+        if type(rec) == "table" and rec.a == money.me then
+          skip[key] = true
+          if rec.n then skip[rec.n .. "-" .. (rec.r or "")] = true end
+        end
+      end
+    end
+  end
+  for folder, x in pairs(all) do
+    local src, d = x.src, x.d
+    if not x.dropped then
       -- that account's name: its folder, as the Windows script names its part (unless the player named it)
       if Gd and d.money.me and Gd.FolderName(d.money.me, folder) then any = true end
       if d.money and d.money.me then -- (an account of this computer: the player's, and the characters played there)
@@ -714,9 +752,9 @@ local function TakeIncoming()
       if S.MergeFrom(d) then any = true end
       local other = type(src.ClaraSyncDB) == "table" and Clean(src.ClaraSyncDB)
       if other then
-        for id in pairs(other.own) do sdb.own[id] = true end
-        for key in pairs(other.mine) do sdb.ownChars[key] = true end
-        for key in pairs(other.ownChars) do sdb.ownChars[key] = true end
+        for id in pairs(other.own) do if not dropped[id] then sdb.own[id] = true end end
+        for key in pairs(other.mine) do if not skip[key] then sdb.ownChars[key] = true end end
+        for key in pairs(other.ownChars) do if not skip[key] then sdb.ownChars[key] = true end end
         -- (the newer generation of key wins, then the smaller key)
         if other.key and (other.gen > sdb.gen or (other.gen == sdb.gen and other.key < sdb.key)) then
           sdb.key, sdb.gen = other.key, other.gen
@@ -724,6 +762,9 @@ local function TakeIncoming()
       end
     end
   end
+  -- (what an earlier session had of them: let go)
+  for id in pairs(dropped) do sdb.own[id] = nil end
+  for key in pairs(skip) do sdb.ownChars[key] = nil; sdb.trusted[key] = nil end
   return any
 end
 S.TakeIncoming = TakeIncoming
@@ -829,7 +870,30 @@ local function Start()
   channelName = ChannelName(myKey)
   if M then M.Touched = Touched end
   if C then C.Touched = Touched end
-  if Gd then Gd.Touched = Touched end
+  if Gd then
+    Gd.Touched = Touched
+    -- (an account removed: no longer one of the player's; its characters' trust let go, a first name another of the
+    -- player's characters has kept)
+    Gd.OnDrop = function(id, list)
+      sdb.own[id] = nil
+      for key, rec in pairs(list or {}) do
+        sdb.ownChars[key] = nil
+        sdb.trusted[key] = nil
+        local plain = rec.n and (rec.n .. "-" .. (rec.r or ""))
+        if plain and not (Gd.ByPlain and Gd.ByPlain(plain)) then
+          sdb.ownChars[plain] = nil
+          sdb.trusted[plain] = nil
+          -- (its stock out of Reverse Engineering, its names out of the mail module's own list)
+          if C and C.db and C.db.chars[plain] and C.db.chars[plain].remote then C.db.chars[plain] = nil end
+          if M and M.db and M.db.own and rec.n then
+            M.db.own[rec.n:lower()] = nil
+            if rec.s then M.db.own[(rec.n .. " " .. rec.s):lower()] = nil end
+          end
+        end
+      end
+      Changed()
+    end
+  end
   if Pr then Pr.Touched = Touched end
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end
   for _, e in ipairs({ "CHAT_MSG_ADDON", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT" }) do events:RegisterEvent(e) end
