@@ -46,7 +46,7 @@ local function NameOf(key)
   local c = C.db and C.db.chars and C.db.chars[key]
   if c and c.view and type(c.view.f) == "string" then return c.view.f end
   local G = ns.Money
-  local rec = G and G.db and G.db.chars and G.db.chars[key]
+  local rec = G and G.db and G.db.chars and (G.ByPlain and G.ByPlain(key, not (c and c.remote)) or G.db.chars[key])
   if rec and G.FullName then return G.FullName(rec) end
   return (key:match("^([^%-]+)")) or key
 end
