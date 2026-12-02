@@ -505,3 +505,146 @@ events:SetScript("OnEvent", function(_, event, who, what)
     Manual()
   end
 end)
+
+---------------------------------------------------------------------------
+-- A mail the game does not send. Seen in game: an item in the mail, another enchanted in the bags with the mail open,
+-- then put in it: Send did nothing, the items kept in the mail, until every one was taken off and put back. Clara does
+-- that by itself: Send clicked, no answer from the game after a few seconds, no question of the game's on screen (an
+-- item's refund, a stranger's confirmation), the mail still holding them: its items taken off and put back in their
+-- slots, the mail sent again, once (should the game want a click for it, Send is lit and the player told). What
+-- happened kept for /cl souris.
+---------------------------------------------------------------------------
+local GUARD = 4 -- seconds without the game's answer
+local guard = { log = {} }
+local function Log(text)
+  local stamp = date and date("%H:%M:%S") or ""
+  guard.log[#guard.log + 1] = stamp .. " " .. text
+  while #guard.log > 10 do table.remove(guard.log, 1) end
+end
+
+-- A question of the game's about this mail on screen (its answer awaited: nothing done meanwhile)
+local function Asking()
+  if StaticPopup_Visible and StaticPopup_Visible("CONFIRM_MAIL_ITEM_UNREFUNDABLE") then return true end
+  local dialog = rawget(_G, "SecureTransferDialog")
+  return type(dialog) == "table" and dialog.IsShown and dialog:IsShown() and true or false
+end
+
+-- The mail's items and the bag slots they come from (the game locks them there while in the mail)
+local function Attached()
+  local list, used = {}, {}
+  for i = 1, PER_MAIL do
+    if HasSendMailItem(i) then
+      local _, id = GetSendMailItem(i)
+      local where
+      for _, bag in ipairs(M.Bags()) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+          local now, locked = M.SlotInfo(bag, slot)
+          if not where and now == id and locked and not used[bag .. ":" .. slot] then where = { bag, slot } end
+        end
+      end
+      if not where then return nil, id end
+      used[where[1] .. ":" .. where[2]] = true
+      list[#list + 1] = { index = i, bag = where[1], slot = where[2], id = id }
+    end
+  end
+  return list
+end
+
+local function Resend(sent)
+  if not SendMailFrame:IsShown() then return end
+  SendMailNameEditBox:SetText(sent.to or "")
+  if sent.subject and sent.subject ~= "" then SendMailSubjectEditBox:SetText(sent.subject) end
+  local copper = 0
+  if SendMailMoney and MoneyInputFrame_GetCopper then
+    local ok, c = pcall(MoneyInputFrame_GetCopper, SendMailMoney)
+    if ok and type(c) == "number" then copper = c end
+  end
+  local cod = SendMailCODButton and SendMailCODButton.GetChecked and SendMailCODButton:GetChecked()
+  if SetSendMailCOD then pcall(SetSendMailCOD, 0) end
+  if SetSendMailMoney then pcall(SetSendMailMoney, 0) end
+  if copper > 0 then
+    if cod then pcall(SetSendMailCOD, copper) else pcall(SetSendMailMoney, copper) end
+  end
+  guard.again = true
+  local ok = pcall(SendMail, sent.to, SendMailSubjectEditBox:GetText(), sent.body or "")
+  if not ok then
+    Log("sent again: refused, Send lit")
+    if SendMailMailButton then SendMailMailButton:Enable() end
+    Notice(L.MAIL_GUARD_CLICK)
+  end
+end
+
+-- Its items taken off and put back, one after another, then sent again
+local function Unstick(sent)
+  local list, missing = Attached()
+  if not list then
+    Log("stuck: an item of the mail not found in the bags (" .. tostring(missing) .. "), left as it is")
+    if SendMailMailButton then SendMailMailButton:Enable() end
+    return Notice(L.MAIL_GUARD_CLICK)
+  end
+  Log(("stuck: no answer from the game; %d item(s) taken off and put back"):format(#list))
+  for _, a in ipairs(list) do ClickSendMailItemButton(a.index, true) end
+  local k = 0
+  local function Step()
+    if not SendMailFrame:IsShown() then return end
+    k = k + 1
+    local a = list[k]
+    if not a then return Resend(sent) end
+    if GetCursorInfo() then ClearCursor() end
+    local id, locked = M.SlotInfo(a.bag, a.slot)
+    if id == a.id and not locked and not HasSendMailItem(a.index) then
+      C_Container.PickupContainerItem(a.bag, a.slot)
+      ClickSendMailItemButton(a.index)
+      if GetCursorInfo() then ClearCursor() end
+    end
+    C_Timer.After(STEP + 0.1, Step)
+  end
+  C_Timer.After(0.3, Step)
+end
+
+local function Watch(sent, token)
+  C_Timer.After(GUARD, function()
+    if guard.token ~= token then return end -- (answered)
+    if not SendMailFrame:IsShown() then guard.token = nil return end
+    if Asking() then return Watch(sent, token) end -- (the game asks the player: waited for)
+    guard.token = nil
+    if Attachments() == 0 then return Log("no answer, the mail empty: nothing done") end
+    if guard.again then
+      Log("sent again: still no answer, Send lit")
+      guard.again = nil
+      if SendMailMailButton then SendMailMailButton:Enable() end
+      return Notice(L.MAIL_GUARD_CLICK)
+    end
+    Unstick(sent)
+  end)
+end
+
+hooksecurefunc("SendMail", function(to, subject, body)
+  if chain and chain.sending then return end -- (the extra slots' mails: their own watch)
+  if not (HasSendMailItem and GetSendMailItem and ClickSendMailItemButton and SendMailFrame and SendMailFrame:IsShown())
+    or Attachments() == 0 then return end
+  local token = {}
+  guard.token = token
+  local sent = { to = to, subject = subject, body = body }
+  Log(("Send: to %s, %d item(s)%s"):format(tostring(to), Attachments(), guard.again and " (again)" or ""))
+  Watch(sent, token)
+end)
+
+local answers = CreateFrame("Frame")
+for _, e in ipairs({ "MAIL_SEND_SUCCESS", "MAIL_FAILED", "MAIL_CLOSED", "MAIL_LOCK_SEND_ITEMS", "UI_ERROR_MESSAGE" }) do
+  answers:RegisterEvent(e)
+end
+answers:SetScript("OnEvent", function(_, event, a, b)
+  if event == "UI_ERROR_MESSAGE" then
+    if guard.token and type(b) == "string" and not (issecretvalue and issecretvalue(b)) then Log("the game said: " .. b) end
+    return
+  end
+  if event == "MAIL_LOCK_SEND_ITEMS" then return Log("the game asks about an item's refund (slot " .. tostring(a) .. ")") end
+  if guard.token or event ~= "MAIL_CLOSED" then Log(event == "MAIL_SEND_SUCCESS" and "sent" or event:lower()) end
+  guard.token, guard.again = nil, nil
+end)
+
+function ns:MailGuardReport()
+  if #guard.log == 0 then return nil end
+  return "mail sent: " .. table.concat(guard.log, " | ")
+end
