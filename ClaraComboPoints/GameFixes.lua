@@ -1925,3 +1925,41 @@ local function ToTPower(manaBar)
 end
 ns.ToTPower = ToTPower -- (for the tests)
 if UnitFrameManaBar_UpdateType then hooksecurefunc("UnitFrameManaBar_UpdateType", ToTPower) end
+
+---------------------------------------------------------------------------
+-- The Resting aura (WoW Forever's, 1331671): it lasts 60 s and is made again and again while resting, so the game's
+-- buff frame showed a 60 s count under it starting over and over. A state, not a time: its count is not shown (the
+-- Well-Rested aura beside it keeps its own hours).
+---------------------------------------------------------------------------
+local NO_COUNT = { [1331671] = true }
+local auraSpell = {} -- (an aura's spell, by its instance: looked up once)
+local function AuraSpell(button)
+  local info = button.buttonInfo
+  local id = info and info.auraInstanceID
+  if not id or secretText(id) then return nil end
+  local spell = auraSpell[id]
+  if spell == nil then
+    local ok, data = pcall(C_UnitAuras.GetAuraDataByAuraInstanceID, "player", id)
+    spell = ok and type(data) == "table" and not secretText(data.spellId) and data.spellId or false
+    auraSpell[id] = spell
+  end
+  return spell or nil
+end
+local function NoCount(button)
+  local spell = AuraSpell(button)
+  if spell and NO_COUNT[spell] and button.Duration then button.Duration:Hide() end
+end
+ns.AuraNoCount = NoCount -- (for the tests)
+local countHooked = setmetatable({}, { __mode = "k" })
+local function HookAuraButtons()
+  local frame = BuffFrame
+  if not (frame and frame.auraFrames and C_UnitAuras and C_UnitAuras.GetAuraDataByAuraInstanceID) then return end
+  for _, button in ipairs(frame.auraFrames) do
+    if not countHooked[button] and button.UpdateDuration then
+      countHooked[button] = true
+      hooksecurefunc(button, "UpdateDuration", NoCount)
+    end
+    NoCount(button)
+  end
+end
+if BuffFrame and BuffFrame.UpdateAuraButtons then hooksecurefunc(BuffFrame, "UpdateAuraButtons", HookAuraButtons) end
