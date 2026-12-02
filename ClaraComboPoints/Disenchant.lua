@@ -2,7 +2,9 @@
 -- one click, one Disenchant, on that item. The game's own secure button does it (its spell, and
 -- the item it aims at: target-bag, target-slot), laid over the item while Alt is held and it can
 -- be disenchanted (a weapon or armour, uncommon to epic). Over the game's bags and ClassicUI's
--- alike: their tooltip names the item (GameTooltip:SetBagItem). Not in a fight (the game moves no
+-- alike: their tooltip names the item (GameTooltip:SetBagItem). In the bags only: the character
+-- window's slots opened with Alt (the game's equipment flyout) show a bag item's tooltip the same
+-- way, and are left alone (no gear disenchanted from there). Not in a fight (the game moves no
 -- such button then). A box in the game's options (Esc > Options > AddOns > Clara Combo Points)
 -- turns it off.
 
@@ -102,10 +104,31 @@ button:SetScript("OnLeave", function()
 end)
 button:HookScript("PostClick", Hide)
 
+-- Not a bag: the character window (its slots, the equipment flyout Alt opens on them), or an item outside the bags
+local MAX_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+local function NotBags(owner, bag)
+  if type(bag) ~= "number" or bag < 0 or bag > MAX_BAG then return true end
+  local f, depth = owner, 0
+  while f and depth < 15 do
+    if f == EquipmentFlyoutFrame or f == CharacterFrame or f == PaperDollFrame then return true end
+    local name = f.GetName and f:GetName()
+    if type(name) == "string" and (name:find("^EquipmentFlyout") or name:find("^Character%a*Slot")) then return true end
+    f = f.GetParent and f:GetParent() or nil
+    depth = depth + 1
+  end
+  return false
+end
+ns.DisenchantNotBags = NotBags -- (for the tests)
+
 if GameTooltip and GameTooltip.SetBagItem then
   hooksecurefunc(GameTooltip, "SetBagItem", function(tooltip, bag, slot)
     local owner = tooltip.GetOwner and tooltip:GetOwner()
     if not owner or owner == button then return end
+    if NotBags(owner, bag) then
+      last.owner, last.bag, last.slot = nil, nil, nil
+      Hide()
+      return
+    end
     last.owner, last.bag, last.slot = owner, bag, slot
     if ns:DisenchantClick() and Known() then events:RegisterEvent("MODIFIER_STATE_CHANGED") end
     Show()
