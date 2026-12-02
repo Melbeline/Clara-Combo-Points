@@ -106,6 +106,7 @@ Modules\BarScale\BarScale.lua
 Modules\WhoCooldown\WhoCooldown.lua
 Modules\GroupQuests\GroupQuests.lua
 Modules\FriendsXP\FriendsXP.lua
+Modules\LootFFA\LootFFA.lua
 Modules\ChatSearch\ChatSearch.lua
 Modules\IdTip\IdTip.lua
 Modules\PetFeed\PetFeed.lua

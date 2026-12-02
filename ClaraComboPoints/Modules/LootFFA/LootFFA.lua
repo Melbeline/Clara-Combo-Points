@@ -1,0 +1,169 @@
+-- Clara Combo Points - Free for All between Clara players: while the group (party or raid) holds only the player's
+-- own characters and players who have Clara, the loot is Free for All; as soon as a player without Clara is in it,
+-- Group Loot again. The group's leader only (the game lets no one else change it). Who has Clara: each Clara says so
+-- to the group (an unseen addon message, "here") as it joins the group or logs in, and answers another's "here"
+-- once; the player's own characters (the gold tracker, the sync) count too. A player just joined has a few seconds to
+-- answer before Group Loot comes back. A loot method the leader chose (Master Looter, Round Robin, Need before Greed)
+-- is never changed: only Group Loot to Free for All, and back to Group Loot the Free for All Clara set.
+local ADDON, ns = ...
+if not ns:QolRuns("lootffa") then return end
+
+local PREFIX = "ClaraLoot"
+local WAIT = 4 -- seconds a player just joined has to say it has Clara
+
+local issecret = issecretvalue or function() return false end
+local F = { heard = {}, joined = {}, set = false, log = {} }
+ns.LootFFA = F
+
+local function Log(text)
+  F.log[#F.log + 1] = (date and date("%H:%M:%S") or "") .. " " .. text
+  while #F.log > 8 do table.remove(F.log, 1) end
+end
+
+local function InGroup() return IsInGroup and IsInGroup() or false end
+local function Leader() return InGroup() and UnitIsGroupLeader and UnitIsGroupLeader("player") or false end
+local function Channel()
+  if IsInGroup and IsInGroup(LE_PARTY_CATEGORY_INSTANCE or 2) then return "INSTANCE_CHAT" end
+  if IsInRaid and IsInRaid() then return "RAID" end
+  if InGroup() then return "PARTY" end
+end
+
+-- A name as the game gives a sender ("Name-Realm" or "Name"), lower-case, the realm off
+local function Key(name)
+  if type(name) ~= "string" or issecret(name) or name == "" then return nil end
+  return ((name:match("^([^%-]+)") or name):gsub("%s+$", "")):lower()
+end
+
+-- One of the player's own characters (the gold tracker's records of the player's accounts, the sync's trust)
+local function Own(unit, name)
+  local realm = GetNormalizedRealmName and GetNormalizedRealmName() or ""
+  local plain = name and ((name:match("^([^%-]+)") or name) .. "-" .. (name:match("%-(.+)$") or realm or ""))
+  local S = ns.Sync
+  if S and S.Trusted and plain and S.Trusted(plain) then return true end
+  local G = ns.Money
+  if G and G.ByPlain and plain then
+    local rec = G.ByPlain(plain, true)
+    if rec and (rec.a == (G.db and G.db.me) or (S and S.OwnAccount and S.OwnAccount(rec.a))) then return true end
+  end
+  return false
+end
+
+-- The group's members other than the player: { unit, name }
+local function Members()
+  local list = {}
+  local raid = IsInRaid and IsInRaid()
+  local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+  for i = 1, raid and n or math.max(0, n - 1) do
+    local unit = (raid and "raid" or "party") .. i
+    if UnitExists(unit) and not UnitIsUnit(unit, "player") then
+      local name = GetUnitName and GetUnitName(unit, true) or UnitName(unit)
+      if type(name) == "string" and not issecret(name) then list[#list + 1] = { unit = unit, name = name } end
+    end
+  end
+  return list
+end
+
+-- Free for All wanted: every other member the player's own, or heard to have Clara. nil: not known yet (a player
+-- just joined, its answer awaited)
+local function Wanted()
+  local waiting = false
+  for _, m in ipairs(Members()) do
+    local key = Key(m.name)
+    if not (key and (F.heard[key] or Own(m.unit, m.name))) then
+      if key and F.joined[key] and GetTime() - F.joined[key] < WAIT then waiting = true else return false, m.name end
+    end
+  end
+  if waiting then return nil end
+  return true
+end
+F.Wanted = Wanted
+
+local function Method()
+  local get = C_PartyInfo and C_PartyInfo.GetLootMethod
+  local ok, method = pcall(function() return get and get() end)
+  if ok and not issecret(method) then return method end
+end
+
+local function Apply()
+  if not (Leader() and C_PartyInfo and C_PartyInfo.SetLootMethod and Enum and Enum.LootMethod) then return end
+  local L = Enum.LootMethod
+  local want, who = Wanted()
+  if want == nil then return C_Timer.After(1, Apply) end
+  local now = Method()
+  if want and now == L.Group then
+    C_PartyInfo.SetLootMethod(L.Freeforall)
+    F.set = true
+    Log("Free for All: only the player's characters and Clara players")
+  elseif not want and now == L.Freeforall and F.set then
+    C_PartyInfo.SetLootMethod(L.Group)
+    F.set = false
+    Log("Group Loot: " .. tostring(who) .. " has no Clara")
+  end
+end
+F.Apply = Apply
+
+local pending = false
+local function Soon()
+  if pending then return end
+  pending = true
+  C_Timer.After(1, function() pending = false; Apply() end)
+end
+
+local function Say(text)
+  local channel = Channel()
+  if channel and C_ChatInfo and C_ChatInfo.SendAddonMessage then pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, channel) end
+end
+
+-- Who was in the group at the last look: a newcomer gets its few seconds
+local seen = {}
+local function Roster()
+  local now = {}
+  for _, m in ipairs(Members()) do
+    local key = Key(m.name)
+    if key then
+      now[key] = true
+      if not seen[key] then F.joined[key] = GetTime() end
+    end
+  end
+  for key in pairs(F.heard) do if not now[key] then F.heard[key] = nil end end
+  seen = now
+end
+
+local wasIn = false
+local events = CreateFrame("Frame")
+events:SetScript("OnEvent", function(_, event, a, b, c, d)
+  if event == "CHAT_MSG_ADDON" then
+    if a ~= PREFIX or (c ~= "PARTY" and c ~= "RAID" and c ~= "INSTANCE_CHAT") then return end
+    local key = Key(d)
+    local me = Key(UnitName("player"))
+    if not key or key == me then return end
+    F.heard[key] = GetTime()
+    if b == "H" then Say("C") end -- (a Clara that just joined: told this one has it too)
+    Soon()
+  elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" or event == "PARTY_LEADER_CHANGED" then
+    if not InGroup() then
+      wasIn, seen, F.set = false, {}, false
+      wipe(F.heard); wipe(F.joined)
+      return
+    end
+    Roster()
+    if not wasIn or (event == "PLAYER_ENTERING_WORLD" and (a or b)) then
+      wasIn = true
+      C_Timer.After(1, function() if InGroup() then Say("H") end end)
+    end
+    Soon()
+  end
+end)
+if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
+for _, e in ipairs({ "CHAT_MSG_ADDON", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PARTY_LEADER_CHANGED" }) do
+  pcall(events.RegisterEvent, events, e)
+end
+
+-- For /cl souris
+function ns:LootFFAReport()
+  local heard = {}
+  for key in pairs(F.heard) do heard[#heard + 1] = key end
+  table.sort(heard)
+  return ("loot free for all: leader %s, Clara heard from %s, set by Clara %s%s"):format(tostring(Leader()),
+    #heard > 0 and table.concat(heard, ", ") or "none", tostring(F.set), #F.log > 0 and (" | " .. table.concat(F.log, " | ")) or "")
+end
