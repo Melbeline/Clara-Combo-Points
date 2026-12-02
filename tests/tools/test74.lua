@@ -168,4 +168,12 @@ M.Fire("AUCTION_HOUSE_CLOSED")
 Run()
 check(sent == 2, "no pass after it is stopped")
 
+out("== the hint and the status inside the frame")
+do
+  local e, st = f.empty, f.Status
+  local function Points(fs) local t = {} for _, p in ipairs(fs._points or {}) do t[#t + 1] = p[1] end return table.concat(t, ",") end
+  check(e and Points(e) == "TOPLEFT,TOPRIGHT", "the hint held between the frame's sides (it wraps): " .. (e and Points(e) or "?"))
+  check(st and st._maxLines == 2, "the status: two lines at most")
+end
+
 out(fails .. " failure(s)")
