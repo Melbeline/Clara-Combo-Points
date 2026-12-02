@@ -248,6 +248,8 @@ local function Build()
   Box("SP_MAP_GROUP_TOP", ns.MapGroupOnTop, ns.SetMapGroupOnTop, "mapGroupOnTop") -- (MapGroup.lua)
   if not ns:QolRuns("classicui") then
     Box("SP_PAGE_ARROWS", ns.PageArrowsRight, ns.SetPageArrowsRight, "pageArrowsRight") -- (PageArrows.lua)
+    Box("SP_TRACKING_GLASS", ns.TrackingGlass, ns.SetTrackingGlass, "trackingGlass") -- (TrackingSpell.lua)
+    Box("SP_TRACKING_BUFF", ns.TrackingBuffHidden, ns.SetTrackingBuffHidden, "trackingBuffHidden")
   end
   if not ns:QolRuns("leatrix") then
     Box("QUEST_PLATES", ns.QuestPlates, ns.SetQuestPlates, "questPlates")
