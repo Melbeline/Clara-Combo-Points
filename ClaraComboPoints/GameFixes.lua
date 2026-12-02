@@ -1772,3 +1772,29 @@ trackingClickEvents:SetScript("OnEvent", function(self)
   self:UnregisterAllEvents()
   TakeTrackingRightClick()
 end)
+
+---------------------------------------------------------------------------
+-- The target's target (and the focus's): its power bar grey. The game draws it with an art of its own for that small
+-- frame ("UI-HUD-UnitFrame-TargetofTarget-PortraitOn-Bar-Mana"...), which WoW Forever draws grey (or lacks: the
+-- bar then white, its color left at white). After the game's own update of the bar, the target frame's art for the
+-- same power is put on it (the same blue mana, red rage, yellow energy), else the plain bar in the power's color.
+---------------------------------------------------------------------------
+local function ToTPower(manaBar)
+  local frame = manaBar and manaBar.unitFrame
+  if not (frame and frame.frameType == "TargetofTarget" and manaBar.unit) then return end
+  local ok, _, token = pcall(UnitPowerType, manaBar.unit)
+  if not ok or type(token) ~= "string" or secretText(token) then return end
+  local info = PowerBarColor and PowerBarColor[token]
+  if type(info) ~= "table" then return end
+  local portrait = frame.portrait and "PortraitOn" or "PortraitOff"
+  local atlas = info.atlasElementName and ("UI-HUD-UnitFrame-Target-" .. portrait .. "-Bar-" .. info.atlasElementName)
+  if atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
+    pcall(manaBar.SetStatusBarTexture, manaBar, atlas)
+    pcall(manaBar.SetStatusBarColor, manaBar, 1, 1, 1)
+  elseif info.r then
+    pcall(manaBar.SetStatusBarTexture, manaBar, "Interface\\TargetingFrame\\UI-StatusBar")
+    pcall(manaBar.SetStatusBarColor, manaBar, info.r, info.g, info.b)
+  end
+end
+ns.ToTPower = ToTPower -- (for the tests)
+if UnitFrameManaBar_UpdateType then hooksecurefunc("UnitFrameManaBar_UpdateType", ToTPower) end
