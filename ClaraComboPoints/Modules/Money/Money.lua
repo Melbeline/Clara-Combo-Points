@@ -60,7 +60,7 @@ function G.Clean(db)
     order = {}, collapsed = {}, pos = type(db.pos) == "table" and db.pos or nil }
   for id, a in pairs(type(db.accounts) == "table" and db.accounts or {}) do
     if type(id) == "string" and type(a) == "table" and type(a.n) == "string" and a.n ~= "" then
-      out.accounts[id] = { n = a.n:sub(1, 24), at = type(a.at) == "number" and a.at or 0 }
+      out.accounts[id] = { n = a.n:sub(1, 24), at = type(a.at) == "number" and a.at or 0, x = a.x == 1 and 1 or nil }
     end
   end
   for key, rec in pairs(type(db.chars) == "table" and db.chars or {}) do
@@ -127,7 +127,8 @@ function G.Rename(id, name)
   if not (G.db and type(id) == "string" and type(name) == "string") then return end
   name = name:gsub("^%s+", ""):gsub("%s+$", ""):sub(1, 24)
   if name == "" then return end
-  G.db.accounts[id] = { n = name, at = time() }
+  local was = G.db.accounts[id]
+  G.db.accounts[id] = { n = name, at = time(), x = was and was.x or nil }
   if G.Touched then G.Touched("n", id) end
   if G.Changed then G.Changed() end
 end
@@ -135,6 +136,54 @@ end
 function G.AccountName(id)
   local a = G.db and G.db.accounts[id]
   return a and a.n or nil
+end
+
+-- An account the player removed (not one of theirs: one that shares this computer): its characters forgotten, nothing
+-- taken from it or shared with it any more, by Clara or the Windows script
+function G.Dropped(id)
+  local a = G.db and type(id) == "string" and G.db.accounts[id]
+  return a and a.x == 1 or false
+end
+
+-- Its characters forgotten here (gone: for the other accounts too), as { key = record }
+local function ForgetAccount(id, at, tell)
+  local list = {}
+  for key, rec in pairs(G.db.chars) do if rec.a == id then list[key] = rec end end
+  for key in pairs(list) do
+    G.db.chars[key] = nil
+    G.db.gone[key] = at
+    if tell and G.Touched then G.Touched("g", key) end
+  end
+  G.db.collapsed[id] = nil
+  G.db.order[id] = nil
+  return list
+end
+G.ForgetAccount = ForgetAccount
+
+function G.Drop(id)
+  if not (G.db and type(id) == "string" and id ~= G.db.me) then return end
+  local a = G.db.accounts[id]
+  local now = time()
+  G.db.accounts[id] = { n = a and a.n or id, at = math.max(now, (a and a.at or 0) + 1), x = 1 }
+  local list = ForgetAccount(id, now, true)
+  if G.Touched then G.Touched("n", id) end
+  if G.OnDrop then G.OnDrop(id, list) end
+  if G.Changed then G.Changed() end
+end
+
+-- The accounts removed, back (/cl sync restore): their characters come again with the next sync
+function G.Undrop()
+  if not G.db then return 0 end
+  local n = 0
+  for id, a in pairs(G.db.accounts) do
+    if a.x == 1 then
+      G.db.accounts[id] = { n = a.n, at = math.max(time(), (a.at or 0) + 1) }
+      if G.Touched then G.Touched("n", id) end
+      n = n + 1
+    end
+  end
+  if n > 0 and G.Changed then G.Changed() end
+  return n
 end
 
 -- A character forgotten (deleted, or one the player no longer plays): gone everywhere, at this time
@@ -236,7 +285,7 @@ end
 function G.Accounts()
   local seen, list = { [G.db.me] = true }, { G.db.me }
   for _, rec in pairs(G.db.chars) do
-    if rec.a and not seen[rec.a] then seen[rec.a] = true; list[#list + 1] = rec.a end
+    if rec.a and not seen[rec.a] and not G.Dropped(rec.a) then seen[rec.a] = true; list[#list + 1] = rec.a end
   end
   table.sort(list, function(a, b)
     local na, nb = G.AccountName(a), G.AccountName(b)
