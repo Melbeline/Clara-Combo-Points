@@ -275,6 +275,12 @@ if Gd then
     put = function(key, rec, at)
       if type(key) ~= "string" then return end
       local clean = rec and Gd.CleanChar(rec, at)
+      -- (a record kept by the first name alone, from an earlier version: under the whole name, unless one newer is)
+      if clean and clean.s and key == clean.n .. "-" .. clean.r then
+        key = clean.n .. " " .. clean.s .. "-" .. clean.r
+        local there = Gd.db.chars[key]
+        if there and (there.at or 0) >= at then return end
+      end
       if clean then
         Gd.db.chars[key] = clean
         Gd.db.gone[key] = nil
@@ -457,7 +463,15 @@ local function Trusted(key)
   if not (key and sdb) then return false end
   if sdb.mine[key] or sdb.ownChars[key] then return true end -- (logged in here, or on another of this computer's)
   local rec = Gd and Gd.db and Gd.db.chars[key]
-  return rec ~= nil and OwnAccount(rec.a)
+  if rec ~= nil then return OwnAccount(rec.a) end
+  -- (the gold tracker keys a character by its whole name, "First Surname-Realm"; the game names a sender by its first
+  -- name: any of the player's own characters with that first name and realm)
+  if Gd and Gd.db then
+    for _, r in pairs(Gd.db.chars) do
+      if type(r) == "table" and r.n and (r.n .. "-" .. (r.r or "")) == key and OwnAccount(r.a) then return true end
+    end
+  end
+  return false
 end
 S.Trusted = Trusted
 
@@ -691,7 +705,10 @@ local function TakeIncoming()
       if d.money and d.money.me then -- (an account of this computer: the player's, and the characters played there)
         sdb.own[d.money.me] = true
         for key, rec in pairs(d.money.chars or {}) do
-          if type(rec) == "table" and rec.a == d.money.me then sdb.ownChars[key] = true end
+          if type(rec) == "table" and rec.a == d.money.me then
+            sdb.ownChars[key] = true
+            if rec.n then sdb.ownChars[rec.n .. "-" .. (rec.r or "")] = true end -- (as the game names a sender)
+          end
         end
       end
       if S.MergeFrom(d) then any = true end
@@ -740,7 +757,10 @@ local function PurgeOthers()
       for _, k in ipairs(MailKeys(rec, key)) do if not ownNames[k] then M.db.own[k] = nil end end
     end
     if Gd.Forget then Gd.Forget(key) else Gd.db.chars[key] = nil end
+    -- (Reverse Engineering keys it by its first name: "First-Realm", unless one of the player's own is so named)
+    local plain = rec.n and (rec.n .. "-" .. (rec.r or "")) or key
     if C and C.db and C.db.chars[key] then C.db.chars[key] = nil end
+    if C and C.db and C.db.chars[plain] and not (Gd.ByPlain and Gd.ByPlain(plain)) then C.db.chars[plain] = nil end
   end
   local any = #gone > 0
   for id in pairs(Gd.db.accounts or {}) do

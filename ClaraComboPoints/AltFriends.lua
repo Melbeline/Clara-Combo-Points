@@ -414,6 +414,21 @@ function AltFriends.IsAlt(name)
   return false
 end
 
+-- Its record in the gold tracker (keyed by its whole name, "First Surname-Realm"): a first name alone finds the one
+-- character so named
+function AltFriends.MoneyRec(money, name)
+  local rec = money[name .. "-" .. Realm()]
+  if rec then return rec end
+  local want, first, found, n = Key(name), not name:find("%s"), nil, 0
+  for _, r in pairs(money) do
+    if type(r) == "table" and type(r.n) == "string" and (r.r or "") == Realm() then
+      if Key(WholeOf(r)) == want then return r end
+      if first and r.n:lower() == want then found, n = r, n + 1 end
+    end
+  end
+  return n == 1 and found or nil
+end
+
 -- Its sex (for the class's name, "Prêtresse" for a woman as the game says it since TBC): 2 male, 3 female, by
 -- Key(name), for the whole account: one's own characters say theirs as they log in, a character's own addon says it
 -- with its answer, the game tells it of one seen (in the chat, the group, the target, under the mouse)
@@ -438,7 +453,7 @@ function AltFriends.Facts(name)
     return facts
   end
   local money = ns.Money and ns.Money.db and ns.Money.db.chars
-  local rec = money and money[KeyOf(name)]
+  local rec = money and AltFriends.MoneyRec(money, name)
   if rec then facts.level, facts.class, facts.at = rec.l, rec.c, rec.at end
   -- What its own Clara said (newer than the gold tracker's), and when Clara last found it online
   local alt = (List() or {})[name:lower()]

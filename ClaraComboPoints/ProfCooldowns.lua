@@ -66,6 +66,30 @@ local function Same(a, b)
   return true
 end
 
+-- Another character of this first name on the realm (Lia Love, for Lia Moon): once kept under the same key, it took
+-- this one's cooldowns. Those of this character's found there (the same ready time: a copy, never two crafts at the
+-- same second; or one ready here, past there) taken out of it.
+local function Untwin(G, key, rec)
+  local now = time()
+  for other, r in pairs(G.db.chars) do
+    if other ~= key and r.n == rec.n and r.r == rec.r and type(r.t) == "table" then
+      local any = false
+      for k, v in pairs(live) do
+        local w = r.t[k]
+        if w and (w.e or 0) > 0 and (((v.e or 0) > 0 and math.abs(w.e - v.e) < CHANGE) or ((v.e or 0) == 0 and w.e <= now)) then
+          r.t[k] = nil
+          any = true
+        end
+      end
+      if any then
+        if not next(r.t) then r.t = nil end
+        r.at = math.max((r.at or 0) + 1, now)
+        if G.Touched then G.Touched("g", other) end
+      end
+    end
+  end
+end
+
 local function Save()
   local G = Money()
   local key = MyKey()
@@ -73,6 +97,7 @@ local function Save()
   local rec = G.db.chars[key]
   if not rec and G.Record then G.Record(); rec = G.db.chars[key] end
   if not rec then return end
+  Untwin(G, key, rec)
   if Same(rec.t, live) then return end
   rec.t = Clean(live)
   rec.at = time()
@@ -397,8 +422,16 @@ events:SetScript("OnEvent", function(self, event, a, _, c)
       -- (what was kept for this character: its last times; the gold tracker's data ready by now)
       local G, key = Money(), MyKey()
       local rec = G and key and G.db.chars[key]
+      -- (only what this character can have: a spell it knows, the Salt Shaker it carries; a time kept under its name by
+      -- mistake, another character's, dropped here and from its record by the save after the scan)
       if rec and type(rec.t) == "table" then
-        for k, v in pairs(rec.t) do if not live[k] then live[k] = { e = v.e, g = v.g } end end
+        for k, v in pairs(rec.t) do
+          local kind, id = k:match("^(%a)(%d+)$")
+          id = tonumber(id)
+          local can = (kind == "s" and id and Known(id))
+            or (kind == "i" and id and C_Item and C_Item.GetItemCount and (C_Item.GetItemCount(id, true) or 0) > 0)
+          if can and not live[k] then live[k] = { e = v.e, g = v.g } end
+        end
       end
       P.Scan()
     end)
