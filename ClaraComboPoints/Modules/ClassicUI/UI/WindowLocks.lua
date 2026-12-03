@@ -59,6 +59,13 @@ local function LockShown(entry)
     local reset = resets[entry.key]
     -- A toplevel window is raised as it opens or is clicked; its drag strip, lock and reset follow it up.
     local frame = ns.WindowFrame(entry)
+    -- (none of ours now: a window the game's own spell window holds, the gamepad interface on at login; its lock,
+    -- made before, put away)
+    if not frame then
+        ns.SetShownIf(lock, false)
+        if reset then ns.SetShownIf(reset, false) end
+        return
+    end
     local level = frame:GetFrameLevel()
     ns.SetLevelIf(lock, level + LIFT)
     ns.SetLevelIf(reset, level + LIFT)
@@ -96,6 +103,7 @@ end
 -- the character sheet sizes its X after the window shows.
 local function PlaceLock(entry)
     local frame, lock, reset = ns.WindowFrame(entry), locks[entry.key], resets[entry.key]
+    if not (frame and lock) then return end
     local close = frame.close or frame.Close or frame.CloseButton or _G[entry.name .. "CloseButton"]
     local beside = close
     if entry.quests then
