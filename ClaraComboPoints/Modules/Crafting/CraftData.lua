@@ -300,6 +300,38 @@ if #BANK == 0 then -- (the old bank: its own slots, then its bags)
 end
 
 local bankOpen = false
+local lastRead -- (the bank's last reading this session, for /cl souris: when, its slots, what told the bank was open)
+C.putBack = 0  -- (this character's entry found taken away and put back, this session)
+
+-- This character's entry, as it is read or written: the one in the data. Taken away by anything (an older sync let go
+-- of a first-name record of another account's, this very character's key): put back as it was; replaced: the new one.
+local function Bound()
+  if not (me and db and mine) then return false end
+  local now = db.chars[me]
+  if now ~= mine then
+    if type(now) == "table" then
+      mine = now
+      mine.remote = nil
+    else
+      db.chars[me] = mine
+      C.putBack = C.putBack + 1
+    end
+  end
+  return true
+end
+
+-- The bank open: the game's bank event (BANKFRAME_OPENED), the newer interaction event naming a banker (the game's bank
+-- window answers three: a banker, a character banker, an account banker), or the game's bank window shown (whichever
+-- this client gives)
+local PIT = Enum and Enum.PlayerInteractionType or {}
+local BANKERS = { [PIT.Banker or 8] = true, [PIT.CharacterBanker or 67] = true, [PIT.AccountBanker or 68] = true }
+local openedBy
+local function BankOpen()
+  if bankOpen then return true end
+  local frame = _G.BankFrame
+  if frame and frame.IsShown and frame:IsShown() then openedBy = openedBy or "its window"; return true end
+  return false
+end
 
 -- This character's entry changed (C.Touched: the sync sends it on)
 local function Touch(kind, key)
@@ -313,7 +345,7 @@ local function Same(a, b)
 end
 
 function C.ScanBags()
-  if not mine then return end
+  if not Bound() then return end
   local bags = Scan(BAGS)
   if Same(bags, mine.bags) and mine.at > 0 then return end
   mine.bags, mine.at = bags, time()
@@ -361,16 +393,21 @@ function C.BankReport()
     end
   end
   local tabs = {}
-  if bankOpen and C_Container and C_Container.GetContainerNumSlots then
+  if BankOpen() and C_Container and C_Container.GetContainerNumSlots then
     for _, bag in ipairs(BANK) do
       local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
       tabs[#tabs + 1] = bag .. ":" .. tostring(ok and n or "?")
     end
   end
-  return ("bank: this character %s, banks seen %d%s%s, the account bank %s, the bank %s"):format(tostring(me or "not known yet"),
+  local last = lastRead and ("last read %s ago (%d slots in %d tabs, open by %s)"):format(
+    SecondsToTime and SecondsToTime(math.max(1, time() - lastRead.at)) or math.max(1, time() - lastRead.at) .. " s", lastRead.slots,
+    lastRead.tabs, lastRead.by) or "not read this session"
+  return ("bank: this character %s%s, banks seen %d%s%s, the account bank %s, the bank %s, %s%s"):format(tostring(me or "not known yet"),
+    me and db and db.chars[me] and db.chars[me].view and " (its bank kept)" or (me and " (its bank not kept)" or ""),
     seen, #names > 0 and " (" or "", table.concat(names, ", ") .. (#names > 0 and ")" or ""),
     db and db.accountView and "seen" or "never seen",
-    bankOpen and ("open, its tabs " .. (#tabs > 0 and table.concat(tabs, " ") or "none")) or "closed")
+    BankOpen() and ("open, its tabs " .. (#tabs > 0 and table.concat(tabs, " ") or "none")) or "closed", last,
+    C.putBack > 0 and (", its entry put back " .. C.putBack .. " time(s)") or "")
 end
 
 local function SameView(a, b)
@@ -389,32 +426,65 @@ local function WholeName()
   return nil
 end
 
+-- The account bank, where the game has one
+local function BankAccount()
+  if #ACCOUNT == 0 then return end
+  local account = Scan(ACCOUNT)
+  local aview = ViewOf(ACCOUNT, B.Accountbanktab)
+  local any = next(account) or next(db.account)
+  if (any and not Same(account, db.account)) or (aview and any and not SameView(aview, db.accountView)) then
+    db.account, db.accountAt = account, time()
+    if aview then aview.at = db.accountAt; db.accountView = aview end
+    Touch("a", "a")
+  end
+end
+
+-- This character's bank viewable where the bank is open (an account banker shows the account bank alone)
+local function CharBankViewable()
+  local api = C_Bank
+  if not (api and api.CanViewBank and Enum and Enum.BankType and Enum.BankType.Character) then return true end
+  local ok, can = pcall(api.CanViewBank, Enum.BankType.Character)
+  return not ok or can ~= false
+end
+
 function C.ScanBank()
-  if not (mine and bankOpen) then return end
+  if not (Bound() and BankOpen()) then return end
+  if not CharBankViewable() then
+    BankAccount()
+    if C.BankSeen then C.BankSeen() end
+    return
+  end
   local bank = Scan(BANK)
   local view = ViewOf(BANK, B.Characterbanktab)
+  local slots = 0
+  for _, n in ipairs(view and view.t or {}) do slots = slots + n end
+  if view and slots == 0 then return end -- (no slot at all: the bank no longer told, as it closes; what was kept stays)
   if view then view.f = WholeName() end
   if not Same(bank, mine.bank) or (view and not SameView(view, mine.view)) then
     mine.bank, mine.at = bank, time()
     if view then view.at = mine.at; mine.view = view end
     Touch("h", me)
   end
-  if #ACCOUNT > 0 then
-    local account = Scan(ACCOUNT)
-    local aview = ViewOf(ACCOUNT, B.Accountbanktab)
-    local any = next(account) or next(db.account)
-    if (any and not Same(account, db.account)) or (aview and any and not SameView(aview, db.accountView)) then
-      db.account, db.accountAt = account, time()
-      if aview then aview.at = db.accountAt; db.accountView = aview end
-      Touch("a", "a")
-    end
-  end
+  lastRead = { at = time(), slots = slots, tabs = view and #view.t or 0, by = openedBy or "?" }
+  BankAccount()
   if C.BankSeen then C.BankSeen() end
+end
+
+-- This character's bank as it is now, while it is open: the viewer shows it so (as Baganator shows the bank it stands
+-- at), whatever was kept of it
+function C.LiveView()
+  if not (me and BankOpen() and CharBankViewable()) then return nil end
+  local view = ViewOf(BANK, B.Characterbanktab)
+  local slots = 0
+  for _, n in ipairs(view and view.t or {}) do slots = slots + n end
+  if not view or slots == 0 then return nil end
+  view.f, view.at, view.live = WholeName(), time(), true
+  return view
 end
 
 -- The mailbox as it is: what was mailed to this character is in it now
 function C.ScanMail()
-  if not (mine and GetInboxNumItems and GetInboxItem) then return end
+  if not (Bound() and GetInboxNumItems and GetInboxItem) then return end
   local counts = {}
   for i = 1, GetInboxNumItems() or 0 do
     for j = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
@@ -705,17 +775,19 @@ events:SetScript("OnEvent", function(_, event, arg, arg2)
   elseif event == "BAG_UPDATE_DELAYED" then
     Soon("bags", function()
       C.ScanBags()
-      if bankOpen then C.ScanBank() end
+      if BankOpen() then C.ScanBank() end
       if C.Changed then C.Changed() end
     end)
-  elseif event == "BANKFRAME_OPENED" then
+  elseif event == "BANKFRAME_OPENED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" and BANKERS[arg]) then
+    if not bankOpen then openedBy = event == "BANKFRAME_OPENED" and "the bank event" or "a banker" end
     bankOpen = true
     C.ScanBank()
     if C.Changed then C.Changed() end
-  elseif event == "BANKFRAME_CLOSED" then
-    C.ScanBank()
-    bankOpen = false
-  elseif event == "PLAYERBANKSLOTS_CHANGED" then
+  elseif event == "BANKFRAME_CLOSED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" and BANKERS[arg]) then
+    if bankOpen then C.ScanBank() end
+    bankOpen, openedBy = false, nil
+    if C.BankSeen then C.BankSeen() end -- (the viewer: from the bank as it is to the bank as it was kept)
+  elseif event == "PLAYERBANKSLOTS_CHANGED" or event == "BANK_TABS_CHANGED" then
     Soon("bank", C.ScanBank)
   elseif event == "MAIL_SHOW" then
     events:RegisterEvent("MAIL_INBOX_UPDATE")
@@ -772,6 +844,7 @@ local function Start()
   end
   C.ScanBags()
   for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_SHOW",
+    "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "BANK_TABS_CHANGED",
     "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }) do
     pcall(events.RegisterEvent, events, e)
   end
