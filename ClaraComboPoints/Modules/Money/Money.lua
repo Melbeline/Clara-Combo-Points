@@ -4,6 +4,10 @@
 -- of its own (its saved data being its own) and a name: the one the Windows script knows it by (its WTF
 -- folder: ICKSTU, WANJ; 123456789#1 shown as WoW1), or one the player gives it. Shown by a right click on
 -- the money at the bottom of the backpack (MoneyUI.lua). Saved in ClaraMoneyDB, for the account.
+-- One character, one record: each keeps its GUID (the game's id for it, the same on every computer), and two records
+-- of one GUID are one character (renamed, or kept under another name by an older version): the newest kept. Two
+-- account ids holding one character are one WoW account (its Clara installed on another computer too made an id of its
+-- own): one id kept for both, everywhere (G.Same).
 local ADDON, ns = ...
 local issecretvalue = issecretvalue or function() return false end
 
@@ -46,6 +50,7 @@ local function CleanChar(rec, at)
     l = type(rec.l) == "number" and math.floor(rec.l) or 0,
     m = type(rec.m) == "number" and math.max(0, math.floor(rec.m)) or 0,
     a = type(rec.a) == "string" and rec.a or nil,
+    g = type(rec.g) == "string" and #rec.g <= 40 and rec.g:find("^Player%-") and rec.g or nil, -- (its GUID)
     t = CleanTimers(rec.t),
     at = type(at) == "number" and at or (type(rec.at) == "number" and rec.at or 0),
   }
@@ -54,18 +59,32 @@ local function CleanChar(rec, at)
 end
 G.CleanChar = CleanChar
 
+-- An account's id as kept: the one it was found to be the same as (l: G.Same, below), else its own
+local function CanonIn(accounts, id)
+  for _ = 1, 4 do
+    local a = type(id) == "string" and accounts[id]
+    if not (a and type(a.l) == "string" and a.l ~= id) then break end
+    id = a.l
+  end
+  return id
+end
+function G.Canon(id) return G.db and CanonIn(G.db.accounts, id) or id end
+
 function G.Clean(db)
   db = type(db) == "table" and db or {}
   local out = { me = type(db.me) == "string" and #db.me >= 4 and db.me or nil, accounts = {}, chars = {}, gone = {},
     order = {}, collapsed = {}, pos = type(db.pos) == "table" and db.pos or nil }
   for id, a in pairs(type(db.accounts) == "table" and db.accounts or {}) do
     if type(id) == "string" and type(a) == "table" and type(a.n) == "string" and a.n ~= "" then
-      out.accounts[id] = { n = a.n:sub(1, 24), at = type(a.at) == "number" and a.at or 0, x = a.x == 1 and 1 or nil }
+      out.accounts[id] = { n = a.n:sub(1, 24), at = type(a.at) == "number" and a.at or 0, x = a.x == 1 and 1 or nil,
+        l = type(a.l) == "string" and a.l ~= id and a.l or nil }
     end
   end
   for key, rec in pairs(type(db.chars) == "table" and db.chars or {}) do
     if type(key) == "string" then out.chars[key] = CleanChar(rec) end
   end
+  for _, rec in pairs(out.chars) do rec.a = CanonIn(out.accounts, rec.a) end
+  if out.me then out.me = CanonIn(out.accounts, out.me) end
   -- Records kept by the first name alone ("Lia-Realm", earlier versions): under the whole name now ("Lia Moon-Realm"),
   -- the newer kept where both are; the order lists follow
   local moved = {}
@@ -195,6 +214,93 @@ function G.Forget(key)
   if G.Changed then G.Changed() end
 end
 
+-- The ids made one (G.Same): this account's, its characters', the order and folds kept for them
+local function Follow()
+  local db = G.db
+  db.me = G.Canon(db.me)
+  for _, rec in pairs(db.chars) do rec.a = G.Canon(rec.a) end
+  local moves = {}
+  for id in pairs(db.order) do if G.Canon(id) ~= id then moves[#moves + 1] = id end end
+  for _, id in ipairs(moves) do
+    local to = G.Canon(id)
+    db.order[to] = db.order[to] or {}
+    for _, key in ipairs(db.order[id]) do table.insert(db.order[to], key) end
+    db.order[id] = nil
+  end
+  moves = {}
+  for id in pairs(db.collapsed) do if G.Canon(id) ~= id then moves[#moves + 1] = id end end
+  for _, id in ipairs(moves) do db.collapsed[id] = nil; db.collapsed[G.Canon(id)] = true end
+end
+G.Follow = Follow
+
+-- Two ids of one WoW account (a character both hold): the smaller kept (every side keeps the same), the other said to
+-- be the same as it (shared with the player's other accounts), its characters, its name if the kept one has none, its
+-- order and folds moved to it. Never an account removed, nor two this computer's Clara knows apart (G.Distinct: two
+-- folders here, two accounts; a character moved from one to the other)
+function G.Same(a, b)
+  if not G.db then return false end
+  a, b = G.Canon(a), G.Canon(b)
+  if type(a) ~= "string" or type(b) ~= "string" or a == b or G.Dropped(a) or G.Dropped(b) then return false end
+  if G.Distinct and G.Distinct(a, b) then return false end
+  local keep, drop = a < b and a or b, a < b and b or a
+  local accounts = G.db.accounts
+  local was = accounts[drop]
+  if was and not accounts[keep] then
+    accounts[keep] = { n = was.n, at = was.at }
+    if G.Touched then G.Touched("n", keep) end
+  end
+  accounts[drop] = { n = was and was.n or drop, at = math.max(time(), (was and was.at or 0) + 1), l = keep }
+  if G.Touched then G.Touched("n", drop) end
+  Follow()
+  if G.Changed then G.Changed() end
+  return true
+end
+
+-- A record from elsewhere (the sync, a file): one of this side's characters under another account id: the same account
+function G.SameChar(rec)
+  if not (G.db and type(rec) == "table" and type(rec.g) == "string" and type(rec.a) == "string") then return false end
+  local a = G.Canon(rec.a)
+  for _, r in pairs(G.db.chars) do
+    if r.g == rec.g and r.a ~= a then return G.Same(r.a, a) end
+  end
+  return false
+end
+
+-- Two records of one GUID: one character, kept under the newest one's key; the other gone everywhere (its place in the
+-- order kept by the one kept)
+function G.Dedupe()
+  if not G.db then return false end
+  local byG = {}
+  for key, rec in pairs(G.db.chars) do
+    if rec.g then byG[rec.g] = byG[rec.g] or {}; table.insert(byG[rec.g], key) end
+  end
+  local any = false
+  for _, keys in pairs(byG) do
+    if #keys > 1 then
+      table.sort(keys, function(x, y)
+        local rx, ry = G.db.chars[x], G.db.chars[y]
+        if (rx.at or 0) ~= (ry.at or 0) then return (rx.at or 0) > (ry.at or 0) end
+        if (rx.s ~= nil) ~= (ry.s ~= nil) then return rx.s ~= nil end
+        return x < y
+      end)
+      local keepKey = keys[1]
+      for i = 2, #keys do
+        local key, rec = keys[i], G.db.chars[keys[i]]
+        if rec.a ~= G.db.chars[keepKey].a then G.Same(rec.a, G.db.chars[keepKey].a) end
+        G.db.chars[key] = nil
+        G.db.gone[key] = math.max(time(), (rec.at or 0) + 1)
+        for _, list in pairs(G.db.order) do
+          for j, k in ipairs(list) do if k == key then list[j] = keepKey end end
+        end
+        if G.Touched then G.Touched("g", key) end
+        any = true
+      end
+    end
+  end
+  if any and G.Changed then G.Changed() end
+  return any
+end
+
 local runs = ns:QolRuns("money")
 ns:SetQolOpener("money", function() if G.Toggle then G.Toggle(true) end end)
 if not runs then return end
@@ -225,10 +331,18 @@ local function Me()
 end
 G.Me = Me
 
+-- This character's GUID ("Player-..."), or nil
+local function MyGUID()
+  if not UnitGUID then return nil end
+  local ok, g = pcall(UnitGUID, "player")
+  if ok and type(g) == "string" and not issecretvalue(g) and #g <= 40 and g:find("^Player%-") then return g end
+end
+
 local function Record()
   if not G.db then return end
   local key, name, realm = Me()
   if not key then return end
+  local g = MyGUID()
   local money = GetMoney and GetMoney() or 0
   local level = UnitLevel and UnitLevel("player") or 0
   local _, class = UnitClass("player")
@@ -240,7 +354,10 @@ local function Record()
   local plain, moved = name .. "-" .. realm, false
   if not old and plain ~= key then
     local was = G.db.chars[plain]
-    if was and not was.s and was.a == G.db.me and was.c == class and (was.l or 0) <= (level or 0) then
+    -- (this account's; or an id another computer's Clara made, never one of this computer's other accounts, whose own
+    -- character of that first name it may be)
+    local here = was and (was.a == G.db.me or not (G.Distinct and G.Distinct(was.a, G.db.me)))
+    if was and not was.s and here and (was.g == nil or was.g == g) and was.c == class and (was.l or 0) <= (level or 0) then
       old, moved = was, true
       G.db.chars[plain] = nil
       G.db.gone[plain] = time()
@@ -250,11 +367,14 @@ local function Record()
       end
     end
   end
-  if not moved and old and old.m == money and old.l == level and old.c == class and old.a == G.db.me and old.s == surname then return end
-  G.db.chars[key] = { n = name, s = surname, r = realm, c = class, l = level, m = money, a = G.db.me, t = old and old.t or nil,
-    at = time() }
+  if not moved and old and old.m == money and old.l == level and old.c == class and old.a == G.db.me and old.s == surname
+    and old.g == g then G.Dedupe() return end
+  if old and old.g and g and old.g ~= g then old = nil end -- (another character of this whole name before: deleted)
+  G.db.chars[key] = { n = name, s = surname, r = realm, c = class, l = level, m = money, a = G.db.me, g = g,
+    t = old and old.t or nil, at = time() }
   G.db.gone[key] = nil
   if G.Touched then G.Touched("g", key) end
+  G.Dedupe() -- (this character under another key: renamed, or kept by an older version or another computer)
   if G.Changed then G.Changed() end
 end
 G.Record = Record
@@ -285,7 +405,8 @@ end
 function G.Accounts()
   local seen, list = { [G.db.me] = true }, { G.db.me }
   for _, rec in pairs(G.db.chars) do
-    if rec.a and not seen[rec.a] and not G.Dropped(rec.a) then seen[rec.a] = true; list[#list + 1] = rec.a end
+    local a = rec.a and G.Canon(rec.a)
+    if a and not seen[a] and not G.Dropped(a) then seen[a] = true; list[#list + 1] = a end
   end
   table.sort(list, function(a, b)
     local na, nb = G.AccountName(a), G.AccountName(b)
