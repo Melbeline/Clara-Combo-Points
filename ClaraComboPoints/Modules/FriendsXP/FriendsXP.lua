@@ -10,6 +10,7 @@
 
 local ADDON, ns = ...
 local L = ns.L
+local Id = ns.Id
 
 -- Its settings, with Clara's (ClaraComboPointsDB.friendsXP): the rested experience always shown, or with Shift only
 local function Store()
@@ -36,29 +37,14 @@ local function Secret(...)
   return false
 end
 
-local F = { members = {} } -- [whole name, lower-case] = { name, class, level, xp, max, rested, heard }
+local F = { members = {} } -- [GUID, else key lower-case] = { name = whole name, key, guid, class, level, xp, max, rested, heard }
 ns.FriendsXP = F
 
 ---------------------------------------------------------------------------
--- Names and the group
+-- Members and the group: by their GUID and whole name ("First Surname-Realm"), never a first name alone: a message
+-- says who sends it (Id.Tag), and is taken only from the group's member of that whole name and GUID (Id.Untag)
 ---------------------------------------------------------------------------
-local function Short(name)
-  if type(name) ~= "string" or issecret(name) then return nil end
-  name = (name:match("^(.-)%-[^%-]*$") or name):gsub("^%s+", ""):gsub("%s+$", "")
-  return name ~= "" and name or nil
-end
-
-local function Whole(unit)
-  local ok, name = pcall(ns.FullName, ns, unit)
-  if ok and type(name) == "string" and not issecret(name) and name ~= "" then return name end
-  local n = UnitName and UnitName(unit)
-  if type(n) == "string" and not issecret(n) and n ~= "" then return n end
-end
-
-local function Me()
-  local name = Whole("player")
-  return name and name:lower()
-end
+local function MemberId(key, guid) return guid or (key and key:lower()) end
 
 local function InGroup() return IsInGroup and IsInGroup() or false end
 
@@ -70,12 +56,8 @@ local function Channel()
 end
 
 local function Units()
-  local list = {}
-  if IsInRaid and IsInRaid() then
-    for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do list[#list + 1] = "raid" .. i end
-  else
-    for i = 1, (GetNumSubgroupMembers and GetNumSubgroupMembers() or 0) do list[#list + 1] = "party" .. i end
-  end
+  local list = Id.GroupUnits()
+  table.remove(list, 1) -- (not "player")
   return list
 end
 
@@ -87,9 +69,10 @@ local function Prune()
   end
   local here = {}
   for _, unit in ipairs(Units()) do
-    local name = Whole(unit)
-    if not name then return end -- (the names hidden for now: nothing forgotten)
-    here[name:lower()] = true
+    local key, guid = Id.OfUnit(unit)
+    if not (key or guid) then return end -- (the names hidden for now: nothing forgotten)
+    if guid then here[guid] = true end
+    if key then here[key:lower()] = true end
   end
   for key in pairs(F.members) do if not here[key] then F.members[key] = nil end end
 end
@@ -104,7 +87,8 @@ local function Mine()
   local _, class = UnitClass("player")
   if Secret(level, xp, max, rested, class) then return nil end
   if type(level) ~= "number" or type(xp) ~= "number" or type(max) ~= "number" then return nil end
-  return { name = Whole("player"), class = class, level = level, xp = xp, max = max,
+  local _, _, whole = Id.Me()
+  return { name = whole, class = class, level = level, xp = xp, max = max,
     rested = type(rested) == "number" and rested or 0 }
 end
 F.Mine = Mine
@@ -117,6 +101,8 @@ local lastText, lastSent, waiting, again = nil, -SEND_GAP, false, false
 local function Post(text)
   local channel = Channel()
   if not (channel and C_ChatInfo and C_ChatInfo.SendAddonMessage) then return false end
+  text = Id.Tag(text) -- (who sends it: this character's whole name and GUID; nothing while not known)
+  if not text then return false end
   local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, channel)
   if not ok or Secret(result) then return false end
   return result == nil or result == true or result == 0
@@ -150,12 +136,12 @@ F.Soon = Soon
 function F.Heard(text, channel, from)
   if Secret(text, channel, from) or type(text) ~= "string" then return end
   if channel ~= "PARTY" and channel ~= "RAID" and channel ~= "INSTANCE_CHAT" then return end
-  local name = Short(from)
-  if not name or name:lower() == Me() then return end
-  if text == "H" then Soon(true) return end -- (a member just joined or reloaded: ours to them)
-  local level, xp, max, rested, class = text:match("^X%^(%d+)%^(%d+)%^(%d+)%^(%d+)%^(%u*)$")
+  local body, key, guid = Id.Untag(from, text, channel) -- (its sender: a member, by its whole name and GUID)
+  if not body or Id.IsMe(guid or key) then return end
+  if body == "H" then Soon(true) return end -- (a member just joined or reloaded: ours to them)
+  local level, xp, max, rested, class = body:match("^X%^(%d+)%^(%d+)%^(%d+)%^(%d+)%^(%u*)$")
   if not level then return end
-  F.members[name:lower()] = { name = name, class = class ~= "" and class or nil, level = tonumber(level),
+  F.members[MemberId(key, guid)] = { name = Id.Name(key), key = key, guid = guid, class = class ~= "" and class or nil, level = tonumber(level),
     xp = tonumber(xp), max = tonumber(max), rested = tonumber(rested), heard = GetTime() }
 end
 
@@ -196,8 +182,8 @@ F.Lines = Lines
 local function Heard()
   local list, done = {}, {}
   for _, unit in ipairs(Units()) do
-    local name = Whole(unit)
-    local m = name and F.members[name:lower()]
+    local key, guid = Id.OfUnit(unit)
+    local m = (guid and F.members[guid]) or (key and F.members[key:lower()])
     if m and not done[m] then
       done[m] = true
       if not m.class then local _, c = UnitClass(unit) if not Secret(c) then m.class = c end end

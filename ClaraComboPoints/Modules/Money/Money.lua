@@ -322,12 +322,16 @@ local function KeyFor(name, surname, realm)
 end
 G.KeyFor = KeyFor
 
--- This character, as it is now
+-- This character, as it is now: its key (its whole name: Identity.lua), its first name and its realm; nil while its
+-- whole name is not known (never keyed by its first name alone)
 local function Me()
-  local name = UnitName("player")
-  if type(name) ~= "string" then return nil end
-  local realm = GetNormalizedRealmName and GetNormalizedRealmName() or (GetRealmName and GetRealmName() or ""):gsub("%s", "")
-  return KeyFor(name, Surname(), realm or ""), name, realm or ""
+  local _, _, whole = ns.Id.Me()
+  if type(whole) ~= "string" then return nil end
+  local realm = ns.Id.Realm()
+  local surname = Surname()
+  local name = whole
+  if surname and whole:sub(-(#surname + 1)) == " " .. surname then name = whole:sub(1, #whole - #surname - 1) end
+  return KeyFor(name, surname, realm), name, realm
 end
 G.Me = Me
 
@@ -428,25 +432,6 @@ end
 
 -- A character's whole name: "First Surname" (the first name alone for a record made before surnames were kept)
 function G.FullName(rec) return rec.s and (rec.n .. " " .. rec.s) or rec.n end
-
--- A character named as the game's senders and Clara's other modules name it, by its first name and realm ("Lia-Realm"):
--- its record and key in the gold tracker. Two characters of that first name (Lia Moon, Lia Love): this account's
--- when here is set, else none (which one cannot be told).
-function G.ByPlain(plain, here)
-  if not (G.db and type(plain) == "string") then return nil end
-  local rec = G.db.chars[plain]
-  if rec then return rec, plain end
-  local found, foundKey, n = nil, nil, 0
-  for key, r in pairs(G.db.chars) do
-    if r.n and (r.n .. "-" .. (r.r or "")) == plain then
-      if here and r.a == G.db.me then return r, key end
-      n = n + 1
-      found, foundKey = r, key
-    end
-  end
-  if n == 1 then return found, foundKey end
-  return nil
-end
 
 function G.Total(id)
   local sum = 0

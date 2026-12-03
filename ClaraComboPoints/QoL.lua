@@ -100,22 +100,35 @@ function ns:QolTakesOver(key)
 end
 
 -- A module's own addon turned off (or back on) for this character, from the next reload; the
--- ones turned off here are kept (sv.qolTookOver[key][character]), to be turned back on.
+-- ones turned off here are kept (sv.qolTookOver[key][character], the character by its GUID), to be turned back on.
+-- (An earlier version's, by "First-Realm": this character's when it can be told, Identity.lua; never by a first name
+-- alone otherwise.)
 local function Me()
-  local name = UnitName and UnitName("player")
-  return name, name and (name .. "-" .. tostring(GetRealmName and GetRealmName() or ""))
+  local guid = UnitGUID and UnitGUID("player")
+  if issecretvalue and issecretvalue(guid) then guid = nil end
+  return guid, guid
 end
 local function TookOver(key)
   local _, me = Me()
   local list = ns.sv and ns.sv.qolTookOver and ns.sv.qolTookOver[key]
-  return me ~= nil and list ~= nil and list[me] == true
+  if me == nil or list == nil then return false end
+  if list[me] == nil and ns.Id then
+    local myKey = ns.Id.Me()
+    for k, v in pairs(list) do
+      if v == true and not ns.Id.IsGUID(k) and myKey and ns.Id.Migrate(k) == myKey then
+        list[k], list[me] = nil, true
+        break
+      end
+    end
+  end
+  return list[me] == true
 end
 local function StandaloneOn(m, on)
   local A, name, me = C_AddOns, Me()
   if not (A and A.EnableAddOn and A.DisableAddOn and name and ns.sv) then return end
   -- (the character as the game's addon list and StandaloneRuns name it: its GUID. By its first name alone, a WoW
   -- Forever character, "First Surname", was not the one turned off: its own addon ran again at each login)
-  local who = UnitGUID and UnitGUID("player") or name
+  local who = name
   if on then
     if not TookOver(m.key) then return end -- (turned off by hand: left so)
     A.EnableAddOn(m.standalone, who)

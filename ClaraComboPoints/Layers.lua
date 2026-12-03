@@ -20,7 +20,7 @@ local HOUR, DAY = 3600, 86400
 local FORGET = 6 * HOUR      -- a layer not seen for this long forgotten (the realm restarts meanwhile)
 local PER_HOUR, PER_DAY = 5, 30
 
-local realm, me
+local realm, me, myGUID -- (this character: its whole name's key and its GUID, Identity.lua)
 local current = {}           -- the copy last seen: map, zone, at
 local pending                -- an instance just entered, its copy not yet seen
 local issecret = issecretvalue or function() return false end
@@ -87,7 +87,7 @@ local function Settle(zone)
       return
     end
   end
-  instances[#instances + 1] = { at = pending.at, map = pending.map, zone = zone, name = pending.name, realm = realm, char = me }
+  instances[#instances + 1] = { at = pending.at, map = pending.map, zone = zone, name = pending.name, realm = realm, char = me, guid = myGUID }
   pending = nil
 end
 
@@ -177,7 +177,8 @@ function ns.InstanceCounts()
         hour = hour + 1
         if not oldest or entry.at < oldest then oldest = entry.at end
       end
-      if entry.char == me and entry.realm == realm then day = day + 1 end
+      local mine = entry.guid ~= nil and entry.guid == myGUID or (entry.guid == nil and entry.char == me)
+      if mine and entry.realm == realm then day = day + 1 end
     end
   end
   local pendingNow = pending and 1 or 0 -- (just entered, its copy not seen yet)
@@ -231,7 +232,8 @@ events:SetScript("OnEvent", function(self, event, arg1)
   if event == "PLAYER_LOGIN" then
     self:UnregisterEvent("PLAYER_LOGIN")
     realm = GetRealmName and GetRealmName() or "?"
-    me = (UnitName("player") or "?") .. "-" .. realm
+    me, myGUID = ns.Id.Me()
+    me = me or "?"
     Saved()
     if ns.sv and ns.sv.layerHidden ~= nil then
       if ns.sv.layerHidden == Build() then hidden = true else ns.sv.layerHidden = nil end -- (a new build: looked at again)

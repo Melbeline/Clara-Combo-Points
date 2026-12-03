@@ -41,12 +41,12 @@ P.live = live
 
 local function Money() return ns.Money and ns.Money.db and ns.Money or nil end
 
+-- This character's key in the gold tracker: its whole name and realm ("First Surname-Realm", Identity.lua), never its
+-- first name alone
 local function MyKey()
   local G = Money()
   if G and G.Me then return (G.Me()) end
-  local name = UnitName and UnitName("player")
-  if type(name) ~= "string" or issecret(name) then return nil end
-  return name .. "-" .. ((GetNormalizedRealmName and GetNormalizedRealmName()) or "")
+  return (ns.Id.Me())
 end
 
 local function Clean(t)
@@ -66,30 +66,6 @@ local function Same(a, b)
   return true
 end
 
--- Another character of this first name on the realm (Lia Love, for Lia Moon): once kept under the same key, it took
--- this one's cooldowns. Those of this character's found there (the same ready time: a copy, never two crafts at the
--- same second; or one ready here, past there) taken out of it.
-local function Untwin(G, key, rec)
-  local now = time()
-  for other, r in pairs(G.db.chars) do
-    if other ~= key and r.n == rec.n and r.r == rec.r and type(r.t) == "table" then
-      local any = false
-      for k, v in pairs(live) do
-        local w = r.t[k]
-        if w and (w.e or 0) > 0 and (((v.e or 0) > 0 and math.abs(w.e - v.e) < CHANGE) or ((v.e or 0) == 0 and w.e <= now)) then
-          r.t[k] = nil
-          any = true
-        end
-      end
-      if any then
-        if not next(r.t) then r.t = nil end
-        r.at = math.max((r.at or 0) + 1, now)
-        if G.Touched then G.Touched("g", other) end
-      end
-    end
-  end
-end
-
 local function Save()
   local G = Money()
   local key = MyKey()
@@ -97,7 +73,6 @@ local function Save()
   local rec = G.db.chars[key]
   if not rec and G.Record then G.Record(); rec = G.db.chars[key] end
   if not rec then return end
-  Untwin(G, key, rec)
   if Same(rec.t, live) then return end
   rec.t = Clean(live)
   rec.at = time()
@@ -311,10 +286,12 @@ end
 -- Every character with a cooldown: this one first, then this WoW account's, then the others' (by account, by name)
 local function Characters()
   local G, me = Money(), MyKey()
+  local _, myGUID = ns.Id.Me()
   local list = {}
   if G then
     for key, rec in pairs(G.db.chars) do
-      if key ~= me and type(rec) == "table" and type(rec.t) == "table" and next(rec.t) then
+      -- (another character: another key, and not this one's GUID)
+      if key ~= me and not (myGUID and rec.g == myGUID) and type(rec) == "table" and type(rec.t) == "table" and next(rec.t) then
         list[#list + 1] = { key = key, rec = rec }
       end
     end
@@ -325,7 +302,7 @@ local function Characters()
       if a.rec.a ~= b.rec.a then
         return tostring(G.AccountName and G.AccountName(a.rec.a) or a.rec.a) < tostring(G.AccountName and G.AccountName(b.rec.a) or b.rec.a)
       end
-      return tostring(a.rec.n) < tostring(b.rec.n)
+      return tostring(G.FullName(a.rec)) < tostring(G.FullName(b.rec))
     end)
   end
   return list
@@ -358,7 +335,7 @@ function P.AddTo(tip)
   else
     local G = Money()
     local _, class = UnitClass("player")
-    local myName = ns.FullName and ns:FullName("player") or UnitName("player")
+    local _, _, myName = ns.Id.Me()
     if mine then
       tip:AddLine(("|c%s%s|r"):format(ClassHex(class), tostring(myName)))
       Rows(tip, mine, "   ")

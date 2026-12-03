@@ -4,16 +4,18 @@
 -- instance, communities) from then on, across reloads and logins. Its page (Esc > Options > AddOns > Clara >
 -- Interface > Permanent Report Mute) lists them, each with its Remove button, and takes a name to add by hand (one
 -- reported before the module was there). The game's report itself is untouched: the button's own click sends it,
--- this only reads who it was about afterwards. A player is known by their GUID (their name too, for a name typed or
--- a report without one). Saved with Clara's settings (ClaraComboPointsDB.reportMute), for the whole account.
+-- this only reads who it was about afterwards. A player is known by their GUID, and their whole name ("First
+-- Surname-Realm", for a name typed or a report without a GUID): never by a first name alone, which could be anyone.
+-- Saved with Clara's settings (ClaraComboPointsDB.reportMute), for the whole account.
 
 local ADDON, ns = ...
 local L = ns.L
+local Id = ns.Id
 
 local issecret = issecretvalue or function() return false end
 local function Plain(v) return v ~= nil and not issecret(v) end
 
--- The list: key (the GUID, else "name:" and the name) -> { name, guid, when }
+-- The list: key (the GUID, else "name:" and the whole name's key, lower-case) -> { name, guid, when }
 local function List()
   local sv = ns.sv
   if not sv then return {} end
@@ -21,12 +23,11 @@ local function List()
   return sv.reportMute
 end
 
--- A name as compared: its case and its realm left out
+-- A name as compared: its whole name's key ("First Surname-Realm"), lower-case; nil for a first name alone
 local function Norm(name)
   if type(name) ~= "string" or issecret(name) then return nil end
-  name = strtrim(name):gsub("%-.*$", "")
-  if name == "" then return nil end
-  return name:lower()
+  local key = Id.Key(name)
+  return key and key:lower() or nil
 end
 
 ns:SetQolOpener("reportmute", function() ns:OpenSettingsTo(ns.reportMuteCategory) end)
@@ -53,7 +54,8 @@ local Refresh = function() end -- (its page's list, once built)
 
 -- Muted for good; nil when already there
 local function Mute(name, guid)
-  if type(guid) ~= "string" or not guid:find("^Player%-") then guid = nil end
+  if not Id.IsGUID(guid) then guid = nil end
+  if guid and not Norm(name) then name = Id.Name(Id.OfGUID(guid) or "") or name end -- (its whole name, when known)
   local n = Norm(name)
   if not (guid or n) then return nil end
   local list = List()
@@ -88,9 +90,12 @@ end
 ns.ReportMuteRemove = Unmute -- (for the tests)
 
 function ns:ReportMuted(name, guid)
-  if Plain(guid) and type(guid) == "string" and byGuid[guid] then return true end
-  local n = Norm(name)
-  return n ~= nil and byName[n] ~= nil
+  guid = Plain(guid) and Id.IsGUID(guid) and guid or nil
+  if guid and byGuid[guid] then return true end
+  if next(byName) == nil then return false end
+  -- (a muted whole name: the sender by its GUID, else by its name when whole; never its first name alone)
+  local key = Id.OfSender(Plain(name) and name or nil, guid)
+  return key ~= nil and byName[key:lower()] ~= nil
 end
 
 ---------------------------------------------------------------------------
@@ -175,6 +180,22 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", function(self, event, name)
   if event == "PLAYER_LOGIN" then
+    -- (an earlier version's entries by a first name alone, without a GUID: their whole name when it can be told, else
+    -- let go and listed in /cl souris, since a first name alone could be anyone)
+    local list, old = List(), {}
+    for key, entry in pairs(list) do
+      if type(entry) == "table" and not entry.guid and not Norm(entry.name) then old[key] = entry end
+    end
+    for key, entry in pairs(old) do
+      list[key] = nil
+      local whole = entry.name and Id.Migrate(entry.name)
+      if whole and not list["name:" .. whole:lower()] then
+        entry.name = Id.Name(whole)
+        list["name:" .. whole:lower()] = entry
+      else
+        Id.Dropped("report mute", entry.name or key)
+      end
+    end
     Index()
     HookReport()
   elseif name == "Blizzard_ReportFrame" then
@@ -229,6 +250,10 @@ local function Build()
   add:SetText(L.ADD)
   local function Add()
     local text = box:GetText()
+    if not Norm(text) then
+      if strtrim(text or "") ~= "" then Say(L.RM_WHOLE) end
+      return
+    end
     local entry = Mute(text, nil)
     if entry then Say(L.RM_ADDED:format(entry.name)) end
     box:SetText("")

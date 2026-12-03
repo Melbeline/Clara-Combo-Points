@@ -6,7 +6,8 @@
 -- "/follow", as the game's menu Follow; out of a fight); Shift + double left click, its first word goes in the macro
 -- "ClaraFollow" (its "/follow" line, made the first time: "/follow <name>"); Shift + double right click, its whole
 -- name. The two spots never share a point: where the name's and the portrait's overlap, a double click does nothing.
--- A player's whole name is "First Surname", as the game's own menu gives it: written so.
+-- A player's whole name is "First Surname", as the game's own menu gives it: written so, always (the "first word"
+-- clicks too: a first name alone could be anyone); the first word is for creatures only.
 -- The game lets no addon change a macro in a fight: written as the fight ends, a line says so. A macro's icon is
 -- chosen once, as it is made: one the player picks later stays. A "/tm8" line (the first versions made it so: the
 -- game reads no such command) mended to "/tm 8". A box on Clara's page for each spot (on by default); another says in
@@ -167,11 +168,28 @@ end
 
 -- The target's whole name, as the game's own menu gives it ("First Surname" for a player, the creature's name), or nil
 -- (said when the game hides it)
+local function IsPlayer()
+  local ok, player = pcall(function() return UnitIsPlayer and UnitIsPlayer("target") end)
+  return ok and not issecret(player) and player == true
+end
+
+-- The target's name: a player's whole name ("First Surname", Identity.lua: never its first name alone; nil while not
+-- known), a creature's as the game gives it
 local function Whole()
+  if IsPlayer() then
+    local _, _, whole = ns.Id.OfUnit("target")
+    return whole
+  end
   local ok, name = pcall(ns.FullName, ns, "target")
   if ok and type(name) == "string" and not issecret(name) and name ~= "" then return name end
   name = UnitName and UnitName("target")
   return name
+end
+
+-- Its first word (a creature's: "Hatefury"); a player's whole name all the same
+local function FirstWord(name)
+  if IsPlayer() then return name end
+  return name:match("^(%S+)") or name
 end
 
 local function TargetName(macro)
@@ -216,7 +234,7 @@ local function OnUp(_, button, from)
   if not double then return end
   local name = TargetName(TARGET)
   if not name then return end
-  if button == "MiddleButton" then name = name:match("^(%S+)") or name end
+  if button == "MiddleButton" then name = FirstWord(name) end
   Apply(TARGET, name)
 end
 ns.TargetMacroClick = OnUp -- (for its test)
@@ -272,7 +290,7 @@ local function OnPortraitUp(_, button, from)
   if shift then
     local name = TargetName(FOLLOW)
     if not name then return end
-    if button == "LeftButton" then name = name:match("^(%S+)") or name end
+    if button == "LeftButton" then name = FirstWord(name) end
     Apply(FOLLOW, name)
     return
   end

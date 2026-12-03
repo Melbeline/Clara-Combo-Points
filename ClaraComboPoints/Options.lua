@@ -3266,7 +3266,7 @@ end
 
 local function AltsPicker(p, textBox)
   local function New()
-    ns:AskText(L.ALTS_NEW_ASK, UnitName and UnitName("player") or "", L.ALTS_SAVE, function(typed)
+    ns:AskText(L.ALTS_NEW_ASK, select(3, ns.Id.Me()) or "", L.ALTS_SAVE, function(typed)
       local name = ns:AltProfileName(typed)
       if not name then return end
       Later(function()

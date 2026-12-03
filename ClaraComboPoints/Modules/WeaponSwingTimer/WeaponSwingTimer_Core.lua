@@ -242,6 +242,8 @@ function addon_data.core.InitDB()
 
     E.PrepareSaved(addon_data) -- (Env.lua: an imported standalone install, Clara's defaults)
     addon_data.db = AceDB:New(E.SV, addon_data.defaults, true)
+    -- (Clara: this character by its whole name, never its first name alone: Identity.lua)
+    if ClaraNS and ClaraNS.Id then ClaraNS.Id.AceRekey(addon_data.db) end
 
     local function RefreshFromDB()
         addon_data.db.profile.range = addon_data.db.profile.range or {}
@@ -311,12 +313,14 @@ function addon_data.core.MigrateLegacyPerCharToProfile()
     addon_data.db.char = addon_data.db.char or {}
     addon_data.db.char.migratedLegacy = addon_data.db.char.migratedLegacy or {}
 
-    local playerName = UnitName("player")
-    local realmName = GetRealmName()
-    local key = playerName .. " - " .. realmName
+    -- (Clara: this character by its whole name, "First Surname - Realm", never its first name alone; the mark an
+    -- earlier version left under the first name, in this character's data, still counts)
+    local key = ClaraNS and ClaraNS.Id and ClaraNS.Id.AceKey()
+    if not key then return end
+    local before = addon_data.db.claraFirstNameKey
 
     -- already migrated on this character
-    if addon_data.db.char.migratedLegacy[key] then
+    if addon_data.db.char.migratedLegacy[key] or (before and addon_data.db.char.migratedLegacy[before]) then
         return
     end
 
