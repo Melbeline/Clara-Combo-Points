@@ -76,7 +76,7 @@ end
 ---------------------------------------------------------------------------
 -- The level: the units around, the game's player info, the last /who (a few minutes)
 ---------------------------------------------------------------------------
-local levels, byName, order = {}, {}, {}
+local levels, byName, order = {}, {}, {} -- (by GUID; by whole name, "First Surname-Realm" lower-case: never a first name alone)
 local KEEP = 3600 -- seconds a level seen is trusted (a newer one, told by any source, rewrites the recent lines: below)
 local function Valid(level) return Plain(level) and type(level) == "number" and level >= 1 and level <= 255 and level % 1 == 0 end
 local function Remember(guid, name, level)
@@ -88,15 +88,16 @@ local function Remember(guid, name, level)
     end
     levels[guid] = { level = level, at = GetTime() }
   end
-  if Plain(name) and type(name) == "string" and name ~= "" then
-    byName[name:gsub("%-.*$", ""):lower()] = { level = level, at = GetTime() }
-    if ns.PlayerInfo then ns.PlayerInfo.Put(name, { level = level }, "chat") end
+  local key = Plain(name) and ns.Id.Key(name) or nil
+  if key then byName[key:lower()] = { level = level, at = GetTime() } end
+  if (key or (Plain(guid) and guid)) and ns.PlayerInfo then
+    ns.PlayerInfo.Put(key, { level = level }, "chat", Plain(guid) and guid or nil)
   end
 end
 local function Observe(unit)
   if not (UnitExists and UnitExists(unit) and UnitIsPlayer and UnitIsPlayer(unit)) then return end
-  local guid, level = UnitGUID(unit), UnitLevel(unit)
-  Remember(guid, UnitName(unit), level)
+  local key, guid = ns.Id.OfUnit(unit)
+  Remember(guid, key, UnitLevel(unit))
 end
 local UNITS = { "player", "target", "focus", "mouseover" }
 for i = 1, 4 do UNITS[#UNITS + 1] = "party" .. i end
@@ -112,15 +113,14 @@ local function LevelOf(guid, sender, gameLevel)
   if Valid(gameLevel) then return gameLevel end
   -- (what every source told of this player, the newest: /who, the friends, Battle.net, the guild, the units seen)
   local P = ns.PlayerInfo
-  local rec = P and Plain(sender) and P.Get(sender)
+  local rec = P and Plain(sender) and P.Get(sender, guid)
   if rec and Valid(rec.level) and rec.levelAt and time() - rec.levelAt <= KEEP then return rec.level end
   local now = GetTime()
   local known = levels[guid]
   if known and now - known.at <= KEEP then return known.level end
-  if Plain(sender) and type(sender) == "string" then
-    local n = byName[sender:gsub("%-.*$", ""):lower()]
-    if n and now - n.at <= KEEP then return n.level end
-  end
+  local key = Plain(sender) and ns.Id.Key(sender) -- (a whole name only: a first name alone tells no one)
+  local n = key and byName[key:lower()]
+  if n and now - n.at <= KEEP then return n.level end
 end
 local function LevelText(level)
   local color = "|cffb8b8b8"
@@ -287,7 +287,7 @@ local recent, recentKeys = {}, {}
 local RECENT_LINES, RECENT_PLAYERS = 6, 300
 local function Keep(frame, entry, before, after, eventArgs, event)
   local P = ns.PlayerInfo
-  local key = P and P.Key(eventArgs[2])
+  local key = P and P.Key(eventArgs[2], eventArgs[12])
   if not key then return end
   local list = recent[key]
   if not list then

@@ -207,10 +207,18 @@ local function ReadBindings()
   return { set = GetCurrentBindingSet and GetCurrentBindingSet() or 2, list = list }
 end
 
--- This character's key in AceDB's tables ("Name - Realm")
+-- This character's key in the AceDB tables of the other addons ("Name - Realm", as the AceDB loaded writes it: its
+-- databases' own; Clara's are keyed by the whole name, Identity.lua); none known: its whole name's, never a first
+-- name alone of ours
 local function AceKey()
-  local who, realm = UnitName and UnitName("player"), GetRealmName and GetRealmName()
-  return who and realm and (who .. " - " .. realm) or nil
+  local AceDB = LibStub and LibStub("AceDB-3.0", true)
+  if AceDB and type(AceDB.db_registry) == "table" then
+    for db in pairs(AceDB.db_registry) do
+      local k = type(db) == "table" and (db.claraFirstNameKey or (type(db.keys) == "table" and db.keys.char))
+      if type(k) == "string" and k ~= "" then return k end
+    end
+  end
+  return ns.Id.AceKey()
 end
 
 -- Each AceDB table's profile for this character (the addons using AceDB: most of them)
@@ -334,11 +342,8 @@ function ns:SaveAltProfile(name)
     local value = OwnValue(variable)
     if value ~= nil then cvars[variable] = value end
   end
-  local who = UnitName and UnitName("player")
-  local realm = GetRealmName and GetRealmName()
   local profile = { cvars = cvars, bars = ReadBars(), layout = ReadLayout(), bindings = ReadBindings(),
-    chars = ReadChars(), ace = ReadAce(),
-    from = who and (realm and realm ~= "" and (who .. " - " .. realm) or who) or nil, when = time and time() or nil }
+    chars = ReadChars(), ace = ReadAce(), from = ns.Id.AceKey(), when = time and time() or nil }
   store.profiles[name] = profile
   store.default = name
   local me = Me()

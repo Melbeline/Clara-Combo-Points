@@ -791,6 +791,10 @@ function ns:MouseReport()
     local ok, line = pcall(ns.PlayerInfoReport, ns)
     if ok and line then out[#out + 1] = line end
   end
+  if ns.Id and ns.Id.Report then
+    local ok, line = pcall(ns.Id.Report)
+    out[#out + 1] = ok and line or ("identity: " .. tostring(line))
+  end
   if ns.BiomeReport then
     local ok, line = pcall(ns.BiomeReport, ns)
     out[#out + 1] = ok and line or ("biome: " .. tostring(line))
@@ -966,11 +970,13 @@ local function TrackingNow()
   return on, index
 end
 
-local function Me() return ns.FullName and ns:FullName("player") or (UnitName and UnitName("player")) end
+-- This character in a table kept per character (its GUID, Identity.lua: an earlier version's entry under its name
+-- moved there)
+local function Me(tbl) return ns.Id.MyKey(tbl) end
 local function SaveLost()
   local sv = ns.sv
   if not sv then return end
-  local me = Me()
+  local me = Me(sv.trackingLost)
   if not me then return end
   sv.trackingLost = type(sv.trackingLost) == "table" and sv.trackingLost or {}
   sv.trackingLost[me] = lost and #lost > 0 and lost or nil
@@ -1049,7 +1055,7 @@ tracking:RegisterEvent("MINIMAP_UPDATE_TRACKING")
 tracking:SetScript("OnEvent", function(self, event)
   if event == "PLAYER_LOGIN" then
     MakeCatch()
-    local me, sv = Me(), ns.sv
+    local me, sv = Me(ns.sv and ns.sv.trackingLost), ns.sv
     local kept = me and sv and type(sv.trackingLost) == "table" and sv.trackingLost[me]
     if type(kept) == "table" and #kept > 0 then lost = kept end
     if Alive() then
@@ -1113,7 +1119,8 @@ end
 
 -- This character's kept folds ({ all = true, QuestObjectiveTracker = true... }); made only when asked
 local function Folds(make)
-  local sv, me = ns.sv, Me()
+  local sv = ns.sv
+  local me = Me(sv and sv.trackerFolds)
   if not (sv and me) then return end
   if type(sv.trackerFolds) ~= "table" then
     if not make then return end
@@ -1280,7 +1287,8 @@ end
 
 local function KeepRole(unit, role)
   if roleSetting or not IsPlayer(unit) then return end
-  local sv, me = ns.sv, Me()
+  local sv = ns.sv
+  local me = Me(sv and sv.groupRoles)
   if not (sv and me) then return end
   if role ~= "TANK" and role ~= "HEALER" and role ~= "DAMAGER" then role = nil end -- (No Role: forgotten)
   if role then
@@ -1317,7 +1325,8 @@ local function ClassCanTake(role)
 end
 
 local function SetRoleAgain()
-  local sv, me = ns.sv, Me()
+  local sv = ns.sv
+  local me = Me(sv and sv.groupRoles)
   local role = sv and me and type(sv.groupRoles) == "table" and sv.groupRoles[me]
   if not role or not CanPickRole() then return end
   if InCombatLockdown() then

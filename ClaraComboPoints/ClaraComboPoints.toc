@@ -18,6 +18,7 @@ Libs\AceDB-3.0\AceDB-3.0.lua
 Locales.lua
 QuietLogin.lua
 Core.lua
+Identity.lua
 NetWatch.lua
 Items.lua
 Profiles.lua

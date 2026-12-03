@@ -44,14 +44,15 @@ local function Me()
   return C.me
 end
 
--- A character's whole name ("First Surname"): as kept with its bank, else as the gold tracker knows it, else from its key
+-- A character's whole name ("First Surname"): its key's (Reverse Engineering keys each by it: "First Surname-Realm")
 local function NameOf(key)
-  local c = C.db and C.db.chars and C.db.chars[key]
-  if c and c.view and type(c.view.f) == "string" then return c.view.f end
-  local G = ns.Money
-  local rec = G and G.db and G.db.chars and (G.ByPlain and G.ByPlain(key, not (c and c.remote)) or G.db.chars[key])
-  if rec and G.FullName then return G.FullName(rec) end
-  return (key:match("^([^%-]+)")) or key
+  if type(key) ~= "string" then return "?" end
+  return ns.Id.Name(key) or key
+end
+-- This character's whole name, before Reverse Engineering knows it
+local function MyName()
+  local _, _, whole = ns.Id.Me()
+  return whole or "?"
 end
 
 local function ClassHex(class)
@@ -240,7 +241,7 @@ Refresh = function()
     b:SetShown(state.bank == "char")
   end
   bagText:SetShown(state.bank == "char")
-  local name = state.bank == "account" and L.BV_ACCOUNT or L.BV_TITLE:format(Who() and NameOf(Who()) or (UnitName("player") or "?"))
+  local name = state.bank == "account" and L.BV_ACCOUNT or L.BV_TITLE:format(Who() and NameOf(Who()) or MyName())
   if frame.SetTitle then frame:SetTitle(name) end
   local ago = Ago(view and view.at)
   if not view then
@@ -255,7 +256,7 @@ Refresh = function()
   if dropdown and dropdown.SetText then
     local who = Who()
     local c = C.db.chars[who or ""]
-    dropdown:SetText(("|c%s%s|r"):format(ClassHex(c and c.class), who and NameOf(who) or (UnitName("player") or "?")))
+    dropdown:SetText(("|c%s%s|r"):format(ClassHex(c and c.class), who and NameOf(who) or MyName()))
   end
   LayTabs()
 end

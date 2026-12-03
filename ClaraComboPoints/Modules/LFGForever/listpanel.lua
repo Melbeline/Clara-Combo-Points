@@ -121,7 +121,10 @@ end
 --- PartyInfoDocumentation.lua:360; ChatFrameUtil.SendTell, which formats it),
 --- so an unreadable one hides them rather than offering a click that fails.
 local function CanActOnRow(row, info, isDelisted)
+	-- (and a WHOLE name, first name and surname: a first name alone could be
+	-- anyone -- Clara's Identity.lua)
 	return not isDelisted and not row.hasSelf and canaccessvalue(info.leaderName)
+		and ClaraNS.Id.IsWhole(info.leaderName)
 end
 
 --- Decide whether this row may be invited, and wire the click if so.

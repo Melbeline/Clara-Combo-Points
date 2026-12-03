@@ -29,10 +29,12 @@ elseif ns:QolTakesOver("xtolevel") then
     local own = _G.XToLevelDB
     if type(own) ~= "table" then return end
     if type(ClaraXToLevelDB) ~= "table" then ClaraXToLevelDB = {} end
-    -- this character's key, as the standalone's AceDB has it (it depends on the client's realms)
+    -- this character's key, as the standalone's own AceDB has it (it depends on the client's realms); none known:
+    -- nothing taken (Clara's own then keys it by its whole name, Identity.lua)
     local x = _G.XToLevel
     local keys = type(x) == "table" and type(x.db) == "table" and type(x.db.keys) == "table" and x.db.keys
-    local db, me = ClaraXToLevelDB, keys and keys.char or (UnitName("player") .. " - " .. GetRealmName())
+    if not (keys and type(keys.char) == "string") then return end
+    local db, me = ClaraXToLevelDB, keys.char
     for _, part in ipairs({ "char", "profileKeys", "profiles" }) do
       if type(own[part]) == "table" then
         db[part] = type(db[part]) == "table" and db[part] or {}

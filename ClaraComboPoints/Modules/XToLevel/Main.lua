@@ -213,6 +213,8 @@ function XToLevel:OnPlayerLogin()
     end
     
     self.db = LibStub("AceDB-3.0"):New("ClaraXToLevelDB", self.Config:GetDefaults())
+    -- (Clara: this character by its whole name, never its first name alone: Identity.lua)
+    if ClaraNS and ClaraNS.Id then ClaraNS.Id.AceRekey(self.db) end
     XToLevel.Config:Verify()
 
     self:RegisterEvents()

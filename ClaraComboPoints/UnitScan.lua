@@ -349,15 +349,24 @@ local function Look(unit)
   local name = UnitName(unit)
   if not name or issecret(name) then return end
   if Yes(UnitIsPlayer(unit)) then
-    local key = ns:SearchKey(name)
+    -- (a player looked for by its whole name, first name and surname: never its first name alone; any enemy player
+    -- told apart by its GUID, else that whole name)
+    local _, guid, whole = ns.Id.OfUnit(unit)
+    local key = whole and ns:SearchKey(whole)
     local names = Names()
-    if (names and names[key]) or HuntKey() == key then
-      Found(name, key, L.SCAN_SEEN, true, false)
+    if key and ((names and names[key]) or HuntKey() == key) then
+      Found(whole, key, L.SCAN_SEEN, true, false)
     elseif ns:ScanOption("players") and Yes(UnitIsEnemy("player", unit)) and Yes(UnitCanAttack("player", unit)) then
+      if not guid then
+        guid = UnitGUID(unit)
+        if issecret(guid) then guid = nil end
+      end
+      local id = (guid and ("@" .. guid)) or key
+      if not id then return end
       local level = UnitLevel(unit)
       local class = UnitClass(unit)
       if issecret(level) or issecret(class) then level, class = nil, nil end
-      Found(name, key, L.SCAN_ENEMY .. (level and class and (" · " .. (level > 0 and level or "??") .. " " .. class) or ""), true, false)
+      Found(whole or name, id, L.SCAN_ENEMY .. (level and class and (" · " .. (level > 0 and level or "??") .. " " .. class) or ""), true, false)
     end
     return
   end
@@ -495,23 +504,30 @@ local function Heard(text)
 end
 ns.ScanHeard = Heard -- (for the tests)
 
-local me
-local function FromMe(sender)
+-- Is a line ours, come back? By its GUID (the channel's lines give it), else a whole sender's name; never a first
+-- name alone: an addon message (no GUID, the sender's first name alone on WoW Forever) is ours when it is one sent
+-- here a moment ago (UnitScan Hardcore's messages say nothing of who sends them)
+local sentHere = {} -- [entry] = when sent
+local function FromMe(sender, guid, entry)
   if type(sender) ~= "string" or issecret(sender) then return true end
-  me = me or UnitName("player")
-  return (Ambiguate and Ambiguate(sender, "none") or sender:match("^[^-]+")) == me
+  if ns.Id.IsGUID(guid) then return ns.Id.IsMe(guid) end
+  if ns.Id.IsWhole(sender) then return ns.Id.IsMe(sender) end
+  local at = entry and sentHere[entry]
+  return at ~= nil and GetTime() - at < 30
 end
 
-local function OnChannel(text, sender, channel)
+local function OnChannel(text, sender, channel, guid)
   if type(text) ~= "string" or issecret(text) or type(channel) ~= "string" or issecret(channel) then return end
-  if not channel:lower():find(CHANNEL, 1, true) or FromMe(sender) then return end
+  if not channel:lower():find(CHANNEL, 1, true) then return end
   local payload = text:match("[Bb]64:([%w%+/=]+)")
+  local entry
   if payload then
-    Heard(Decode(payload))
+    entry = Decode(payload)
   else
     local raw = text:match("^" .. PREFIX .. "%s*(.*)$")
-    if raw then Heard((raw:gsub("||", "|"))) end
+    entry = raw and (raw:gsub("||", "|"))
   end
+  if entry and not FromMe(sender, guid, entry) then Heard(entry) end
 end
 
 ---------------------------------------------------------------------------
@@ -584,6 +600,7 @@ local function SendNext()
   local entry = queue[1]
   if not entry then return end
   table.remove(queue, 1)
+  sentHere[entry] = GetTime()
   local id = ChannelID()
   if id then
     pcall(SendChat, PREFIX .. " B64:" .. Encode(entry), "CHANNEL", nil, id)
@@ -719,6 +736,7 @@ end
 ---------------------------------------------------------------------------
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, ...)
+  local guid = event == "CHAT_MSG_CHANNEL" and select(8, ...) or nil -- (the line's twelfth value: its sender's GUID)
   if event == "NAME_PLATE_UNIT_ADDED" then
     Look(a1)
     Retarget()
@@ -731,9 +749,9 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, ...)
   elseif event == "UNIT_TARGET" then
     if type(a1) == "string" and not issecret(a1) and (a1:find("^party%d") or a1:find("^raid%d")) then Look(a1 .. "target") end
   elseif event == "CHAT_MSG_CHANNEL" then
-    OnChannel(a1, a2, a4)
+    OnChannel(a1, a2, a4, not issecret(guid) and guid or nil)
   elseif event == "CHAT_MSG_ADDON" then
-    if a1 == PREFIX and type(a2) == "string" and not issecret(a2) and not FromMe(a4) then Heard(a2) end
+    if a1 == PREFIX and type(a2) == "string" and not issecret(a2) and not FromMe(a4, nil, a2) then Heard(a2) end
   elseif event == "PLAYER_ENTERING_WORLD" then
     tries = 0
     C_Timer.After(5, Join)
