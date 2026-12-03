@@ -135,6 +135,26 @@ check(ri:GetLeft() < r1:GetLeft() and ri:GetTop() >= r1:GetTop() and ri:GetBotto
 check(math.abs(ri:GetBottom() - li:GetBottom()) < 1, "its bottom level with the lists'")
 check(ri:GetFrameLevel() < r1:GetFrameLevel() and f.empty:GetParent():GetFrameLevel() > ri:GetFrameLevel(), "the rows and the hint drawn over it")
 
+out("== clear of the portrait, each row inside the window, a scroll bar beside each list")
+local fl, fr = f:GetLeft(), f:GetRight()
+check(f.SearchLabel:GetLeft() - fl >= 76, "the search's label clear of the auction house's portrait (where Auctionator puts its own): "
+  .. (f.SearchLabel:GetLeft() - fl))
+check(f.Star:GetRight() <= fr - 12, "the search's row inside the window")
+local _, fy = f.Full:GetCenter()
+local _, py = f.MaxPrice[3]:GetCenter()
+check(math.abs(fy - py) < 1 and f.Full:GetLeft() > f.MaxPrice[3]:GetRight() + 10 and f.Full:GetRight() <= fr - 11,
+  "the full scan at the right of the price row")
+local _, wy = f.windows[1]:GetCenter()
+local _, sly = f.Slider:GetCenter()
+check(wy > sly and sly > py and py > select(2, f.Go:GetCenter()), "the rows in order: the window, the share, the prices, then Start")
+check(f.Mode:GetRight() <= fr - 12 and f.Sound:GetRight() <= fr - 12, "the window's and the share's rows inside it")
+local rb, lb = f.ResultsBar, f.ListBar
+check(rb and rb:GetLeft() > r1:GetRight() and rb.Up:GetRight() <= ri:GetRight() and rb.Up:GetTop() <= ri:GetTop()
+  and rb.Down:GetBottom() >= ri:GetBottom(), "the results' scroll bar: on the rows' right, in the dark frame")
+check(lb and lb:GetLeft() > f.listRows[1]:GetRight() and lb.Up:GetRight() <= li:GetRight() and lb.Down:GetBottom() >= li:GetBottom(),
+  "the lists' too")
+check(not rb.Up:IsEnabled() and not rb.Down:IsEnabled() and not rb:GetThumbTexture():IsShown(), "nothing more to see: its arrows off, no knob")
+
 out("== a search naming an item")
 f.SearchBox:SetText("Linen Cloth")
 f.SearchBox._scripts.OnEnterPressed(f.SearchBox)
@@ -287,6 +307,47 @@ chat:ClearFocus()
 f:Hide()
 Sn.Linked("|cffffffff|Hitem:2592::::::::|h[Wool Cloth]|h|r")
 check(Sn.term == '"Linen Cloth"', "the tab hidden: left alone")
+
+f:Show()
+out("== many listed: scrolled by the bar, its arrows, the wheel")
+for id = 5001, 5030 do names[id] = "Linen Cloth " .. id end
+local many = {}
+for id = 5001, 5030 do many[#many + 1] = R(id, 100 + id % 7, 1) end
+Sn.Search("Linen Cloth", false)
+Pass(many)
+local list, rb = Sn.Sorted(), f.ResultsBar
+local lo, hi = rb:GetMinMaxValues()
+check(#list == 30 and lo == 0 and hi == 30 - #f.rows and rb:GetThumbTexture():IsShown(), "30 listed, 12 shown: the bar goes to 18, its knob shown")
+check(not rb.Up:IsEnabled() and rb.Down:IsEnabled(), "at the top: up off, down on")
+rb.Down._scripts.OnClick(rb.Down)
+check(f.offset == 3 and f.rows[1].deal == list[4], "down: 3 rows on")
+rb:SetValue(10)
+check(f.offset == 10 and f.rows[1].deal == list[11] and rb.Up:IsEnabled(), "its knob dragged: there")
+f.Wheel._scripts.OnMouseWheel(f.Wheel, -1)
+check(f.offset == 13 and rb:GetValue() == 13, "the wheel over the results: the bar follows")
+rb._scripts.OnMouseWheel(rb, -1)
+check(f.offset == 16, "the wheel over the bar")
+rb:SetValue(99)
+check(f.offset == 18 and f.rows[#f.rows].deal == list[30] and not rb.Down:IsEnabled(), "to the end: the last shown, down off")
+rb.Up._scripts.OnClick(rb.Up)
+check(f.offset == 15, "up: 3 rows back")
+Sn.Search("Linen Cloth", false)
+check(f.offset == 0, "a new search: its results from the top")
+Sn.Search("Wool Cloth", false)
+Pass({ R(2592, 50, 1) })
+check(#Sn.Sorted() == 1 and f.offset == 0 and not rb.Up:IsEnabled() and not rb.Down:IsEnabled(), "another search, one found: back at the top, the arrows off ("
+  .. #Sn.Sorted() .. " listed, offset " .. f.offset .. ")")
+out("== the recent searches: the same")
+for i = 1, 20 do Sn.Remember("Term " .. i) end
+local lb = f.ListBar
+Sn.RefreshLists()
+local _, lhi = lb:GetMinMaxValues()
+local recents = Sn.Recents()
+check(lhi == #recents - #f.listRows and lb.Down:IsEnabled(), "more than the list shows: its bar goes to " .. lhi)
+lb.Down._scripts.OnClick(lb.Down)
+check(f.listOffset == 3 and f.listRows[1].term == recents[4], "down: 3 on")
+lb:SetValue(lhi)
+check(f.listRows[#f.listRows].term == recents[#recents] and not lb.Down:IsEnabled(), "to the end: the oldest shown")
 
 out("")
 out(fails .. " failure(s)")
