@@ -272,15 +272,42 @@ function C.Others(id)
   return list
 end
 
+-- A slot's item: its link, its ID, its count, as the container tells them; an item whose data the client has not loaded
+-- yet (the container may answer nothing for it, as Syndicator found): from its place itself, its data asked for. The
+-- slot is never taken for empty for that.
+local function SlotItem(bag, slot)
+  local api = C_Container
+  local ok, info = pcall(api.GetContainerItemInfo, bag, slot)
+  info = ok and type(info) == "table" and info or nil
+  local link, id, count = info and info.hyperlink, info and info.itemID, info and info.stackCount
+  local item = C_Item
+  if not (id or link) and item and item.DoesItemExist and item.GetItemID then
+    local loc = { bagID = bag, slotIndex = slot }
+    local okE, exists = pcall(item.DoesItemExist, loc)
+    if okE and exists == true then
+      local okI, itemID = pcall(item.GetItemID, loc)
+      id = okI and itemID or nil
+      if item.GetStackCount then
+        local okC, n = pcall(item.GetStackCount, loc)
+        count = okC and n or nil
+      end
+      if id and item.RequestLoadItemDataByID then pcall(item.RequestLoadItemDataByID, id) end
+    end
+  end
+  if link ~= nil and (issecret(link) or type(link) ~= "string") then link = nil end
+  if id ~= nil and (issecret(id) or type(id) ~= "number") then id = nil end
+  if count ~= nil and (issecret(count) or type(count) ~= "number") then count = nil end
+  return link, id, count
+end
+
 local function Scan(bags)
   local counts = {}
   local api = C_Container
   if not (api and api.GetContainerNumSlots and api.GetContainerItemInfo) then return counts end
   for _, bag in ipairs(bags) do
     for slot = 1, api.GetContainerNumSlots(bag) or 0 do
-      local info = api.GetContainerItemInfo(bag, slot)
-      local id, n = info and info.itemID, info and info.stackCount
-      if id and n and not issecret(id) and not issecret(n) then counts[id] = (counts[id] or 0) + n end
+      local _, id, n = SlotItem(bag, slot)
+      if id then counts[id] = (counts[id] or 0) + (n or 1) end
     end
   end
   return counts
@@ -360,12 +387,10 @@ local function ViewOf(list, tabIndex)
     local n = tonumber(api.GetContainerNumSlots(bag)) or 0
     view.t[i] = n
     for slot = 1, n do
-      local ok, info = pcall(api.GetContainerItemInfo, bag, slot)
-      local link, count = ok and type(info) == "table" and info.hyperlink, ok and type(info) == "table" and info.stackCount
-      if type(link) == "string" and not issecret(link) then
-        local item = link:match("|H(item:[%-%d:]+)|h")
-        if item then view.s[at + slot] = item:gsub(":+$", "") .. ";" .. tostring(not issecret(count) and count or 1) end
-      end
+      local link, id, count = SlotItem(bag, slot)
+      local item = link and link:match("|H(item:[%-%d:]+)|h")
+      item = item and item:gsub(":+$", "") or (id and ("item:" .. id))
+      if item then view.s[at + slot] = item .. ";" .. tostring(count or 1) end
     end
     at = at + n
     -- (its bag's icon: the bank's bag slots, the first tab the bank's own)
@@ -426,11 +451,29 @@ local function WholeName()
   return nil
 end
 
--- The account bank, where the game has one
+-- The account bank viewable here: not locked, as the game tells (as Syndicator reads it)
+local function AccountViewable()
+  local api, kinds = C_Bank, Enum and Enum.BankType
+  if not (api and kinds and kinds.Account) then return true end
+  if api.FetchBankLockedReason then
+    local ok, why = pcall(api.FetchBankLockedReason, kinds.Account)
+    if ok and why ~= nil then return false end
+  end
+  if api.CanViewBank then
+    local ok, can = pcall(api.CanViewBank, kinds.Account)
+    if ok and can == false then return false end
+  end
+  return true
+end
+
+-- The account bank, where the game has one; locked, or no slot at all: what was kept stays
 local function BankAccount()
-  if #ACCOUNT == 0 then return end
-  local account = Scan(ACCOUNT)
+  if #ACCOUNT == 0 or not AccountViewable() then return end
   local aview = ViewOf(ACCOUNT, B.Accountbanktab)
+  local slots = 0
+  for _, n in ipairs(aview and aview.t or {}) do slots = slots + n end
+  if aview and slots == 0 then return end
+  local account = Scan(ACCOUNT)
   local any = next(account) or next(db.account)
   if (any and not Same(account, db.account)) or (aview and any and not SameView(aview, db.accountView)) then
     db.account, db.accountAt = account, time()
