@@ -51,6 +51,7 @@ local function CleanChar(rec, at)
     m = type(rec.m) == "number" and math.max(0, math.floor(rec.m)) or 0,
     a = type(rec.a) == "string" and rec.a or nil,
     g = type(rec.g) == "string" and #rec.g <= 40 and rec.g:find("^Player%-") and rec.g or nil, -- (its GUID)
+    ru = type(rec.ru) == "string" and #rec.ru <= 16 and rec.ru or nil, -- (its world: PvE, PvP, RP, RPPvP; Identity.lua)
     t = CleanTimers(rec.t),
     at = type(at) == "number" and at or (type(rec.at) == "number" and rec.at or 0),
   }
@@ -371,10 +372,11 @@ local function Record()
       end
     end
   end
+  local ru = ns.Id.Ruleset() or (old and old.ru) -- (its world, for the player's other characters: the friends list's)
   if not moved and old and old.m == money and old.l == level and old.c == class and old.a == G.db.me and old.s == surname
-    and old.g == g then G.Dedupe() return end
+    and old.g == g and old.ru == ru then G.Dedupe() return end
   if old and old.g and g and old.g ~= g then old = nil end -- (another character of this whole name before: deleted)
-  G.db.chars[key] = { n = name, s = surname, r = realm, c = class, l = level, m = money, a = G.db.me, g = g,
+  G.db.chars[key] = { n = name, s = surname, r = realm, c = class, l = level, m = money, a = G.db.me, g = g, ru = ru,
     t = old and old.t or nil, at = time() }
   G.db.gone[key] = nil
   if G.Touched then G.Touched("g", key) end

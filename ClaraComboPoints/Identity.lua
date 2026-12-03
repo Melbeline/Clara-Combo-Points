@@ -47,6 +47,11 @@ function Id.Realm()
   return ""
 end
 
+-- WoW Forever names no realm now (GetRealmName() and GetNormalizedRealmName() empty, the whole session long): its
+-- names are the region's, first name and surname. A character's key is then "First Surname-", whatever realm a name
+-- or a GUID still comes with; its world is its ruleset (Id.Ruleset, below).
+function Id.Realmless() return Id.Realm() == "" end
+
 -- A name as the game or a person writes it ("Lia Moon-Realm", "Lia Moon", "Lia-Realm", a link's colours around it):
 -- its name part, spaces made one, and its realm without spaces (nil when not given)
 function Id.Parse(text)
@@ -85,27 +90,32 @@ end
 function Id.Key(text, realm)
   local name, given = Id.Parse(text)
   if not name or not Id.IsWhole(name) then return nil end
+  -- (WoW Forever: no realm, "First Surname-"; an earlier key's realm let go)
+  if Id.Realmless() and Id.Surnames() then return name .. "-" end
   realm = given or (Readable(realm) and (realm:gsub("%s", ""))) or Id.Realm()
-  if realm == "" then return nil end -- (the realm not told yet, at the login: no key till it is)
+  if realm == "" then return nil end -- (elsewhere: the realm not told yet, at the login: no key till it is)
   return name .. "-" .. realm
 end
 
--- A key's whole name ("Lia Moon") and its realm
+-- A key's whole name ("Lia Moon") and its realm (this one's when it names none; "" on WoW Forever, which has none)
 function Id.Name(key)
   local name = Id.Parse(key)
   return name
 end
 function Id.RealmOf(key)
+  if Id.Realmless() then return "" end
   local _, realm = Id.Parse(key)
-  return realm
+  return realm or Id.Realm()
 end
 
--- Two keys (or whole names) of one character: the same whole name and realm, whatever the case
+-- Two keys (or whole names) of one character: the same whole name and realm, whatever the case (on WoW Forever: the
+-- same whole name, the region's)
 function Id.Same(a, b)
   if not (Readable(a) and Readable(b)) then return false end
   local an, ar = Id.Parse(a)
   local bn, br = Id.Parse(b)
   if not (an and bn) or an:lower() ~= bn:lower() then return false end
+  if Id.Realmless() then return true end
   return (ar or Id.Realm()):lower() == (br or Id.Realm()):lower()
 end
 
@@ -202,6 +212,154 @@ function Id.GUIDOf(key)
   if not key then return nil end
   Load()
   return byKey[key:lower()]
+end
+
+---------------------------------------------------------------------------
+-- Rulesets: WoW Forever's worlds, PvE, PvP, RP and RP-PvP. A character of one is never met in another: the friends
+-- list is of this character's world only. This character's is told by the game (its game rules; the realm's name
+-- where one is given). Another's is known from its own Clara (as it logged in: ns.sv.rulesets.c, and its record in
+-- the gold tracker, ru), or from its GUID's realm number ("Player-6949-..."), once one of the player's characters of
+-- that number told its world (ns.sv.rulesets.s); else not known (nil), and never guessed.
+---------------------------------------------------------------------------
+-- A realm's name as WoW Forever gave one before ("CAMWOW EU5 Realm 6 PvP"): its ruleset, the last word of it
+function Id.RulesetOfRealm(realm)
+  if not Readable(realm) then return nil end
+  local r = realm:gsub("[%s%-_]", ""):lower()
+  if r:find("rppvp$") or r:find("pvprp$") then return "RPPvP" end
+  if r:find("pvp$") then return "PvP" end
+  if r:find("rp$") then return "RP" end
+  if r:find("pve$") then return "PvE" end
+  return nil
+end
+
+local RULES = { hardcore = "HardcoreRuleset", rp = "RPRuleset", pvp = "PvPRuleset" }
+function Id.Ruleset()
+  local rules = Enum and Enum.GameRule
+  local on, told = {}, false
+  if type(rules) == "table" and C_GameRules and C_GameRules.IsGameRuleActive then
+    for what, name in pairs(RULES) do
+      if rules[name] ~= nil then
+        local ok, active = pcall(C_GameRules.IsGameRuleActive, rules[name])
+        if ok and not issecretvalue(active) then on[what], told = active == true, true end
+      end
+    end
+  end
+  if told then
+    if on.hardcore then return "Hardcore" end
+    return (on.rp and on.pvp) and "RPPvP" or on.rp and "RP" or on.pvp and "PvP" or "PvE"
+  end
+  local okR, realm = false, nil
+  if GetRealmName then okR, realm = pcall(GetRealmName) end
+  return okR and Id.RulesetOfRealm(realm) or nil
+end
+
+local function Rules()
+  local sv = ns.sv
+  if type(sv) ~= "table" then return nil end
+  if type(sv.rulesets) ~= "table" then sv.rulesets = {} end
+  local r = sv.rulesets
+  if type(r.c) ~= "table" then r.c = {} end -- lower-case whole name -> ruleset
+  if type(r.s) ~= "table" then r.s = {} end -- a GUID's realm number -> ruleset (false: two told, not known)
+  return r
+end
+function Id.ServerOf(guid) return Id.IsGUID(guid) and guid:match("^Player%-(%d+)%-") or nil end
+
+-- One of the player's characters told its world (as it logged in, or its own Clara's record): kept, its GUID's realm
+-- number with it. sure: told by the character itself (else from an earlier version's realm names: a number two
+-- worlds were told for is no one's).
+function Id.LearnRuleset(key, guid, ruleset, sure)
+  local r = Rules()
+  if not (r and Readable(ruleset)) then return end
+  local name = Id.Parse(key)
+  if name and Id.IsWhole(name) and (sure or not r.c[name:lower()]) then r.c[name:lower()] = ruleset end
+  local server = Id.ServerOf(guid)
+  if not server then return end
+  if sure or r.s[server] == nil then r.s[server] = ruleset
+  elseif r.s[server] ~= ruleset then r.s[server] = false end
+end
+
+-- What earlier versions kept with a realm's name (before WoW Forever named none): the sync's own characters
+-- ("Lia Moon-CAMWOWEU5Realm7PvE"), the gold tracker's records (r); with the GUIDs known for those names (the gold
+-- tracker's, the mail's), their realm numbers. Once a session.
+local legacyRead = false
+local function LearnLegacy()
+  if legacyRead then return end
+  local r = Rules()
+  if not r then return end
+  local Gd = ns.Money
+  legacyRead = not (Gd and not (Gd.db and Gd.db.chars)) -- (the gold tracker not read yet: read again later)
+  local told = {} -- lower-case whole name -> ruleset
+  local function Tell(name, ruleset)
+    if not (name and ruleset and Id.IsWhole(name)) then return end
+    local low = name:lower()
+    if told[low] == nil then told[low] = ruleset elseif told[low] ~= ruleset then told[low] = false end
+  end
+  local sync = _G.ClaraSyncDB
+  if type(sync) == "table" then
+    for _, set in ipairs({ sync.ownChars, sync.mine, sync.trusted }) do
+      if type(set) == "table" then
+        for key in pairs(set) do
+          if Readable(key) then
+            local name, realm = key:match("^([^%-]+)%-(.+)$")
+            Tell(name, Id.RulesetOfRealm(realm))
+          end
+        end
+      end
+    end
+  end
+  local guids = {} -- lower-case whole name -> GUID
+  local chars = Gd and Gd.db and Gd.db.chars
+  if type(chars) == "table" then
+    for _, rec in pairs(chars) do
+      if type(rec) == "table" and Readable(rec.n) and Readable(rec.s) then
+        local name = rec.n .. Id.Sep() .. rec.s
+        Tell(name, Id.RulesetOfRealm(rec.r))
+        if Id.IsGUID(rec.g) then guids[name:lower()] = rec.g end
+      end
+    end
+  end
+  local mail = _G.ClaraMailDB
+  if type(mail) == "table" and type(mail.guids) == "table" then
+    for guid, low in pairs(mail.guids) do
+      if Id.IsGUID(guid) and Readable(low) and not guids[low] then guids[low] = guid end
+    end
+  end
+  for low, ruleset in pairs(told) do
+    if ruleset then Id.LearnRuleset(low, guids[low] or Id.GUIDOf(low), ruleset, false) end
+  end
+end
+Id.LearnLegacyRulesets = function() legacyRead = false; LearnLegacy() end
+
+-- A character's world (its key or whole name, its GUID when known): "PvE", "PvP", "RP", "RPPvP", or nil when not known
+function Id.RulesetOf(key, guid)
+  local name = Readable(key) and Id.Parse(key) or nil
+  local myKey, myGUID = Id.Me()
+  if (name and myKey and Id.Same(name, myKey)) or (guid and guid == myGUID) then return Id.Ruleset() end
+  local r = Rules()
+  if not r then return nil end
+  LearnLegacy()
+  if name and r.c[name:lower()] then return r.c[name:lower()] end
+  local Gd = ns.Money
+  local chars = Gd and Gd.db and Gd.db.chars
+  if name and type(chars) == "table" then
+    for _, rec in pairs(chars) do
+      if type(rec) == "table" and Readable(rec.ru) and Readable(rec.n) and Readable(rec.s)
+        and (rec.n .. Id.Sep() .. rec.s):lower() == name:lower() then
+        return rec.ru
+      end
+    end
+  end
+  guid = Id.IsGUID(guid) and guid or (name and Id.GUIDOf(name)) or nil
+  local server = Id.ServerOf(guid)
+  if server and r.s[server] then return r.s[server] end
+  return nil
+end
+
+-- Is this character of this one's world? (nil: not known)
+function Id.HereRuleset(key, guid)
+  local here, there = Id.Ruleset(), Id.RulesetOf(key, guid)
+  if not (here and there) then return nil end
+  return here == there
 end
 
 ---------------------------------------------------------------------------
@@ -407,7 +565,7 @@ function Id.Migrate(plain, guid, prefer)
   local function Add(key)
     local name, r = Id.Parse(key)
     if not (name and Id.IsWhole(name)) then return end
-    if (r or Id.Realm()):lower() ~= realm then return end
+    if not Id.Realmless() and (r or Id.Realm()):lower() ~= realm then return end
     if name:lower():sub(1, #first + #Id.Sep()) ~= (first .. Id.Sep()):lower() then return end
     key = Id.Key(name, r)
     if found[key:lower()] then return end
@@ -530,8 +688,12 @@ function Id.Report()
   local gone = {}
   for what, list in pairs(Id.dropped) do gone[#gone + 1] = ("%s %d (%s)"):format(what, #list, table.concat(list, ", ")) end
   table.sort(gone)
-  return ("identity: this character %s, its GUID %s, %d characters known by GUID, let go (a first name alone): %s"):format(
-    tostring(key or "not known yet"), guid and "known" or "not known", n, #gone > 0 and table.concat(gone, "; ") or "none")
+  local AF = ns.AltFriends
+  local held = AF and AF.Held and AF.Held() or {}
+  return ("identity: this character %s, its GUID %s, realm %s, world %s, %d characters known by GUID, let go (a first name alone): %s; friends held (their world not known yet): %s"):format(
+    tostring(key or "not known yet"), guid and "known" or "not known", Id.Realmless() and "none (WoW Forever names none)" or Id.Realm(),
+    tostring(Id.Ruleset() or "not told"), n, #gone > 0 and table.concat(gone, "; ") or "none",
+    #held > 0 and (#held .. " (" .. table.concat(held, ", ") .. ")") or "none")
 end
 
 -- The gold tracker's characters, its own and the sync's: their GUIDs learned
@@ -543,7 +705,9 @@ events:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 events:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGIN" then
     Load()
-    Id.Me()
+    local key, guid = Id.Me()
+    -- (this character's world, as the game tells it: kept for the player's other characters to know)
+    if key then Id.LearnRuleset(key, guid, Id.Ruleset(), true) end
   elseif event == "GROUP_ROSTER_UPDATE" then
     for _, unit in ipairs(Id.GroupUnits()) do Id.OfUnit(unit) end
   elseif event == "PLAYER_TARGET_CHANGED" then
