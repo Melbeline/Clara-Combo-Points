@@ -416,6 +416,7 @@ end
 -- A search run: its list, a pass now (and on, when the sniper is started); kept among the recent ones when typed
 function Sn.Search(term, remember)
   Sn.SetTerm(term)
+  if Sn.frame then Sn.frame.offset = 0 end -- (its results from their top)
   if remember then Sn.Remember(Sn.term) end
   Sn.waiting = false -- (a browse under way gives way to this one, and the pass waiting after the pause)
   Sn.gen = (Sn.gen or 0) + 1
@@ -575,6 +576,7 @@ end
 -- right, Start sniping and where it stands, then the results
 ---------------------------------------------------------------------------
 local LEFT_X, LEFT_W = 8, 210
+local ROW_Y = { -75, -102, -129 } -- (the middles of the rows under the search: the window, the share, the prices)
 local RIGHT_X = LEFT_X + LEFT_W + 14
 
 -- Auctionator's own words where it has them (its Shopping tab's), else Clara's
@@ -606,9 +608,9 @@ local function ItemText(result)
   return name, icon
 end
 
-local COLUMNS = { -- key, x (from the row's left), width, justify
-  { "name", 26, 192, "LEFT" }, { "price", 222, 100, "RIGHT" }, { "ref", 326, 100, "RIGHT" },
-  { "off", 430, 50, "RIGHT" }, { "qty", 484, 32, "RIGHT" }, { "n", 520, 34, "RIGHT" },
+local COLUMNS = { -- key, x (from the row's left), width, justify (the scroll bar on their right, in the dark frame)
+  { "name", 26, 170, "LEFT" }, { "price", 200, 100, "RIGHT" }, { "ref", 304, 100, "RIGHT" },
+  { "off", 408, 50, "RIGHT" }, { "qty", 462, 32, "RIGHT" }, { "n", 498, 34, "RIGHT" },
 }
 
 local function Tip(self)
@@ -644,11 +646,75 @@ local function Fit(b, min, pad)
   b:SetWidth(math.max(min or 0, math.floor(w + (pad or 26))))
 end
 
+-- A scroll bar of the game's own look (its arrows, its knob, as its lists have) beside rows: Set(offset, most) shows
+-- where they stand (most 0: nothing more to see, no knob, its arrows off); its knob dragged, an arrow clicked, the wheel
+-- over it: onScroll(offset)
+local STEP = 3 -- (rows an arrow or a turn of the wheel moves)
+local function Scroller(parent, onScroll)
+  local bar = CreateFrame("Slider", nil, parent)
+  bar:SetWidth(16)
+  bar:SetOrientation("VERTICAL")
+  bar:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+  local knob = bar:GetThumbTexture()
+  if knob then knob:SetSize(18, 24); knob:SetTexCoord(0.20, 0.80, 0.125, 0.875) end
+  local track = bar:CreateTexture(nil, "BACKGROUND")
+  track:SetAllPoints()
+  track:SetColorTexture(0, 0, 0, 0.35)
+  bar:SetMinMaxValues(0, 0)
+  bar:SetValueStep(1)
+  if bar.SetObeyStepOnDrag then bar:SetObeyStepOnDrag(true) end
+  bar:SetValue(0)
+  local function Move(by) bar:SetValue(math.floor(bar:GetValue() + 0.5) + by) end
+  local function Arrow(dir, by)
+    local b = CreateFrame("Button", nil, bar)
+    b:SetSize(18, 16)
+    local file = "Interface\\Buttons\\UI-ScrollBar-Scroll" .. dir .. "Button-"
+    b:SetNormalTexture(file .. "Up")
+    b:SetPushedTexture(file .. "Down")
+    b:SetDisabledTexture(file .. "Disabled")
+    b:SetHighlightTexture(file .. "Highlight", "ADD")
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do
+      local t = b[get] and b[get](b)
+      if type(t) == "table" and t.SetTexCoord then t:SetTexCoord(0.20, 0.80, 0.25, 0.75) end
+    end
+    b:SetScript("OnClick", function()
+      Move(by)
+      if SOUNDKIT and PlaySound then PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+    end)
+    return b
+  end
+  local up, down = Arrow("Up", -STEP), Arrow("Down", STEP)
+  up:SetPoint("BOTTOM", bar, "TOP", 0, 0)
+  down:SetPoint("TOP", bar, "BOTTOM", 0, 0)
+  bar.Up, bar.Down = up, down
+  bar:SetScript("OnValueChanged", function(self, v)
+    if self.silent then return end
+    onScroll(math.floor(v + 0.5))
+  end)
+  bar:EnableMouseWheel(true)
+  bar:SetScript("OnMouseWheel", function(_, delta) Move(-delta * STEP) end)
+  function bar:Set(offset, most)
+    most, offset = math.max(0, most or 0), math.max(0, offset or 0)
+    self.silent = true
+    self:SetMinMaxValues(0, most)
+    self:SetValue(math.min(offset, most))
+    self.silent = nil
+    local thumb = self:GetThumbTexture()
+    if thumb then if most > 0 then thumb:Show() else thumb:Hide() end end
+    if offset > 0 then up:Enable() else up:Disable() end
+    if offset < most then down:Enable() else down:Disable() end
+  end
+  bar:Set(0, 0)
+  return bar
+end
+
 local function BuildSearch(f)
   -- the search box (an item's name; shift-click an item: its name, as an exact search), its clear button
+  -- (clear of the auction house's portrait, at the top left: where Auctionator's Shopping tab puts its own)
   local label = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-  label:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -38)
+  label:SetPoint("TOPLEFT", f, "TOPLEFT", 80, -38)
   label:SetText(Word("SEARCH_TERM_COLON", "SNIPER_SEARCH_TERM"))
+  f.SearchLabel = label
   local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
   box:SetSize(180, 20)
   box:SetPoint("LEFT", label, "RIGHT", 10, 0)
@@ -831,7 +897,7 @@ local function BuildLists(f)
   f.listRows = {}
   for i = 1, LIST_ROWS do
     local row = CreateFrame("Button", nil, inset)
-    row:SetSize(LEFT_W - 8, LIST_H)
+    row:SetSize(LEFT_W - 30, LIST_H)
     row:SetPoint("TOPLEFT", inset, "TOPLEFT", 4, -4 - (i - 1) * LIST_H)
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     row.selected = row:CreateTexture(nil, "BACKGROUND")
@@ -871,9 +937,15 @@ local function BuildLists(f)
   inset:EnableMouseWheel(true)
   inset:SetScript("OnMouseWheel", function(_, delta)
     local count = #(Get("view") == "favourites" and Favourites() or Recents())
-    f.listOffset = math.max(0, math.min(math.max(0, count - LIST_ROWS), f.listOffset - delta * 3))
+    f.listOffset = math.max(0, math.min(math.max(0, count - LIST_ROWS), f.listOffset - delta * STEP))
     Sn.RefreshLists()
   end)
+  -- (its scroll bar, on the rows' right in the dark frame)
+  local bar = Scroller(f, function(v) f.listOffset = v; Sn.RefreshLists() end)
+  bar:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -5, -20)
+  bar:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -5, 20)
+  bar:SetFrameLevel(inset:GetFrameLevel() + 3)
+  f.ListBar = bar
   return tabs
 end
 
@@ -909,6 +981,7 @@ function Sn.RefreshLists()
     end
   end
   f.listEmpty:SetText(#list == 0 and (favourites and L.SNIPER_FAVOURITES_EMPTY or L.SNIPER_RECENTS_EMPTY) or "")
+  if f.ListBar then f.ListBar:Set(f.listOffset, #list - LIST_ROWS) end
 end
 
 local function Build(f)
@@ -917,10 +990,11 @@ local function Build(f)
 
   local searchButtons = BuildSearch(f)
 
-  -- the full AH scan, at the top right (its text: where it stands, or the minutes before the game allows it again)
+  -- the full AH scan, at the right of the price row (its text: where it stands, or the minutes before the game allows it
+  -- again; growing to the left)
   local full = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
   full:SetSize(170, 22)
-  full:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -36)
+  full:SetPoint("RIGHT", f, "TOPRIGHT", -12, ROW_Y[3])
   full:SetScript("OnClick", function() Sn.FullScan() end)
   if full.SetMotionScriptsWhileDisabled then full:SetMotionScriptsWhileDisabled(true) end -- (its tooltip while it waits)
   full.tipTitle, full.tip = L.SNIPER_FULL, L.SNIPER_FULL_TIP
@@ -931,8 +1005,8 @@ local function Build(f)
   C_Timer.NewTicker(5, function() if Visible() and (Sn.full or Sn.FullLeft() > 0) then Sn.Refresh() end end)
 
   -- the window: nine buttons, one click
-  local label = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-  label:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -72)
+  local label = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  label:SetPoint("LEFT", f, "TOPLEFT", 14, ROW_Y[1])
   label:SetText(L.SNIPER_WINDOW)
   f.windows = {}
   local prev
@@ -963,8 +1037,8 @@ local function Build(f)
   f.Mode = mode
 
   -- the share: a slider and its box
-  local share = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-  share:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -16)
+  local share = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  share:SetPoint("LEFT", f, "TOPLEFT", 14, ROW_Y[2])
   share:SetText(L.SNIPER_SHARE)
   local slider = CreateFrame("Slider", nil, f, "UISliderTemplate")
   slider:SetSize(220, 17)
@@ -980,7 +1054,7 @@ local function Build(f)
   box:SetNumeric(true)
   box:SetMaxLetters(3)
   box:SetJustifyH("CENTER")
-  local unit = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  local unit = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   unit:SetPoint("LEFT", box, "RIGHT", 4, 0)
   unit:SetText(L.SNIPER_SHARE_UNIT)
   local function Apply(v, from)
@@ -1001,7 +1075,7 @@ local function Build(f)
   sound:SetSize(22, 22)
   sound:SetPoint("LEFT", unit, "RIGHT", 18, 0)
   local soundText = sound.Text or sound.text
-  if soundText then soundText:SetText(L.SNIPER_SOUND); soundText:SetFontObject("GameFontHighlightSmall") end
+  if soundText then soundText:SetText(L.SNIPER_SOUND); soundText:SetFontObject("GameFontHighlight") end
   sound:SetScript("OnClick", function(self) Set("sound", self:GetChecked() and true or false) end)
   f.Sound = sound
 
@@ -1014,7 +1088,7 @@ local function Build(f)
     GameTooltip:Show()
   end
   local function Range(place, text, key)
-    local label = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    local label = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     place(label)
     label:SetText(text)
     local boxes, prev = {}, label
@@ -1059,7 +1133,7 @@ local function Build(f)
     return prev, boxes, Show
   end
   -- (on a row of its own, under the share)
-  local minEnd, minBoxes, minShow = Range(function(label) label:SetPoint("TOPLEFT", share, "BOTTOMLEFT", 0, -16) end,
+  local minEnd, minBoxes, minShow = Range(function(label) label:SetPoint("LEFT", f, "TOPLEFT", 14, ROW_Y[3]) end,
     L.SNIPER_PRICE_MIN, "minPrice")
   local _, maxBoxes, maxShow = Range(function(label) label:SetPoint("LEFT", minEnd, "RIGHT", 16, 0) end,
     L.SNIPER_PRICE_MAX, "maxPrice")
@@ -1149,10 +1223,16 @@ local function Build(f)
   wheel:EnableMouseWheel(true)
   wheel:SetScript("OnMouseWheel", function(_, delta)
     local count = #Sn.Sorted()
-    f.offset = math.max(0, math.min(math.max(0, count - ROWS), f.offset - delta * 3))
+    f.offset = math.max(0, math.min(math.max(0, count - ROWS), f.offset - delta * STEP))
     Sn.Refresh()
   end)
   f.Wheel = wheel
+  -- (its scroll bar, on the rows' right in the dark frame)
+  local bar = Scroller(f, function(v) f.offset = v; Sn.Refresh() end)
+  bar:SetPoint("TOPRIGHT", results, "TOPRIGHT", -5, -20)
+  bar:SetPoint("BOTTOMRIGHT", results, "BOTTOMRIGHT", -5, 20)
+  bar:SetFrameLevel(results:GetFrameLevel() + 3)
+  f.ResultsBar = bar
   f:HookScript("OnShow", function() Sn.Refresh(); Sn.RefreshLists(); if Sn.running and not Sn.waiting then Pass() end end)
 
   for _, b in ipairs({ go, full, mode, unpack(f.windows) }) do ns:DressButton(b) end
@@ -1199,6 +1279,7 @@ function Sn.Refresh()
   f.Sound:SetChecked(Get("sound") and true or false)
   local list = Sn.Sorted()
   f.offset = math.max(0, math.min(f.offset, math.max(0, #list - ROWS)))
+  if f.ResultsBar then f.ResultsBar:Set(f.offset, #list - ROWS) end
   for i, row in ipairs(f.rows) do
     local d = list[f.offset + i]
     row.deal = d
