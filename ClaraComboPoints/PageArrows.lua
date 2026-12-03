@@ -30,7 +30,9 @@ local function Place()
   end
   page:ClearAllPoints()
   if ns:PageArrowsRight() then
-    page:SetPoint("BOTTOMLEFT", bar, "BOTTOMRIGHT", 4, 9)
+    -- (against the 12th button, on the bar's own right margin: further right, they sat on the micro menu's character
+    -- button when the menu is placed just after the bar)
+    page:SetPoint("BOTTOMLEFT", bar, "BOTTOMRIGHT", -5, 9)
   elseif saved then
     page:SetPoint(saved[1], saved[2], saved[3], saved[4], saved[5])
   else
