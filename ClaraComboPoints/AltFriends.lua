@@ -25,7 +25,8 @@ ns.AltFriends = AltFriends
 AltFriends.TYPE = TYPE
 
 ---------------------------------------------------------------------------
--- The list (ns.sv.altFriends: lower-case whole name -> { name = "First Surname" })
+-- The list (ns.sv.altFriends: lower-case whole name -> { name = "First Surname", t = when added or renamed }; the
+-- ones removed in ns.sv.altFriendsGone: lower-case whole name -> when). Where two lists meet, the newer word wins.
 ---------------------------------------------------------------------------
 local function Normal(name)
   if type(name) ~= "string" then return nil end
@@ -100,6 +101,43 @@ local function List()
 end
 AltFriends.List = List
 
+-- The two tables as they are kept (no names mended: read often), and when one changed
+function AltFriends.Tables()
+  local sv = ns.sv
+  if type(sv) ~= "table" then return nil end
+  if type(sv.altFriends) ~= "table" then sv.altFriends = {} end
+  if type(sv.altFriendsGone) ~= "table" then sv.altFriendsGone = {} end
+  return sv.altFriends, sv.altFriendsGone
+end
+function AltFriends.Stamp(key, alt)
+  local _, gone = AltFriends.Tables()
+  if not gone then return end
+  local now = time and time() or 0
+  if alt then alt.t = now; gone[key] = nil else gone[key] = now end
+  if AltFriends.OnChange then pcall(AltFriends.OnChange, key) end
+end
+
+-- One come from elsewhere (the newer word): added or renamed, or removed, as it was there; nothing said in the chat
+function AltFriends.Put(key, typed, at)
+  local list, gone = AltFriends.Tables()
+  local name = Normal(typed)
+  if not (list and name and type(key) == "string" and name:lower() == key and type(at) == "number") then return false end
+  local alt = list[key]
+  if not alt then alt = {}; list[key] = alt end
+  alt.name, alt.t = name, at
+  gone[key] = nil
+  if AltFriends.Refresh then AltFriends.Refresh() end
+  return true
+end
+function AltFriends.Drop(key, at)
+  local list, gone = AltFriends.Tables()
+  if not (list and type(key) == "string" and type(at) == "number") then return false end
+  list[key] = nil
+  gone[key] = at
+  if AltFriends.Refresh then AltFriends.Refresh() end
+  return true
+end
+
 -- A whole name seen or heard as the game writes it (a sender, a unit, a Battle.net friend's character, a character
 -- known), or one of the names kept lower-case: one of the list whose name is broken takes it back, under its whole
 -- name. Its first name and surname must match whole (their plain letters).
@@ -117,6 +155,8 @@ function AltFriends.Mend(heard)
       list[key] = nil
       if not list[name:lower()] then list[name:lower()] = alt end
       alt.name = name
+      if key ~= name:lower() then AltFriends.Stamp(key) end
+      AltFriends.Stamp(name:lower(), alt)
       if AltFriends.Refresh then AltFriends.Refresh() end
       return true
     end
@@ -144,6 +184,7 @@ function AltFriends.Add(name)
     return false
   end
   list[key] = { name = name }
+  AltFriends.Stamp(key, list[key])
   SaySystem((ERR_FRIEND_ADDED_S or L.ALT_ADDED):format(name))
   AltFriends.Refresh()
   return true
@@ -155,6 +196,7 @@ function AltFriends.Remove(name)
   local alt = list[name:lower()]
   if not alt then return false end
   list[name:lower()] = nil
+  AltFriends.Stamp(name:lower())
   SaySystem((ERR_FRIEND_REMOVED_S or L.ALT_REMOVED):format(alt.name))
   AltFriends.Refresh()
   return true
@@ -177,6 +219,8 @@ function AltFriends.Rename(old, typed)
   list[key] = nil
   list[new] = alt
   alt.name = name
+  if new ~= key then AltFriends.Stamp(key) end
+  AltFriends.Stamp(new, alt)
   AltFriends.Refresh()
   return true
 end
@@ -184,7 +228,10 @@ end
 -- In the list's order: online first, then by name.
 local function Sorted()
   local out = {}
-  for _, alt in pairs(List() or {}) do out[#out + 1] = alt end
+  -- (not the character played: one of the player's own, come with the list of another of their WoW accounts)
+  local me = ns.FullName and ns:FullName("player")
+  me = type(me) == "string" and me:lower()
+  for _, alt in pairs(List() or {}) do if alt.name:lower() ~= me then out[#out + 1] = alt end end
   table.sort(out, function(a, b)
     local oa, ob = AltFriends.Online(a.name), AltFriends.Online(b.name)
     if oa ~= ob then return oa end
@@ -1964,8 +2011,32 @@ local slowest = 0         -- seconds: the server's slowest recent answer (forgot
 local loads = 0           -- loading screens since login (an answer held in one tells nothing of the server's pace)
 local lastAsked = 0
 
+-- Characters checked without being in the list (never shown, never announced): the player's own on their other WoW
+-- accounts, whose whole names AltFriends.Extras gives (the sync: so that it can whisper its changes to the ones
+-- online when its hidden channel does not reach them). Asked after the list's, each every few minutes; at login
+-- with the rest, and their own Clara asks this one as it logs in (heard at once).
+AltFriends.PROBE_ROUND_EXTRA = 300
+AltFriends.shadows = {} -- Key(name) -> { name = "First Surname", clara = true, extra = true }
+function AltFriends.ExtraList()
+  local out, fn = {}, AltFriends.Extras
+  if type(fn) ~= "function" then return out end
+  local ok, names = pcall(fn)
+  if not ok or type(names) ~= "table" then return out end
+  local list = List() or {}
+  for _, typed in ipairs(names) do
+    local whole = Normal(typed)
+    local key = whole and whole:find(" ", 1, true) and Key(whole)
+    if key and not list[key] then -- (one in the list: asked as one of it)
+      local shadows = AltFriends.shadows
+      shadows[key] = shadows[key] or { name = whole, clara = true, extra = true }
+      out[#out + 1] = shadows[key]
+    end
+  end
+  return out
+end
+
 -- The list's character a name points to: by its whole name; a first name alone (no surname heard), the one
--- character of the list with that first name
+-- character of the list with that first name; else one checked without being in it (by its whole name)
 local function Listed(key)
   local byFirst, count = nil, 0
   for _, alt in pairs(List() or {}) do
@@ -1974,6 +2045,7 @@ local function Listed(key)
     if not key:find(" ", 1, true) and GameName(own) == key then byFirst, count = alt, count + 1 end
   end
   if count == 1 then return byFirst, Key(byFirst.name) end
+  if AltFriends.shadows[key] then return AltFriends.shadows[key], key end
 end
 
 -- The name as the game writes it, from a name heard whole (its sender's): "Melbeline moon" typed, "Melbeline Moon" heard
@@ -1982,6 +2054,7 @@ local function Respell(alt, heard)
   local proper = ((heard:match("^([^%-]+)") or heard):gsub("^%s+", ""):gsub("%s+$", ""))
   if proper ~= alt.name and proper:lower() == alt.name:lower() then
     alt.name = proper
+    AltFriends.Stamp(proper:lower(), alt) -- (the game's spelling: newer than the one typed)
     AltFriends.Refresh()
   end
 end
@@ -2076,13 +2149,25 @@ local function Due(now, round)
       if not (p and p.sent) and now - last >= round then due[#due + 1] = { alt = alt, last = last } end
     end
   end
+  -- (the player's own on their other accounts, not in the list: after its characters, less often)
+  for _, alt in ipairs(AltFriends.ExtraList()) do
+    if not IsMe(alt.name) and not Elsewhere(alt.name) then
+      local p = probes[Key(alt.name)]
+      local last = p and p.tried or 0
+      if not (p and p.sent) and (last == 0 or now - last >= math.max(round, AltFriends.PROBE_ROUND_EXTRA)) then
+        due[#due + 1] = { alt = alt, last = last, extra = true }
+      end
+    end
+  end
   -- (the ones with Clara first: their hello and answer are the fast ones)
   table.sort(due, function(a, b)
+    if (a.extra or false) ~= (b.extra or false) then return not a.extra end
     if (a.alt.clara and true or false) ~= (b.alt.clara and true or false) then return a.alt.clara == true end
     return a.last < b.last
   end)
   return due
 end
+AltFriends.Due = Due -- (for the tests)
 
 -- How long a question waits for the server's answer: 2 seconds, longer while the server is slow (its slowest recent
 -- answer, and the game's own latency)
@@ -2120,7 +2205,7 @@ end
 -- Everyone asked again at once (login, the friends list opened): the first PROBE_BURST now, the rest a second each
 local function AskAll()
   local now = GetTime()
-  for _, p in pairs(probes) do if not p.sent then p.tried = 0 end end
+  for key, p in pairs(probes) do if not p.sent and not AltFriends.shadows[key] then p.tried = 0 end end -- (not the extras: asked at login)
   for i, entry in ipairs(Due(now, 0)) do
     if i > PROBE_BURST or not AskOne(entry.alt, now) then break end
   end
@@ -2132,7 +2217,10 @@ AltFriends.AskAll = AskAll
 -- and answers at once): the rest are asked a moment later, when the server's answers come in time
 local function HelloClara()
   local now, n = GetTime(), 0
-  for _, alt in pairs(List() or {}) do
+  local all = {}
+  for _, alt in pairs(List() or {}) do all[#all + 1] = alt end
+  for _, alt in ipairs(AltFriends.ExtraList()) do all[#all + 1] = alt end
+  for _, alt in ipairs(all) do
     if n >= PROBE_BURST then break end
     if alt.clara and not IsMe(alt.name) and not Elsewhere(alt.name) then
       local p = probes[Key(alt.name)]
@@ -2147,7 +2235,10 @@ local reloading = false
 local function Goodbye()
   if reloading then return end
   local n = 0
-  for _, alt in pairs(List() or {}) do
+  local all = {}
+  for _, alt in pairs(List() or {}) do all[#all + 1] = alt end
+  for _, alt in ipairs(AltFriends.ExtraList()) do all[#all + 1] = alt end
+  for _, alt in ipairs(all) do
     if n >= PROBE_BURST then break end
     if alt.clara and not IsMe(alt.name) and AltFriends.Online(alt.name) then -- (only a Clara hears it)
       Whisper(alt.name, "!")
