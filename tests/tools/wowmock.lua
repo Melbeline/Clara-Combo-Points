@@ -917,6 +917,9 @@ end
 
 function CreateFrame(kind, name, parent, template)
   local c = classes[kind]
+  if not c and type(kind) == "string" then -- (the game's frame types: any case, "FRAME" as "Frame")
+    for k, v in pairs(classes) do if type(k) == "string" and k:lower() == kind:lower() then c, kind = v, k break end end
+  end
   if not c then error("unknown frame type " .. tostring(kind)) end
   if template and template ~= "BackdropTemplate" and not M.TEMPLATES[template] then error("unknown template: " .. template) end
   local f = setmetatable({ _parent = parent, _kind = kind, _name = name }, instMT(c))

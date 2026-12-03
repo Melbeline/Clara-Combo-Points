@@ -1,6 +1,7 @@
--- The bank window's character: the realm not told yet at the login (WoW Forever: the window said "?'s Bank", nothing of
--- this character's kept): asked again as the world is entered, as the bags or a bank are read, as the window opens; till
--- then the window shows a bank seen (never "?"). Its state in /cl souris.
+-- The bank window's character on WoW Forever: the game names no realm, the whole session (GetRealmName() "", seen in the
+-- player's own files; an earlier version waited for one and kept nothing, its window said "?'s Bank"). This character is
+-- known at once by its whole name ("Lia Moon-"); the window opens on its own bank (never seen: empty, never "?"); another
+-- character's bank kept under an older key with its realm ("Elle Woods-Forever") is still shown. Its state in /cl souris.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -11,9 +12,8 @@ ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesit
   classicui = false, tullarange = false, tooltipanchor = false } }
 local now = 1800000000
 time = function() return now end
-local realmKnown = false
-GetNormalizedRealmName = function() return realmKnown and "Forever" or nil end
-GetRealmName = function() return realmKnown and "Forever" or "" end
+GetNormalizedRealmName = function() return "" end
+GetRealmName = function() return "" end
 local oldName = UnitName
 function UnitName(u) if u == "player" then return "Lia" end return oldName(u) end
 function UnitNameUnmodified(u) if u == "player" then return "Lia", "Moon" end return UnitName(u) end
@@ -47,24 +47,25 @@ M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
 if not ns.BankViewToggle then out("(no bank view in this version)"); out(""); out("0 failure(s)"); return end
 
 local C = ns.Craft
-out("== the login: the realm not told yet")
-check(C.me == nil, "this character not known yet")
+out("== the login: no realm, ever")
+check(C.me == "Lia Moon-", "this character known at once: " .. tostring(C.me))
 local shop = StoreMicroButton
 shop:GetScript("OnClick")(shop, "LeftButton")
 local f = ns.BankViewFrame
 local title = f and f.TitleContainer and f.TitleContainer.TitleText:GetText() or ""
-check(f and f:IsShown() and title ~= "" and not title:find("?", 1, true), "the window: a bank seen, no \"?\": " .. title)
+check(f and f:IsShown() and title:find("Lia Moon", 1, true) and not title:find("?", 1, true), "the window: her own bank, no \"?\": " .. title)
 local b = ns.BankViewButtons
-check(b[1].link == "item:2589", "Elle's bank shown (the one seen)")
+check(b[1].link == nil, "her bank never seen: empty")
+ns.BankViewToggle("Elle Woods-Forever")
+check(b[1].link == "item:2589", "Elle's bank (kept under its older key) shown")
 local report = C.BankReport()
-check(report:find("not known yet", 1, true) and report:find("banks seen 1", 1, true), "/cl souris: " .. report)
+check(report:find("this character Lia Moon- (its bank not kept)", 1, true) and report:find("banks seen 1", 1, true), "/cl souris: " .. report)
 
-out("== the world entered: the realm told")
-realmKnown = true
+out("== the world entered: still no realm")
 M.Fire("PLAYER_ENTERING_WORLD", true, false)
 for _ = 1, 10 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end
-check(C.me == "Lia Moon-Forever" and ClaraCraftDB.chars["Lia Moon-Forever"].remote == nil, "this character known: Lia Moon-Forever, her own entry")
-check(C.BankReport():find("this character Lia Moon-Forever", 1, true), "said so in /cl souris")
+check(C.me == "Lia Moon-" and ClaraCraftDB.chars["Lia Moon-"] and ClaraCraftDB.chars["Lia Moon-"].remote == nil, "this character: Lia Moon-, her own entry")
+check(C.BankReport():find("this character Lia Moon-", 1, true), "said so in /cl souris")
 
 out("")
 out(fails .. " failure(s)")

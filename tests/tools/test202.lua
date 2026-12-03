@@ -98,14 +98,17 @@ check(Id.Migrate("Lia-Forever", nil, function(k) return k == "Lia Sun-Forever" e
 check(Id.Migrate("Lia-Forever", "Player-8") == "Lia Love-Forever", "by its GUID")
 check(Id.Migrate("Zed-Forever") == nil, "no one known: none")
 
-out("== the realm not told yet (at the login)")
+out("== WoW Forever names no realm (GetRealmName() \"\" the whole session)")
 do
   local realm = GetNormalizedRealmName
-  GetNormalizedRealmName = function() return nil end
+  GetNormalizedRealmName = function() return "" end
   local oldRealmName = GetRealmName
   GetRealmName = function() return "" end
-  check(Id.Key("Lia Moon") == nil, "no key without its realm (never \"Lia Moon-\")")
-  check(Id.Key("Lia Moon-Forever") == "Lia Moon-Forever", "a realm given in it: its key")
+  check(Id.Realmless(), "no realm")
+  check(Id.Key("Lia Moon") == "Lia Moon-", "a whole name's key: \"Lia Moon-\"")
+  check(Id.Key("Lia Moon-Forever") == "Lia Moon-", "an older key with its realm: the same character, \"Lia Moon-\"")
+  check(Id.Key("Lia") == nil and Id.Key("Lia-") == nil, "a first name alone: still no one's")
+  check(Id.Same("Lia Moon-", "lia moon-CAMWOWEU5Realm7PvE"), "the same character with or without an older realm")
   GetNormalizedRealmName, GetRealmName = realm, oldRealmName
 end
 check(Id.IsMe(UnitGUID("player")) and not Id.IsMe("Player-1-00000BAD"), "this character by the game's GUID for it; another GUID: not")
