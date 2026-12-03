@@ -43,7 +43,7 @@ end
 ScrollBoxListMixin = { Event = { OnInitializedFrame = "OnInitializedFrame", OnReleasedFrame = "OnReleasedFrame" } }
 Enum.BattleNetFriendLevel = { Title = 2 }
 Enum.RafLinkType = { None = 0 }
-BNET_CLIENT_WOW = "WoW"; WOW_PROJECT_ID = 2
+BNET_CLIENT_WOW = "WoW"; WOW_PROJECT_CAMELOT = 18; WOW_PROJECT_ID = WOW_PROJECT_CAMELOT -- (WoW Forever's project: Blizzard_ProjectConstants/Camelot)
 RAID_CLASS_COLORS.MAGE = { r = 0.25, g = 0.78, b = 0.92 }
 
 -- The game's friends page: it builds its list (its Battle.net friends) and lays it out

@@ -26,6 +26,24 @@ M.state = {
 local S = M.state
 
 Enum = { PowerType = { Mana = 0, Rage = 1, Energy = 3, ComboPoints = 4 }, CombatLogMessageOrder = { Newest = 0, Oldest = 1 }, AddOnRestrictionState = { Inactive = 0, Activating = 1, Active = 2 } }
+-- WoW Forever's own numbers (Blizzard_APIDocumentationGenerated, BagIndexConstants, BankConstants): -1 is the keyring,
+-- the character bank's tabs 6 to 14, the account bank's 15 to 23; never another version's
+Enum.BagIndex = { Accountbanktab = -3, Characterbanktab = -2, Keyring = -1, Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3,
+  Bag_4 = 4, ReagentBag = 5 }
+for i = 1, 9 do Enum.BagIndex["CharacterBankTab_" .. i] = 5 + i; Enum.BagIndex["AccountBankTab_" .. i] = 14 + i end
+Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
+-- WoW Forever's project (Blizzard_ProjectConstants: Camelot\ProjectConstants.lua, loaded for game type camelot):
+-- never Retail's 1, never Classic's 2
+WOW_PROJECT_MAINLINE, WOW_PROJECT_CLASSIC, WOW_PROJECT_CAMELOT = 1, 2, 18
+WOW_PROJECT_ID = WOW_PROJECT_CAMELOT
+-- WoW Forever's bank (C_Bank): viewable, not locked; the tabs bought as a test sets them (MOCK.bankTabs[kind] = { 6, 7 }),
+-- none told otherwise
+C_Bank = { CanViewBank = function() return true end, FetchBankLockedReason = function() return nil end,
+  FetchPurchasedBankTabData = function(kind)
+    local list = {}
+    for _, id in ipairs(M.bankTabs and M.bankTabs[kind] or {}) do list[#list + 1] = { ID = id, bankType = kind } end
+    return list
+  end }
 -- The game's aura buttons (and everything in them) are closed to addons while auras are
 -- secret: a call counts in M.restrictedWhileSecret (the game would refuse it).
 local function Guard(obj)

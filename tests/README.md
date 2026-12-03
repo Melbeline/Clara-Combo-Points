@@ -22,6 +22,35 @@ Les mesures de texte utilisent la police Liberation Sans (`/usr/share/fonts/true
   (Leatrix Plus : `tools/lea_harness_clara.lua` sur le dossier `Modules/LeatrixPlus`).
   ClassicUI (branche avec) : `run_cui.sh <dossier de la branche>`, mémoire limitée.
 
+## Règle : WoW Forever, jamais une autre version
+
+Tout ce que le faux jeu simule est **WoW Forever** (client 1.60.1, `GetBuildInfo` → `"1.60.1"`, interface 16001),
+jamais WoW Classic ni WoW Retail. Ses chiffres viennent de l'interface de Forever (`Blizzard_APIDocumentationGenerated`,
+`Blizzard_ProjectConstants`…) :
+
+- le projet : `WOW_PROJECT_ID = WOW_PROJECT_CAMELOT = 18` (`Camelot\ProjectConstants.lua`, chargé pour le type de jeu
+  camelot), jamais 1 (Retail) ni 2 (Classic) ;
+- les sacs et la banque (`Enum.BagIndex`) : -1 est le **trousseau de clés**, 0 à 4 les sacs, 5 le sac de composants,
+  **6 à 14 les onglets de la banque du personnage**, 15 à 23 ceux de la banque du compte ; `Enum.BankType`
+  (Character 0, Account 2) ; `C_Bank.FetchPurchasedBankTabData` pour les onglets achetés. Pas de `BANK_CONTAINER`
+  ni de `NUM_BANKBAGSLOTS`, qui n'existent pas sur Forever ;
+- les composants d'artisanat : `Enum.CraftingReagentType` (Modifying 0, Basic 1, Finishing 2, Automatic 3) et le
+  formulaire de recette qui garde `self.reagentSlots[type]`.
+
+Un test qui simule un autre client ne le fait que pour vérifier que Clara **refuse** de s'y lancer (les harnais
+`notForever`, test34). Un module absent d'une édition (sans, avec, Light) fait dire au test « (no … in this version) »
+et 0 échec ; il n'est jamais compté comme une erreur connue.
+
+## Les références de la suite
+
+`tools/runcmp.sh <dossier ClaraComboPoints> <fichier de référence>` lance toute la suite et n'affiche que ce qui
+diffère de la référence (`NOW` : maintenant, `WAS` : avant). Les références des trois éditions sont **vides** :
+aucun test n'échoue. Toute ligne `NOW` est donc un vrai problème, jamais une erreur « connue » qu'on laisse passer.
+
+`tools/runerr.sh <dossier ClaraComboPoints>` relance chaque test et nomme ceux dont la sortie contient une erreur
+(`ERR`, `ERROR`, une erreur Lua, une pile d'appels), même quand le test ne compte aucun échec : une erreur avalée par
+le gestionnaire d'erreurs du faux jeu est un problème aussi.
+
 ## Contenu
 
 - `tools/wowmock.lua` : le faux jeu (cadres, événements, options, menus, combat).

@@ -33,13 +33,18 @@ FEATURE_EVENTS = { PLAYER_ENTERING_WORLD = true, PLAYER_TARGET_CHANGED = true, U
   UPDATE_BINDINGS = true, CVAR_UPDATE = true, NAME_PLATE_UNIT_ADDED = true, NAME_PLATE_UNIT_REMOVED = true,
   QUEST_LOG_UPDATE = true, UNIT_TARGET = true, CHAT_MSG_CHANNEL = true, CHAT_MSG_ADDON = true, PLAYER_LEVEL_UP = true,
   ENCOUNTER_START = true, INSTANCE_ENCOUNTER_ENGAGE_UNIT = true, ENCOUNTER_END = true, ZONE_CHANGED_NEW_AREA = true }
-local registered = 0
+-- (Clara's other modules listen to their own events: the chat, the mail, the friends, the loot... For a class without a
+-- tab, what must stay quiet is the HUD and anything firing many times a second in a fight)
+local HOT = { COMBAT_LOG_EVENT_UNFILTERED = true, UNIT_POWER_UPDATE = true, UNIT_POWER_FREQUENT = true, UNIT_MAXPOWER = true,
+  UNIT_AURA = true, UNIT_HEALTH = true, UNIT_POWER_POINT_CHARGE = true, UPDATE_SHAPESHIFT_FORM = true, SPELL_UPDATE_COOLDOWN = true,
+  SPELL_UPDATE_USABLE = true, ACTIONBAR_UPDATE_STATE = true, ACTIONBAR_UPDATE_COOLDOWN = true, ACTIONBAR_UPDATE_USABLE = true,
+  UNIT_ATTACK_SPEED = true, UNIT_SPELLCAST_START = true, UNIT_SPELLCAST_STOP = true, UNIT_THREAT_LIST_UPDATE = true }
+local hot = {}
 for f in pairs(M.eventFrames) do
-  for e in pairs(f._events or {}) do
-    if e ~= "PLAYER_LOGOUT" and not FEATURE_EVENTS[e] then registered = registered + 1 end -- (the AceDB library saves at logout)
-  end
+  for e in pairs(f._events or {}) do if HOT[e] then hot[#hot + 1] = e end end
 end
-check(registered == 0, "event frame idle once in the world (" .. registered .. " events)")
+table.sort(hot)
+check(#hot == 0 and not M.eventFrames[ns.hud], "the HUD idle once in the world, no event of a fight listened to (" .. table.concat(hot, ", ") .. ")")
 check(ns.db.scale == 1 and ns.db.colors.cp1.r == 1 and ns.db.outline == "OUTLINE" and ns.db.fontSize == 17, "corrupt saved values repaired")
 SlashCmdList.CLARACOMBOPOINTS("")
 check(ClaraComboPointsOptions:IsShown(), "options still open on other classes")

@@ -13,7 +13,7 @@ ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesit
   dialogkey = false, xtolevel = false, minimapdrawer = false, mail = false, classicui = false, tullarange = false,
   names = false, tooltipanchor = false } }
 Enum = Enum or {}
-Enum.CraftingReagentType = { Basic = 1, Optional = 2 }
+Enum.CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2, Automatic = 3 } -- (WoW Forever's)
 Enum.BagIndex = { Keyring = -1, Backpack = 0, ReagentBag = 5, CharacterBankTab_1 = 6, CharacterBankTab_2 = 7, AccountBankTab_1 = 15 }
 
 -- the items
@@ -247,7 +247,9 @@ local slots = {}
 for i, x in ipairs(RECIPES[1].r) do
   slots[i] = { Button = CreateFrame("Button", nil, form), GetReagentSlotSchematic = function() return { reagents = { { itemID = x[1] } } } end }
 end
-function form:GetSlotsByReagentType() return slots end
+-- (the game's form keeps its reagent slots by type once it shows a recipe: Blizzard_ProfessionsRecipeSchematicForm.lua)
+form.reagentSlots = { [Enum.CraftingReagentType.Basic] = slots }
+function form:GetSlotsByReagentType(kind) return self.reagentSlots[kind] end
 function form:Init(info) self.info = info end
 function form:Refresh() end
 function form:GetRecipeInfo() return self.info end

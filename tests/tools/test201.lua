@@ -31,18 +31,18 @@ ClaraMoneyDB = { me = "acc1", accounts = { acc1 = { n = "ICKSTU", at = 1 }, acc2
     ["Gus Gray-Forever"] = { n = "Gus", s = "Gray", r = "Forever", c = "MAGE", l = 20, m = 5, a = "acc2", at = 300 } } }
 ClaraSyncDB = { key = "keykeykeykeykeyk", gen = 1, own = { acc2 = true } }
 ClaraCraftDB = { chars = { ["Elle-Forever"] = { bags = { [2589] = 1 }, bank = {}, mail = {}, at = 10, class = "ROGUE" } } }
--- the bank: its own 24 slots, a bag of 16 in its first bag slot
+-- WoW Forever's bank: its first tab (container 6) of 24 slots, its second (7) of 16; -1 is the keyring, never the bank
+MOCK.bankTabs = { [Enum.BankType.Character] = { 6, 7 }, [Enum.BankType.Account] = { 15 } }
 C_Container = C_Container or {}
-local items = { [-1] = { [1] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 20, itemID = 2589 } },
-  [5] = { [3] = { hyperlink = "|cffffffff|Hitem:2592::::::::40:::::::::|h[Wool Cloth]|h|r", stackCount = 5, itemID = 2592 } } }
-local sizes = { [-1] = 24, [5] = 16, [0] = 16 }
+local items = { [6] = { [1] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 20, itemID = 2589 } },
+  [7] = { [3] = { hyperlink = "|cffffffff|Hitem:2592::::::::40:::::::::|h[Wool Cloth]|h|r", stackCount = 5, itemID = 2592 } },
+  [-1] = { [1] = { hyperlink = "|cffffffff|Hitem:6948::::::::40:::::::::|h[Hearthstone]|h|r", stackCount = 1, itemID = 6948 } } }
+local sizes = { [6] = 24, [7] = 16, [0] = 16, [-1] = 12 }
 C_Container.GetContainerNumSlots = function(bag) return sizes[bag] or 0 end
 C_Container.GetContainerItemInfo = function(bag, slot) return items[bag] and items[bag][slot] end
 StoreMicroButton = CreateFrame("Button", "StoreMicroButton", UIParent)
--- an account bank (its first tab, container 13), and the game's item places (an item whose data is not loaded: the
+-- an account bank (its first tab, container 15), and the game's item places (an item whose data is not loaded: the
 -- container answers nothing for it)
-Enum.BagIndex = Enum.BagIndex or {}
-Enum.BagIndex.AccountBankTab_1 = 13
 local unloaded = {}
 C_Item.DoesItemExist = function(loc) return type(loc) == "table" and unloaded[loc.bagID] and unloaded[loc.bagID][loc.slotIndex] ~= nil or false end
 C_Item.GetItemID = function(loc) local u = unloaded[loc.bagID] and unloaded[loc.bagID][loc.slotIndex]; return u and u[1] end
@@ -81,7 +81,7 @@ f:Hide()
 
 out("== its entry taken away by anything: put back as it is read")
 C.db.chars["Elle Woods-Forever"] = nil
-items[-1][2] = { hyperlink = "|cffffffff|Hitem:4306::::::::40:::::::::|h[Silk Cloth]|h|r", stackCount = 3, itemID = 4306 }
+items[6][2] = { hyperlink = "|cffffffff|Hitem:4306::::::::40:::::::::|h[Silk Cloth]|h|r", stackCount = 3, itemID = 4306 }
 M.Fire("BANKFRAME_OPENED")
 Drain()
 c = C.db.chars["Elle Woods-Forever"]
@@ -89,13 +89,13 @@ check(c and c.view and c.view.s[2] == "item:4306::::::::40;3", "back, its bank a
 M.Fire("BANKFRAME_CLOSED")
 
 out("== the bank seen by the newer interaction event alone (a banker)")
-items[-1][3] = { hyperlink = "|cffffffff|Hitem:2592::::::::40:::::::::|h[Wool Cloth]|h|r", stackCount = 2, itemID = 2592 }
+items[6][3] = { hyperlink = "|cffffffff|Hitem:2592::::::::40:::::::::|h[Wool Cloth]|h|r", stackCount = 2, itemID = 2592 }
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 8)
 Drain()
 c = C.db.chars["Elle Woods-Forever"]
 check(c.view.s[3] == "item:2592::::::::40;2", "read")
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 8)
-items[-1][4] = { hyperlink = "|cffffffff|Hitem:2592::::::::40:::::::::|h[Wool Cloth]|h|r", stackCount = 1, itemID = 2592 }
+items[6][4] = { hyperlink = "|cffffffff|Hitem:2592::::::::40:::::::::|h[Wool Cloth]|h|r", stackCount = 1, itemID = 2592 }
 M.Fire("PLAYERBANKSLOTS_CHANGED", 4)
 Drain()
 check(C.db.chars["Elle Woods-Forever"].view.s[4] == nil, "closed: a slot's change elsewhere not read (the bank no longer there)")
@@ -104,7 +104,7 @@ Drain()
 check(C.db.chars["Elle Woods-Forever"].view.s[4] == nil, "another window (a merchant): not the bank")
 
 out("== a character banker (the newer kind): read")
-items[-1][5] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 9, itemID = 2589 }
+items[6][5] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 9, itemID = 2589 }
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 67)
 Drain()
 check(C.db.chars["Elle Woods-Forever"].view.s[5] == "item:2589::::::::40;9", "read")
@@ -114,13 +114,13 @@ Enum.BankType = Enum.BankType or { Character = 0, Account = 2 }
 C_Bank = C_Bank or {}
 local oldCan = C_Bank.CanViewBank
 C_Bank.CanViewBank = function(kind) return kind ~= Enum.BankType.Character end
-items[-1][5] = nil
+items[6][5] = nil
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 68)
 Drain()
 check(C.db.chars["Elle Woods-Forever"].view.s[5] == "item:2589::::::::40;9", "kept as it was")
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 68)
 C_Bank.CanViewBank = oldCan
-items[-1][5] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 9, itemID = 2589 }
+items[6][5] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 9, itemID = 2589 }
 
 out("== the bank seen by the game's bank window shown")
 BankFrame = CreateFrame("Frame", "BankFrame", UIParent)
@@ -133,7 +133,7 @@ BankFrame:Hide()
 out("== Clara's bank window at the open bank: the bank as it is now (as Baganator shows it), whatever was kept")
 M.Fire("BANKFRAME_OPENED")
 Drain()
-items[-1][6] = { hyperlink = "|cffffffff|Hitem:4306::::::::40:::::::::|h[Silk Cloth]|h|r", stackCount = 7, itemID = 4306 }
+items[6][6] = { hyperlink = "|cffffffff|Hitem:4306::::::::40:::::::::|h[Silk Cloth]|h|r", stackCount = 7, itemID = 4306 }
 C.db.chars["Elle Woods-Forever"].view = nil -- (nothing kept of it, the bank open)
 check(ns.BankViewCharacters()[1] == "Elle Woods-Forever", "this character in its list, its bank open, nothing kept")
 ns.BankViewToggle()
@@ -160,18 +160,20 @@ Drain()
 check(C.db.chars["Elle Woods-Forever"].view.t[1] == 24 and before and C.db.chars["Elle Woods-Forever"].bank[2589] == before, "kept as it was")
 sizes = keptSizes
 C_Container.GetContainerNumSlots = function(bag) return sizes[bag] or 0 end
-out("== a bank bag slot bought: read")
+check(C.db.chars["Elle Woods-Forever"].bank[6948] == nil, "the keyring (-1, its Hearthstone) never read as the bank")
+out("== a bank tab bought: read")
 M.Fire("BANKFRAME_OPENED")
 Drain()
-sizes[6] = 12
+MOCK.bankTabs[Enum.BankType.Character][3] = 8
+sizes[8] = 12
 M.Fire("BANK_TABS_CHANGED", 0)
 Drain()
-check(C.db.chars["Elle Woods-Forever"].view.t[3] == 12, "its new bag's 12 slots")
+check(C.db.chars["Elle Woods-Forever"].view.t[3] == 12, "its new tab's 12 slots")
 M.Fire("BANKFRAME_CLOSED")
 Drain()
 
 out("== an item whose data the client has not loaded yet (as Syndicator reads it): from its place")
-unloaded[-1] = { [7] = { 4306, 4 } }
+unloaded[6] = { [7] = { 4306, 4 } }
 local asked = M.itemRequests or 0
 M.Fire("BANKFRAME_OPENED")
 Drain()
@@ -181,11 +183,11 @@ check(c.bank[4306] and c.bank[4306] >= 4, "counted: Silk Cloth " .. tostring(c.b
 check((M.itemRequests or 0) > asked, "its data asked for")
 M.Fire("BANKFRAME_CLOSED")
 Drain()
-unloaded[-1] = nil
+unloaded[6] = nil
 
 out("== the account bank: read; locked, or no slot: what was kept stays")
-sizes[13] = 8
-items[13] = { [1] = { hyperlink = "|cffffffff|Hitem:14047::::::::40:::::::::|h[Runecloth]|h|r", stackCount = 12, itemID = 14047 } }
+sizes[15] = 8
+items[15] = { [1] = { hyperlink = "|cffffffff|Hitem:14047::::::::40:::::::::|h[Runecloth]|h|r", stackCount = 12, itemID = 14047 } }
 M.Fire("BANKFRAME_OPENED")
 Drain()
 check(C.db.account and C.db.account[14047] == 12 and C.db.accountView and C.db.accountView.t[1] == 8, "read: Runecloth 12")
@@ -194,14 +196,14 @@ Drain()
 C_Bank = C_Bank or {}
 local oldLock = C_Bank.FetchBankLockedReason
 C_Bank.FetchBankLockedReason = function(kind) if kind == Enum.BankType.Account then return 1 end end
-items[13] = {}
+items[15] = {}
 M.Fire("BANKFRAME_OPENED")
 Drain()
 check(C.db.account[14047] == 12 and C.db.accountView.s[1] ~= nil, "locked: kept as it was")
 M.Fire("BANKFRAME_CLOSED")
 Drain()
 C_Bank.FetchBankLockedReason = oldLock
-sizes[13] = 0
+sizes[15] = 0
 M.Fire("BANKFRAME_OPENED")
 Drain()
 check(C.db.account[14047] == 12 and C.db.accountView.t[1] == 8, "no slot at all: kept as it was")

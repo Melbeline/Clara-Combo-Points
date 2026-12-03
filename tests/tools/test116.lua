@@ -54,7 +54,7 @@ local function Sections()
 end
 Enum.BattleNetFriendLevel = { Title = 2 }
 Enum.RafLinkType = { None = 0 }
-BNET_CLIENT_WOW = "WoW"; WOW_PROJECT_ID = 2
+BNET_CLIENT_WOW = "WoW"; WOW_PROJECT_CAMELOT = 18; WOW_PROJECT_ID = WOW_PROJECT_CAMELOT -- (WoW Forever's project: Blizzard_ProjectConstants/Camelot)
 
 -- The game's friends page, its list in a box 300 high (top 700, bottom 400): headers 24, cards 40, spacers 2
 local bnet = { { "Fav", true, true }, { "Ekiss", true }, { "Akabounet", false } }

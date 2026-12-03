@@ -35,6 +35,7 @@ function UnitIsPlayer() return false end
 
 -- a stand-in for ClassicUI: its unit frames on, its threat box, the name placement
 local threatBox = CreateFrame("Frame", nil, TargetFrame)
+threatBox:SetSize(49, 18) -- (as ThreatNumber.lua's)
 threatBox:SetPoint("BOTTOM", TargetFrame, "TOP", -30, -26)
 local placedName = {}
 local UF = { active = true, THREAT_BOX_X = -30, THREAT_BOX_Y = -26, BAR_W = 119 }
@@ -65,19 +66,22 @@ for _ = 1, 15 do M.Frame(1 / 60) end
 local speed, range
 for _, f in ipairs(M.frames) do
   if f._parent == TargetFrame and f ~= threatBox and f.text then
-    if math.floor(f:GetWidth() + .5) == 60 then range = f else speed = f end
+    if (f.text:GetText() or ""):find("s$") then speed = f else range = f end
   end
 end
-check(range and range:IsShown() and range.text:GetText() == "8-15 yd", "the distance on ClassicUI's target frame: " .. tostring(range and range.text:GetText()))
+check(range and range:IsShown() and range.text:GetText() == "8-15", "the distance on ClassicUI's target frame, its band alone: " .. tostring(range and range.text:GetText()))
 check(speed and speed:IsShown() and speed.text:GetText() == "1.1s" and speed.fill._vc and speed.fill._vc[1] == 1,
   "the attack speed, orange: " .. tostring(speed and speed.text:GetText()))
-check(texSet.threatBorder == 4 * 2 and texSet.statusBar == 2 * 2,
-  "in ClassicUI's art, target and focus, the distance's border in three: " .. tostring(texSet.threatBorder) .. ", " .. tostring(texSet.statusBar))
+check(texSet.threatBorder == 3 * 2 * 2 and texSet.statusBar == 2 * 2,
+  "in ClassicUI's art, target and focus, each box's border in three (any width): " .. tostring(texSet.threatBorder) .. ", " .. tostring(texSet.statusBar))
 local _, _, _, sx, sy = speed:GetPoint(1)
 local _, _, _, tx = threatBox:GetPoint(1)
 local _, _, _, rx = range:GetPoint(1)
-check(rx + 30 == -30 + 59.5 and tx == rx - 30 - 4 - 24.5 and sx == tx - 49 - 4 and sy == -26,
-  "speed, threat, distance over the name box, its right end kept (" .. sx .. ", " .. tx .. ", " .. rx .. ")")
+local sw, tw, rw = speed:GetWidth(), threatBox:GetWidth(), range:GetWidth()
+check(tx == -30 and tw == 49 and math.abs((tx - sx) - (sw + tw) / 2 - 1) < .01 and math.abs((rx - tx) - (tw + rw) / 2 - 1) < .01
+  and math.abs(rx + rw / 2 - (-30 + 119 / 2)) < .01 and sy == -26,
+  "speed, threat (ClassicUI's, in its place), distance, one pixel apart over the name box, the right end on its own ("
+  .. sx .. ", " .. tx .. ", " .. rx .. ")")
 check(UF.ThreatShown("target") == true and placedName[1] == "target", "the name steps up for them")
 local contextual = TargetFrame.TargetFrameContent.TargetFrameContentContextual
 local own = 0

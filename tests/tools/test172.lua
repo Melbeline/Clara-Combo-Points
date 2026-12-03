@@ -100,10 +100,11 @@ ClaraCraftDB.chars["Zoe Starfall-Forever"] = nil
 ns.BankViewToggle("Lia Moon-Forever")
 out("== the bank read slot by slot as it is open")
 C_Container = C_Container or {}
-local items = { [-1] = { [1] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 7 } } }
-C_Container.GetContainerNumSlots = function(bag) if bag == -1 then return 24 end if bag >= 5 and bag <= 11 then return 0 end return 0 end
+-- WoW Forever's character bank: its tabs are containers 6 to 14 (Enum.BagIndex.CharacterBankTab_1..9); -1 is the keyring
+local items = { [6] = { [1] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 7 } } }
+C_Container.GetContainerNumSlots = function(bag) if bag == 6 then return 24 end return 0 end
 C_Container.GetContainerItemInfo = function(bag, slot) return items[bag] and items[bag][slot] end
-local v = ns.Craft.ViewOf({ -1, 5 })
+local v = ns.Craft.ViewOf({ Enum.BagIndex.CharacterBankTab_1, Enum.BagIndex.CharacterBankTab_2 })
 check(v and v.t[1] == 24 and v.t[2] == 0 and v.s[1] == "item:2589::::::::40;7", "tabs and items (the item string, its count): " .. tostring(v and v.s[1]))
 local cv = ns.Craft.CleanView({ at = 1, t = { 2 }, b = {}, s = { [1] = "item:2589;1" }, f = "Elle Woods" })
 check(cv and cv.f == "Elle Woods" and ns.Craft.CleanView({ at = 1, t = {}, b = {}, s = {}, f = 7 }).f == nil, "the whole name kept by the cleaning, a bad one dropped")

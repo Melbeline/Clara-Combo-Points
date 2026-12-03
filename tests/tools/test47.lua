@@ -1,6 +1,7 @@
 -- The boxes over the game's target and focus frames (UnitBoxes.lua): the threat percent in a fight,
--- in Era's box, the game's own out of sight; the distance beside it (WeaponSwingTimer's bands),
--- the pair over the name bar; the option in the game's settings page; the focus too
+-- in Era's box, the game's own out of sight; the distance beside it (WeaponSwingTimer's bands, the band alone: 8-35),
+-- the attack speed; only the boxes showing, side by side one pixel apart, over the name bar, never past its right end
+-- (d0a1c9f, 5118c72); the option in the game's settings page; the focus too
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -74,14 +75,14 @@ Tick()
 local threat, range = Boxes(TargetFrame)
 check(threat and range, "two boxes on the target frame")
 check(not threat:IsShown(), "no threat out of a fight")
-check(range:IsShown() and range.text:GetText() == "8-15 yd", "the distance, with its unit: " .. tostring(range.text:GetText()))
+check(range:IsShown() and range.text:GetText() == "8-15", "the distance, its band alone: " .. tostring(range.text:GetText()))
 check(range.fill._vc and math.abs(range.fill._vc[1] - .95) < .01, "in its band's color")
 check(range.border._file == "Interface\\TargetingFrame\\NumericThreatBorder" and range.fill._file == "Interface\\TargetingFrame\\UI-StatusBar",
   "Era's threat box: its border, its fill")
-local _, rel, _, x1 = threat:GetPoint(1)
-local _, _, _, x2 = range:GetPoint(1)
-check(rel == TargetFrame.TargetFrameContent.TargetFrameContentMain.ReputationColor and x1 == -32 and x2 == 26.5 and math.floor(range:GetWidth() + .5) == 60,
-  "the pair over the name bar (" .. tostring(x1) .. ", " .. tostring(x2) .. ")")
+-- (out of a fight the threat box hides: the distance alone, centred over the name bar)
+local bar = TargetFrame.TargetFrameContent.TargetFrameContentMain.ReputationColor
+local _, relR, _, xR = range:GetPoint(1)
+check(relR == bar and xR == 0, "the distance alone, over the name bar, centred (" .. tostring(xR) .. ")")
 
 -- a fight: the threat percent, in its color; the game's own box out of sight
 THREAT.target = { false, 1, 63.4, nil }
@@ -91,6 +92,13 @@ check(TargetFrame.TargetFrameContent.TargetFrameContentContextual.NumericalThrea
 THREAT.target = { true, 3, 100, 415 }
 M.Fire("UNIT_THREAT_SITUATION_UPDATE", "player")
 check(threat.text:GetText() == "415%", "tanking: the lead, 415%")
+-- (both showing: side by side, one pixel apart, the same width, within the name bar)
+local _, relT, _, xT = threat:GetPoint(1)
+_, relR, _, xR = range:GetPoint(1)
+local wT, wR = threat:GetWidth(), range:GetWidth()
+check(relT == bar and relR == bar and xT < xR and math.abs((xR - xT) - (wT + wR) / 2 - 1) < .01 and math.abs(wT - wR) < .01
+  and xT - wT / 2 >= -bar:GetWidth() / 2 - .01 and xR + wR / 2 <= bar:GetWidth() / 2 + .01,
+  "threat then distance over the name bar, one pixel apart (" .. tostring(xT) .. ", " .. tostring(xR) .. ")")
 -- a long band: no room for the unit
 RANGE.target = { "35-100", "far", .35, .55, .9 }
 Tick()
@@ -107,7 +115,7 @@ RANGE.focus = { "0-5", "melee", .85, .2, .2 }
 M.Fire("PLAYER_FOCUS_CHANGED")
 Tick()
 local fthreat, frange = Boxes(FocusFrame)
-check(fthreat:IsShown() and fthreat.text:GetText() == "20%" and frange:IsShown() and frange.text:GetText() == "0-5 yd", "the focus: 20%, 0-5 yd")
+check(fthreat:IsShown() and fthreat.text:GetText() == "20%" and frange:IsShown() and frange.text:GetText() == "0-5", "the focus: 20%, 0-5")
 
 -- the distance off (a warrior's default): the threat alone, in the game's place
 rangeOn = false
@@ -153,19 +161,24 @@ WST.SpeedFlash = function() return flashOn, flashTime end
 WST.SPEED_FAST, WST.SPEED_SLOW = 1.2, 2.0
 ns.lang = "enUS"
 M.now = 2000
+RANGE.target = { "8-15", "close", .95, .75, .1 } -- (the three showing)
 M.Fire("PLAYER_TARGET_CHANGED")
 Tick()
 local speedBox
 for _, f in ipairs(M.frames) do
   if f._parent == TargetFrame.TargetFrameContent.TargetFrameContentContextual and f ~= threat and f ~= range
-    and f ~= TargetFrame.TargetFrameContent.TargetFrameContentContextual.NumericalThreat and f.text and math.floor(f:GetWidth() + .5) == 49 then speedBox = f end
+    and f ~= TargetFrame.TargetFrameContent.TargetFrameContentContextual.NumericalThreat and f.text then speedBox = f end
 end
 check(speedBox and speedBox:IsShown() and speedBox.text:GetText() == "1.2s", "the attack speed: " .. tostring(speedBox and speedBox.text:GetText()))
 check(speedBox.fill._vc and speedBox.fill._vc[1] == 1 and speedBox.fill._vc[2] == .5, "1.2 s against an NPC: orange")
 local _, _, _, sx = speedBox:GetPoint(1)
 local _, _, _, tx = threat:GetPoint(1)
 local _, _, _, rx = range:GetPoint(1)
-check(rx + 30 == 67.5 and tx == rx - 30 - 4 - 24.5 and sx == tx - 49 - 4, "speed, threat, distance; the distance's right end on the bar's (" .. sx .. ", " .. tx .. ", " .. rx .. ")")
+local sw, tw, rw = speedBox:GetWidth(), threat:GetWidth(), range:GetWidth()
+local half = bar:GetWidth() / 2
+check(sx < tx and tx < rx and math.abs((tx - sx) - (sw + tw) / 2 - 1) < .01 and math.abs((rx - tx) - (tw + rw) / 2 - 1) < .01
+  and sx - sw / 2 >= -half - .01 and rx + rw / 2 <= half + .01,
+  "speed, threat, distance, one pixel apart, all three within the name bar (" .. sx .. ", " .. tx .. ", " .. rx .. ")")
 -- it pulses the first 5 seconds, then rests
 local alphas = {}
 for i = 1, 8 do M.now = M.now + .125; M.Frame(.125); alphas[#alphas + 1] = speedBox.glow:GetAlpha() end
@@ -240,10 +253,10 @@ M.Fire("PLAYER_TARGET_CHANGED")
 M.Frame(.016)
 check(not mark:IsShown(), "not a boss: no mark")
 
--- French: meters
+-- French: the band alone too
 ns.lang = "frFR"
 RANGE.target = { "8-15", "close", .95, .75, .1 }
 Tick()
-check(range.text:GetText() == "8-15 m", "in French, meters: " .. tostring(range.text:GetText()))
+check(range.text:GetText() == "8-15", "in French, the band alone: " .. tostring(range.text:GetText()))
 out("")
 out(fails .. " failure(s)")

@@ -364,8 +364,10 @@ ns:SetLanguage("enUS")
 check(#gone == 0 and #missing == 0, "the old texts gone, the new ones in every language (" .. table.concat(gone, " ") .. table.concat(missing, " ") .. ")")
 local pageTabs = 0
 for _, f in ipairs(M.frames) do if f.isTopTab and f.page then pageTabs = pageTabs + 1 end end
-check(pageTabs == 0 and #panel.Tabs == 9,
-  "no page tabs any more: the nine class tabs are the window's only tabs")
+local classTabs = 0
+for _, t in ipairs(panel.Tabs) do if t.class then classTabs = classTabs + 1 end end
+check(pageTabs == 0 and classTabs == 9 and #panel.Tabs == 10,
+  "no page tabs any more: the nine class tabs, and the Improvements tab, are the window's only tabs")
 check(findButton("Apply") == nil and shownText("More fonts") == nil and findButton(L.UNLOCK_ICONS or "Unlock icons") == nil,
   "no Apply button, no font list, no Unlock icons button any more")
 

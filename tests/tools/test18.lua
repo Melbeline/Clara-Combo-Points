@@ -35,7 +35,8 @@ end
 if manaRow then manaRow:Click() end
 check(PickedTitle() == "Mana", "a click on the druid's mana row picks it (" .. tostring(PickedTitle()) .. ")")
 panel:Hide()
-SlashCmdList.CLARACOMBOPOINTS("") -- back on the Rogue tab, in one refresh
+SlashCmdList.CLARACOMBOPOINTS("") -- (opened again on the tab shown last: the Druid's)
+for _, f in ipairs(M.frames) do if f.class == "ROGUE" and f.Click then f:Click() end end -- back on the Rogue tab
 local sliders = {}
 for _, f in ipairs(M.frames) do if f._kind == "Slider" and f:IsVisible() and f:GetParent() ~= panel then sliders[#sliders + 1] = f end end
 local title, manaShown = PickedTitle()

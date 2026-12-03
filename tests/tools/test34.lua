@@ -64,7 +64,10 @@ local special = false
 for _, n in ipairs(UISpecialFrames) do if n == panel:GetName() then special = true end end
 check(not special, "Esc closes the game's options, not the page's content")
 check(panel:GetAlpha() == 1, "fully opaque there")
-check(#panel.Tabs == 9, "the nine class tabs, no Improvements tab")
+local classTabs = 0
+for _, t in ipairs(panel.Tabs) do if t.class then classTabs = classTabs + 1 end end
+check(classTabs == 9 and #panel.Tabs == 10 and panel.qolTab and panel.qolTab:IsShown(),
+  "the nine class tabs, then the Improvements tab (back since 4618d9b)")
 ns.corePage:Hide()
 check(not panel:IsShown(), "the page closed: hidden with it")
 M.ShowSettingsPage(core)

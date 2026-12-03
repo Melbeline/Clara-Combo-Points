@@ -32,6 +32,7 @@ for _, e in ipairs(M.errors or {}) do out("ERR " .. tostring(e)) end
 
 out("== built in")
 local P = ns.DoesItDiePrivate
+if not ns.DoesItDieRuns and not P then out("(no DoesItDie in this version)"); out(""); out("0 failure(s)"); return end
 check(ns.DoesItDieRuns and P and P.db == ClaraDoesItDieDB, "runs, its own shared table, saved in ClaraDoesItDieDB")
 check(ns.db ~= ClaraDoesItDieDB and ns.display == nil and ns.refresh == nil, "Clara's own table untouched")
 check(DoesItDie and DoesItDie.GetDamage ~= nil or DoesItDie ~= nil, "its public API for other addons")

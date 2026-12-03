@@ -128,7 +128,9 @@ check(ClaraComboPointsOptionsClassic == nil and not findButton("Moderne") and (n
 check(panel._template == "PortraitFrameTemplate" and panel.PortraitContainer.portrait._file == "Interface\\Icons\\Ability_Rogue_Eviscerate",
   "Blizzard portrait frame, Eviscerate icon on the Voleur tab")
 check(findButton("Déverrouiller")._template == "UIPanelButtonTemplate", "Blizzard red buttons")
-local function groups() local n = 0 for _, f in ipairs(M.frames) do if M.IsGroupBox(f) and f:IsVisible() then n = n + 1 end end return n end
+-- (the settings' groups: the bordered boxes in the pages; the window's tabs wear the same border, not counted)
+local function InPages(f) local p = f.GetParent and f:GetParent() while p do if p == ClaraComboPointsOptionsPages then return true end p = p.GetParent and p:GetParent() end return false end
+local function groups() local n = 0 for _, f in ipairs(M.frames) do if M.IsGroupBox(f) and f:IsVisible() and InPages(f) then n = n + 1 end end return n end
 check(groups() == 3, "general page: settings in 3 bordered groups (scale, opacity, look), like the character sheet (" .. groups() .. ")")
 check(panel.Bg._vc and panel.Bg._vc[1] < .4, "darker window background")
 local pageTabs = {} -- the list of pages on the left
@@ -211,7 +213,7 @@ do
   -- the page beside the list: its groups right of the list, under the tabs, in the window
   local gl, gr, gt = math.huge, -math.huge, -math.huge
   for _, f in ipairs(M.frames) do
-    if M.IsGroupBox(f) and f:IsVisible() then
+    if M.IsGroupBox(f) and f:IsVisible() and InPages(f) then
       local l, right, top = r(f)
       gl, gr, gt = math.min(gl, l), math.max(gr, right), math.max(gt, top)
     end
