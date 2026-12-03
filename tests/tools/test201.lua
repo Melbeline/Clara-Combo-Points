@@ -4,7 +4,8 @@
 -- its bags); this character's entry, taken away by anything, is put back as it is read. The bank seen open by the game's
 -- bank event, or by the newer interaction event (a banker), or by the game's bank window shown: read, kept, shown in
 -- Clara's bank window (never "never seen" with the bank open); with the bank open, the window shows it as it is now,
--- as Baganator does (its live bank). /cl souris: where the bank reading stands.
+-- as Baganator does (its live bank). An item whose data is not loaded yet read from its place (as Syndicator does); the
+-- account bank locked, or answering no slot: what was kept stays. /cl souris: where the bank reading stands.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -38,6 +39,14 @@ local sizes = { [-1] = 24, [5] = 16, [0] = 16 }
 C_Container.GetContainerNumSlots = function(bag) return sizes[bag] or 0 end
 C_Container.GetContainerItemInfo = function(bag, slot) return items[bag] and items[bag][slot] end
 StoreMicroButton = CreateFrame("Button", "StoreMicroButton", UIParent)
+-- an account bank (its first tab, container 13), and the game's item places (an item whose data is not loaded: the
+-- container answers nothing for it)
+Enum.BagIndex = Enum.BagIndex or {}
+Enum.BagIndex.AccountBankTab_1 = 13
+local unloaded = {}
+C_Item.DoesItemExist = function(loc) return type(loc) == "table" and unloaded[loc.bagID] and unloaded[loc.bagID][loc.slotIndex] ~= nil or false end
+C_Item.GetItemID = function(loc) local u = unloaded[loc.bagID] and unloaded[loc.bagID][loc.slotIndex]; return u and u[1] end
+C_Item.GetStackCount = function(loc) local u = unloaded[loc.bagID] and unloaded[loc.bagID][loc.slotIndex]; return u and u[2] end
 S.class = "ROGUE"; S.locale = "enUS"
 local ns = {}
 M.LoadAddon(ADDON_DIR, ns)
@@ -157,6 +166,44 @@ sizes[6] = 12
 M.Fire("BANK_TABS_CHANGED", 0)
 Drain()
 check(C.db.chars["Elle-Forever"].view.t[3] == 12, "its new bag's 12 slots")
+M.Fire("BANKFRAME_CLOSED")
+Drain()
+
+out("== an item whose data the client has not loaded yet (as Syndicator reads it): from its place")
+unloaded[-1] = { [7] = { 4306, 4 } }
+local asked = M.itemRequests or 0
+M.Fire("BANKFRAME_OPENED")
+Drain()
+c = C.db.chars["Elle-Forever"]
+check(c.view.s[7] == "item:4306;4", "its slot not empty: " .. tostring(c.view.s[7]))
+check(c.bank[4306] and c.bank[4306] >= 4, "counted: Silk Cloth " .. tostring(c.bank[4306]))
+check((M.itemRequests or 0) > asked, "its data asked for")
+M.Fire("BANKFRAME_CLOSED")
+Drain()
+unloaded[-1] = nil
+
+out("== the account bank: read; locked, or no slot: what was kept stays")
+sizes[13] = 8
+items[13] = { [1] = { hyperlink = "|cffffffff|Hitem:14047::::::::40:::::::::|h[Runecloth]|h|r", stackCount = 12, itemID = 14047 } }
+M.Fire("BANKFRAME_OPENED")
+Drain()
+check(C.db.account and C.db.account[14047] == 12 and C.db.accountView and C.db.accountView.t[1] == 8, "read: Runecloth 12")
+M.Fire("BANKFRAME_CLOSED")
+Drain()
+C_Bank = C_Bank or {}
+local oldLock = C_Bank.FetchBankLockedReason
+C_Bank.FetchBankLockedReason = function(kind) if kind == Enum.BankType.Account then return 1 end end
+items[13] = {}
+M.Fire("BANKFRAME_OPENED")
+Drain()
+check(C.db.account[14047] == 12 and C.db.accountView.s[1] ~= nil, "locked: kept as it was")
+M.Fire("BANKFRAME_CLOSED")
+Drain()
+C_Bank.FetchBankLockedReason = oldLock
+sizes[13] = 0
+M.Fire("BANKFRAME_OPENED")
+Drain()
+check(C.db.account[14047] == 12 and C.db.accountView.t[1] == 8, "no slot at all: kept as it was")
 M.Fire("BANKFRAME_CLOSED")
 Drain()
 
