@@ -26,8 +26,13 @@ ns.AltFriends = AltFriends
 AltFriends.TYPE = TYPE
 
 ---------------------------------------------------------------------------
--- The list (ns.sv.altFriends: lower-case whole name -> { name = "First Surname", t = when added or renamed }; the
--- ones removed in ns.sv.altFriendsGone: lower-case whole name -> when). Where two lists meet, the newer word wins.
+-- The list, one per world: WoW Forever's rulesets, PvE, PvP, RP and RP-PvP (Identity.lua). A character of another
+-- world is never met in this one: its list is never shown here. ns.sv.altFriendsBy[ruleset] = { list = lower-case
+-- whole name -> { name = "First Surname", t = when added or renamed }, gone = lower-case whole name -> when removed }.
+-- Where two lists meet (the sync), the newer word wins. The one list of before (ns.sv.altFriends, every world's
+-- together): each of its characters put in its own world's list once that world is known (its own Clara told it, its
+-- record in the gold tracker, its GUID's realm number: Identity.lua); till then held (ns.sv.altFriendsHeld) and shown
+-- nowhere, never in another world's. While the game tells no world (Id.Ruleset nil), the list of before, as it was.
 ---------------------------------------------------------------------------
 local function Normal(name)
   if type(name) ~= "string" then return nil end
@@ -73,11 +78,96 @@ local function LostAccents(kept, whole)
     and Plain(kept) == Plain(whole)
 end
 
-local function List()
+-- (the lists' helpers: one local, the file has many)
+local W = {}
+
+-- This world's tables (made when make), another's, or nil
+function W.Bucket(ruleset, make)
   local sv = ns.sv
-  if not sv then return nil end
-  if type(sv.altFriends) ~= "table" then sv.altFriends = {} end
-  local list, moved = sv.altFriends, nil
+  if type(sv) ~= "table" or type(ruleset) ~= "string" then return nil end
+  if type(sv.altFriendsBy) ~= "table" then
+    if not make then return nil end
+    sv.altFriendsBy = {}
+  end
+  local b = sv.altFriendsBy[ruleset]
+  if type(b) ~= "table" then
+    if not make then return nil end
+    b = {}
+    sv.altFriendsBy[ruleset] = b
+  end
+  if type(b.list) ~= "table" then b.list = {} end
+  if type(b.gone) ~= "table" then b.gone = {} end
+  return b
+end
+
+-- The list of before: held, then each of its characters put in its world's list as that world is known (looked at
+-- again every few seconds while some are held)
+AltFriends.PLACE_EVERY = 10
+function AltFriends.Place(force)
+  local sv = ns.sv
+  if type(sv) ~= "table" or not Id.Ruleset() then return 0 end
+  local now = GetTime and GetTime() or 0
+  if not force and W.placedAt and now - W.placedAt < AltFriends.PLACE_EVERY then return 0 end
+  W.placedAt = now
+  if type(sv.altFriends) == "table" then
+    local held = type(sv.altFriendsHeld) == "table" and sv.altFriendsHeld or {}
+    for key, alt in pairs(sv.altFriends) do
+      if type(key) == "string" and type(alt) == "table" and held[key] == nil then held[key] = alt end
+    end
+    sv.altFriendsHeld = held
+    sv.altFriends, sv.altFriendsGone = nil, nil -- (its removals: of no world, let go)
+  end
+  local held, n = sv.altFriendsHeld, 0
+  if type(held) ~= "table" then return 0 end
+  for key, alt in pairs(held) do
+    if type(key) ~= "string" or type(alt) ~= "table" or type(alt.name) ~= "string" then held[key] = nil
+    else
+      local ruleset = Id.RulesetOf(alt.name)
+      if ruleset then
+        local b = W.Bucket(ruleset, true)
+        local removed = b.gone[key]
+        if not b.list[key] and not (removed and removed > (tonumber(alt.t) or 0)) then
+          b.list[key] = alt
+          b.gone[key] = nil
+          n = n + 1
+        end
+        held[key] = nil
+      end
+    end
+  end
+  if next(held) == nil then sv.altFriendsHeld = nil end
+  return n
+end
+
+-- The ones held (their world not known yet): names, sorted
+function AltFriends.Held()
+  local out = {}
+  local held = ns.sv and ns.sv.altFriendsHeld
+  for _, alt in pairs(type(held) == "table" and held or {}) do
+    if type(alt) == "table" and type(alt.name) == "string" then out[#out + 1] = alt.name end
+  end
+  table.sort(out)
+  return out
+end
+
+-- This world's list and its removals (the list of before while no world is told); nil before the saved data is read
+function W.Here()
+  local sv = ns.sv
+  if type(sv) ~= "table" then return nil end
+  local ruleset = Id.Ruleset()
+  if not ruleset then
+    if type(sv.altFriends) ~= "table" then sv.altFriends = {} end
+    if type(sv.altFriendsGone) ~= "table" then sv.altFriendsGone = {} end
+    return sv.altFriends, sv.altFriendsGone, nil
+  end
+  AltFriends.Place()
+  local b = W.Bucket(ruleset, true)
+  return b.list, b.gone, ruleset
+end
+
+local function List()
+  local list, moved = W.Here(), nil
+  if not list then return nil end
   for key, alt in pairs(list) do
     if type(key) ~= "string" or type(alt) ~= "table" or type(alt.name) ~= "string" then list[key] = nil
     else
@@ -102,41 +192,79 @@ local function List()
 end
 AltFriends.List = List
 
--- The two tables as they are kept (no names mended: read often), and when one changed
+-- This world's two tables as they are kept (no names mended: read often), and when one changed
 function AltFriends.Tables()
+  local list, gone = W.Here()
+  return list, gone
+end
+
+-- Every world's, for the sync (the player's other accounts keep the same lists): keys "Ruleset|name" ("PvE|lia moon");
+-- the list of before's own keys ("lia moon") while no world is told. Made anew: read, never written to.
+function AltFriends.AllTables()
   local sv = ns.sv
   if type(sv) ~= "table" then return nil end
-  if type(sv.altFriends) ~= "table" then sv.altFriends = {} end
-  if type(sv.altFriendsGone) ~= "table" then sv.altFriendsGone = {} end
-  return sv.altFriends, sv.altFriendsGone
+  if not Id.Ruleset() then return W.Here() end
+  AltFriends.Place()
+  local list, gone = {}, {}
+  for ruleset, b in pairs(type(sv.altFriendsBy) == "table" and sv.altFriendsBy or {}) do
+    if type(ruleset) == "string" and type(b) == "table" then
+      for key, alt in pairs(type(b.list) == "table" and b.list or {}) do list[ruleset .. "|" .. key] = alt end
+      for key, at in pairs(type(b.gone) == "table" and b.gone or {}) do gone[ruleset .. "|" .. key] = at end
+    end
+  end
+  return list, gone
 end
+-- A sync key's world and name ("PvE|lia moon"); a key of before (no world) is only this one's while no world is told
+function W.SplitKey(full)
+  if type(full) ~= "string" then return nil end
+  local ruleset, key = full:match("^([^|]+)|(.+)$")
+  if ruleset then return ruleset, key end
+  if Id.Ruleset() then return nil end
+  return false, full
+end
+function W.TablesOf(ruleset)
+  if ruleset == false then return W.Here() end
+  local b = W.Bucket(ruleset, true)
+  if b then return b.list, b.gone end
+end
+
 function AltFriends.Stamp(key, alt)
-  local _, gone = AltFriends.Tables()
+  local _, gone, ruleset = W.Here()
   if not gone then return end
   local now = time and time() or 0
   if alt then alt.t = now; gone[key] = nil else gone[key] = now end
-  if AltFriends.OnChange then pcall(AltFriends.OnChange, key) end
+  if AltFriends.OnChange then pcall(AltFriends.OnChange, ruleset and (ruleset .. "|" .. key) or key) end
 end
 
--- One come from elsewhere (the newer word): added or renamed, or removed, as it was there; nothing said in the chat
-function AltFriends.Put(key, typed, at)
-  local list, gone = AltFriends.Tables()
+-- One come from elsewhere (the newer word): added or renamed, or removed, as it was there; nothing said in the chat.
+-- Its sync key ("PvE|lia moon": that world's list), or a key of before (this one's, while no world is told).
+function AltFriends.Put(full, typed, at)
+  local ruleset, key = W.SplitKey(full)
+  local list, gone = W.TablesOf(ruleset)
   local name = Normal(typed)
   if not (list and name and type(key) == "string" and name:lower() == key and type(at) == "number") then return false end
   local alt = list[key]
   if not alt then alt = {}; list[key] = alt end
   alt.name, alt.t = name, at
   gone[key] = nil
+  if ns.sv and type(ns.sv.altFriendsHeld) == "table" then ns.sv.altFriendsHeld[key] = nil end -- (its world known now)
   if AltFriends.Refresh then AltFriends.Refresh() end
   return true
 end
-function AltFriends.Drop(key, at)
-  local list, gone = AltFriends.Tables()
+function AltFriends.Drop(full, at)
+  local ruleset, key = W.SplitKey(full)
+  local list, gone = W.TablesOf(ruleset)
   if not (list and type(key) == "string" and type(at) == "number") then return false end
   list[key] = nil
   gone[key] = at
   if AltFriends.Refresh then AltFriends.Refresh() end
   return true
+end
+-- Is this sync key's character in its world's list?
+function AltFriends.Has(full)
+  local ruleset, key = W.SplitKey(full)
+  local list = W.TablesOf(ruleset)
+  return list ~= nil and key ~= nil and list[key] ~= nil
 end
 
 -- A whole name seen or heard as the game writes it (a sender, a unit, a Battle.net friend's character, a character
@@ -188,6 +316,8 @@ function AltFriends.Add(name)
   end
   list[key] = { name = name }
   AltFriends.Stamp(key, list[key])
+  -- (one of the list of before, its world not known yet: this one's, as the player says)
+  if ns.sv and type(ns.sv.altFriendsHeld) == "table" then ns.sv.altFriendsHeld[key] = nil end
   SaySystem((ERR_FRIEND_ADDED_S or L.ALT_ADDED):format(name))
   AltFriends.Refresh()
   return true
@@ -2828,6 +2958,10 @@ events:SetScript("OnEvent", function(self)
   local mine = me and AccountChars()
   if mine then mine[Key(me)] = time and time() or true end
   List()
+  -- (the list of before placed once every module has read its data: the gold tracker's records tell worlds too)
+  if C_Timer and C_Timer.After then
+    C_Timer.After(1, function() if AltFriends.Place(true) > 0 and AltFriends.Refresh then AltFriends.Refresh() end end)
+  end
   Hook()
   local dressed, social = AltFriends.DressAddFriend(), AltFriends.HookSocial()
   if not (dressed and social) then
