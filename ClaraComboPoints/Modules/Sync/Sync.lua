@@ -300,7 +300,7 @@ if Gd then
     stamp = function(d, key) local r = d.money.chars[key]; return r and r.at or d.money.gone[key] or 0 end,
     get = function(d, key)
       local r = d.money.chars[key]
-      return r and { n = r.n, s = r.s, r = r.r, c = r.c, l = r.l, m = r.m, a = r.a, g = r.g, t = r.t } or nil
+      return r and { n = r.n, s = r.s, r = r.r, c = r.c, l = r.l, m = r.m, a = r.a, g = r.g, ru = r.ru, t = r.t } or nil
     end,
     -- (every record heard, newer or not: one of this side's characters under another id is the same account)
     saw = function(_, rec) if Gd.SameChar then Gd.SameChar(rec) end end,
@@ -338,10 +338,11 @@ if Pr then
   }
 end
 
--- The friends list's characters: { list = key -> { name, t }, gone = key -> when }
+-- The friends list's characters, every world's (AltFriends.lua: one list per ruleset): { list = key -> { name, t },
+-- gone = key -> when }, keys "Ruleset|name" ("PvE|lia moon"; a list of before, no world told: "lia moon")
 local function Friends()
   local list, gone
-  if AF and AF.Tables then list, gone = AF.Tables() end
+  if AF and AF.AllTables then list, gone = AF.AllTables() end
   return { list = list or {}, gone = gone or {} }
 end
 -- (its copy in a file: { list = key -> { n, t }, gone })
@@ -369,8 +370,7 @@ if AF and AF.Tables and AF.Put and AF.Drop then
     end,
     -- (nothing said in the chat: /cl sync counts them)
     put = function(key, rec, at)
-      local list = AF.Tables()
-      local had = list and list[key] ~= nil
+      local had = AF.Has and AF.Has(key)
       if rec then
         if type(rec) == "table" and AF.Put(key, rec.n, at) and not had then S.friendsCame.added = S.friendsCame.added + 1 end
       elseif AF.Drop(key, at) and had then
@@ -1069,8 +1069,8 @@ end)
 
 -- The friends list's characters copied into this file (the Windows script carries it to the other accounts)
 local function MirrorFriends()
-  if not (sdb and AF and AF.Tables) then return end
-  local list, gone = AF.Tables()
+  if not (sdb and AF and AF.AllTables) then return end
+  local list, gone = AF.AllTables()
   if not list then return end
   local out = { list = {}, gone = {} }
   for key, alt in pairs(list) do
@@ -1083,13 +1083,15 @@ local function MirrorFriends()
 end
 S.MirrorFriends = MirrorFriends
 
--- The player's characters on their other accounts, on this realm (the gold tracker's): checked by the friends list
--- without being in it, so that the ones online the hidden channel does not reach are found and whispered to
+-- The player's characters on their other accounts, on this realm and in this world (the gold tracker's; one of another
+-- ruleset is never met here): checked by the friends list without being in it, so that the ones online the hidden
+-- channel does not reach are found and whispered to
 local function OwnElsewhere()
   local out = {}
   if not (S.On() and Gd and Gd.db and Gd.db.chars) then return out end
   for _, rec in pairs(Gd.db.chars) do
-    if type(rec) == "table" and rec.n and rec.s and rec.a and rec.a ~= Gd.db.me and OwnAccount(rec.a) and (rec.r or "") == (realm or "") then
+    if type(rec) == "table" and rec.n and rec.s and rec.a and rec.a ~= Gd.db.me and OwnAccount(rec.a) and (rec.r or "") == (realm or "")
+      and Id.HereRuleset(Gd.FullName(rec), rec.g) ~= false then
       out[#out + 1] = Gd.FullName(rec) -- (by its whole name: a record without its surname cannot be asked)
     end
   end

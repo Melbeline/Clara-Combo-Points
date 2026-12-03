@@ -906,14 +906,15 @@ events:SetScript("OnEvent", function(_, event, arg, arg2)
   end
 end)
 
--- This character: its key and its entry. (Its realm, at the login, may not be told yet: asked again as the world is
--- entered and as a bank or the bags are read; till then nothing of this character's is kept, and the bank window had no
--- name for it: "?'s Bank".)
+-- This character: its key and its entry. (Its whole name, at the login, may not be told yet: asked again as the world
+-- is entered and as a bank or the bags are read; till then nothing of this character's is kept, and the bank window had
+-- no name for it: "?'s Bank". WoW Forever names no realm now: "First Surname-", Identity.lua; refused for that, the
+-- bank of none was ever kept.)
 local function Identify()
   if me then return true end
   local r = Id.Realm()
-  local key = Id.Me() -- (its whole name: "First Surname-Realm")
-  if r == "" or not key then return false end
+  local key = Id.Me() -- (its whole name: "First Surname-Realm", "First Surname-" on WoW Forever)
+  if not key then return false end
   realm = r
   me = key
   mine = db.chars[me]
