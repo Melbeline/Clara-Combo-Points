@@ -4,7 +4,7 @@
 À quoi ça sert
 --------------
 Tes comptes WoW (ICKSTU, WANJ, 101896528#1, #2, #3...) gardent chacun leur propre fichier de
-sauvegarde de Clara. Ce dossier les tient à jour entre eux pour quatre choses seulement :
+sauvegarde de Clara. Ce dossier les tient à jour entre eux pour cinq choses seulement :
   - les listes du courrier (destinataires, catégories, objets) ;
   - le stock (qui a quoi dans ses sacs, sa banque, son courrier), les recettes connues, et ce
     qui a été envoyé à qui.
@@ -14,9 +14,13 @@ sauvegarde de Clara. Ce dossier les tient à jour entre eux pour quatre choses s
     objet. Clara les remet dans les prix d'Auctionator du compte qui les reçoit, que lisent ses
     infobulles et LootOptimizer Forever. En direct, seuls passent les prix des objets que tes
     personnages possèdent (un scan entier inonderait le serveur) ; ce script apporte tout le reste.
+  - la liste d'amis de Clara (les personnages ajoutés avec « Ajouter perso ») : un personnage ajouté,
+    renommé ou retiré sur un compte l'est sur les autres ; si deux comptes ne sont pas d'accord, le
+    changement le plus récent gagne. Le personnage que tu joues n'apparaît jamais dans sa propre liste.
 
 Après une mise à jour de Clara qui ajoute une donnée partagée (comme l'or ou les prix), relance Installer.bat une fois :
-il remplace l'ancienne copie du script.
+il remplace l'ancienne copie du script. (La liste d'amis n'en a pas besoin : elle voyage dans un
+fichier que le script copie déjà.)
 La barre, les profils et les réglages des modules restent propres à chaque compte.
 
 Un compte qui n'est pas à toi (quelqu'un qui joue sur le même ordinateur) : dans la fenêtre « Or des
@@ -27,10 +31,16 @@ Pour annuler : /cl sync restore en jeu.
 
 Deux moyens, qui se complètent :
   1. En jeu, en direct : tes personnages connectés en même temps s'envoient leurs changements
-     au fil de l'eau (par ton groupe et un canal caché ; même royaume et même faction).
+     au fil de l'eau, par un canal caché que seuls tes personnages rejoignent (même royaume et même
+     faction). Rien ne passe plus par ton groupe : les addons des autres pourraient le lire.
      Rien à installer : c'est dans l'addon.
      Si le canal caché ne relie pas tes comptes (ils sont sur des serveurs différents du royaume),
-     Clara chuchote ses changements à tes personnages qu'il sait connectés.
+     Clara chuchote ses changements (en messages d'addon, invisibles) à tes personnages qu'elle sait
+     connectés : ceux de ta liste d'amis, et aussi tes personnages de tes autres comptes WoW (ceux
+     que connaît le suivi de l'or), même s'ils ne sont pas dans ta liste. Pour savoir lesquels sont
+     connectés, Clara pose de temps en temps une question cachée au serveur pour chacun (toutes les
+     5 minutes environ, après ceux de ta liste) ; ils n'apparaissent pas dans ta liste et rien n'est
+     annoncé dans le chat.
   2. Entre deux sessions : ce script Windows. Quand WoW enregistre le fichier d'un compte
      (déconnexion, /reload, fermeture du jeu), il en passe une copie aux autres comptes.
      Ils la prennent à leur prochaine connexion. L'entrée la plus récente gagne, entrée par
@@ -92,5 +102,8 @@ En jeu
   Options de Clara > page Reverse Engineering > section « Synchro entre tes comptes WoW » :
   la case pour la synchro en direct, et l'état (tes personnages connectés, de confiance, le
   canal caché). /cl sync donne le même état dans le chat.
-  La première fois qu'un de tes personnages rencontre l'autre dans un groupe, Clara te
-  demande si c'est bien un des tiens. Ensuite ils se reconnaissent seuls.
+  Clara reconnaît tes personnages seule, sans rien te demander : ceux qui se sont connectés sur
+  un de tes comptes (celui-ci, ou ceux que le script apporte de cet ordinateur), et ceux que le
+  suivi de l'or connaît sur un de tes comptes. Personne d'autre ne reçoit rien.
+  /cl sync dit aussi combien de tes personnages des autres comptes sont vérifiés ainsi, et combien
+  de personnages compte ta liste d'amis partagée.
