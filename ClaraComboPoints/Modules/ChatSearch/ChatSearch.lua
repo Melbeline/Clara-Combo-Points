@@ -19,8 +19,9 @@ local issecret = issecretvalue or function() return false end
 
 ---------------------------------------------------------------------------
 -- Its settings (Clara's): its place, beside the tabs or in a tab's menu (sv.chatSearchDock), and how the words found
--- are marked (sv.chatSearch.style: "none", or A to F as its page tells them; E by default). Its switch on its card,
--- its page under Interface.
+-- are marked (sv.chatSearch.style: "none", or A to F as its page tells them; E by default), how long the tab beside the
+-- tabs stays whole once left alone (sv.chatSearch.fade, seconds: 0, at once, by default) or never faint
+-- (sv.chatSearch.never). Its switch on its card, its page under Interface.
 ---------------------------------------------------------------------------
 local STYLES = { "none", "A", "B", "C", "D", "E", "F" }
 local DEFAULT_STYLE = "E"
@@ -46,6 +47,72 @@ function ns:SetChatSearchStyle(style)
   self.sv.chatSearch = next(store) and store or nil
   if self.ChatSearchRestyled then self.ChatSearchRestyled() end
 end
+
+-- The tab beside the tabs: whole while the mouse is on it, it is typed in or a search is on; faint again this long after
+local function Store(self)
+  local store = type(self.sv.chatSearch) == "table" and self.sv.chatSearch or {}
+  self.sv.chatSearch = store
+  return store
+end
+local function Tidy(self) if self.sv and type(self.sv.chatSearch) == "table" and not next(self.sv.chatSearch) then self.sv.chatSearch = nil end end
+function ns:ChatSearchFadeAfter()
+  local store = self.sv and self.sv.chatSearch
+  local v = type(store) == "table" and tonumber(store.fade) or nil
+  return v and v > 0 and v or 0
+end
+function ns:SetChatSearchFadeAfter(seconds)
+  if not self.sv then return end
+  seconds = tonumber(seconds) or 0
+  Store(self).fade = seconds > 0 and math.min(math.floor(seconds + .5), 1e9) or nil
+  Tidy(self)
+end
+function ns:ChatSearchNeverFaint()
+  local store = self.sv and self.sv.chatSearch
+  return type(store) == "table" and store.never == true
+end
+function ns:SetChatSearchNeverFaint(on)
+  if not self.sv then return end
+  Store(self).never = on and true or nil
+  Tidy(self)
+end
+
+-- A time as typed: 30 (seconds), 45s, 2min, 1h30, 1 h 30 min, 3h, 1:30 (minutes and seconds), 1:30:00, 2,5h...
+-- English, French and German words alike; nil if it is not one
+local UNITS = { s = 1, sec = 1, secs = 1, second = 1, seconds = 1, seconde = 1, secondes = 1, sek = 1, sekunde = 1,
+  sekunden = 1, m = 60, mn = 60, min = 60, mins = 60, minute = 60, minutes = 60, minuten = 60, h = 3600, hr = 3600,
+  hrs = 3600, hour = 3600, hours = 3600, heure = 3600, heures = 3600, std = 3600, stunde = 3600, stunden = 3600 }
+local function ParseDuration(text)
+  if type(text) ~= "string" then return nil end
+  local t = text:lower():gsub(",", "."):gsub("(%a)%.", "%1"):gsub("^%s+", ""):gsub("%s+$", "")
+  if t == "" then return nil end
+  local a, b, c = t:match("^(%d+):(%d%d?):(%d%d?)$")
+  if a then return tonumber(a) * 3600 + tonumber(b) * 60 + tonumber(c) end
+  a, b = t:match("^(%d+):(%d%d?)$")
+  if a then return tonumber(a) * 60 + tonumber(b) end
+  local total, last = 0, nil
+  while t ~= "" do
+    local n, u, rest = t:match("^(%d*%.?%d+)%s*(%a*)%s*(.*)$")
+    n = tonumber(n)
+    if not n then return nil end
+    local mult
+    if u == "" then mult = last == 3600 and 60 or 1 -- (a bare number: seconds; after hours, minutes: 1h30)
+    else mult = UNITS[u] end
+    if not mult then return nil end
+    total, last, t = total + n * mult, mult, rest
+  end
+  return math.min(math.floor(total + .5), 1e9)
+end
+local function DurationText(v)
+  v = math.floor((tonumber(v) or 0) + .5)
+  if v < 60 then return v .. " s" end
+  local h, m, sec = math.floor(v / 3600), math.floor(v % 3600 / 60), v % 60
+  local out = {}
+  if h > 0 then out[#out + 1] = h .. " h" end
+  if m > 0 then out[#out + 1] = m .. " min" end
+  if sec > 0 then out[#out + 1] = sec .. " s" end
+  return table.concat(out, " ")
+end
+ns.ChatSearchDuration, ns.ChatSearchDurationText = ParseDuration, DurationText -- (for the tests)
 
 ns:SetQolSwitches("chatsearch", {
   { label = "SP_CHATSEARCH_DOCK", get = function() return ns:ChatSearchDock() end, set = function(on) ns:SetChatSearchDock(on) end },
@@ -632,7 +699,7 @@ end
 -- Its place: beside the tabs (on by default), or in the tab's menu
 ---------------------------------------------------------------------------
 local bar -- (beside the tabs, once made)
-local QUIET, FAINT, FADE = 1, 0.2, 4 -- seconds before faint (the mouse gone), faint's opacity, opacity changed a second
+local FAINT, FADE = 0.2, 4 -- faint's opacity, opacity changed a second
 
 if Menu and Menu.ModifyMenu and MenuUtil and MenuUtil.CreateFrame then
   Menu.ModifyMenu("MENU_FCF_TAB", function(tab, root)
@@ -670,8 +737,8 @@ local function PlaceBar()
   end
 end
 
--- Whole only while the mouse is on it (or it is typed in); faint again a second after the mouse leaves it (the chat
--- window under the mouse no longer keeps it whole)
+-- Whole while the mouse is on it, it is typed in or a search is on in its tab; faint again once left alone, at once by
+-- default (its page: how long after, or never); the chat window under the mouse does not keep it whole
 -- Its arrows (and its count) only while it is typed in or a search is on: minimized, the tab its line alone
 local function Arrows(ui)
   local on = ui.box:HasFocus() or (ui.frame ~= nil and ns:SearchKey(Search(ui.frame).query or "") ~= "")
@@ -685,8 +752,10 @@ end
 local function Watch(self, elapsed)
   local now = GetTime()
   Arrows(self.ui)
-  if self.ui.box:HasFocus() or self:IsMouseOver() then self.usedAt = now end
-  local target = (self.usedAt and now - self.usedAt < QUIET) and 1 or FAINT
+  local ui = self.ui
+  local searching = ui.frame ~= nil and ns:SearchKey(Search(ui.frame).query or "") ~= ""
+  if ui.box:HasFocus() or self:IsMouseOver() or searching or ns:ChatSearchNeverFaint() then self.usedAt = now end
+  local target = (self.usedAt and now - self.usedAt <= ns:ChatSearchFadeAfter()) and 1 or FAINT
   local alpha = self:GetAlpha()
   if alpha ~= target then
     local step = (elapsed or 0) * FADE
@@ -805,10 +874,10 @@ ns.ChatSearchPage, ns.ChatSearchParts = page, parts -- (for the tests)
 local function Click() if SOUNDKIT and PlaySound then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end end
 local function Refresh() for _, fn in ipairs(updates) do fn() end end
 
-local function Box(key, label, y, get, set)
+local function Box(key, label, y, get, set, x)
   local check = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
   check:SetSize(26, 26)
-  check:SetPoint("TOPLEFT", 10, y)
+  check:SetPoint("TOPLEFT", x or 10, y)
   local text = check.Text or check.text
   if text then
     text:SetFontObject("GameFontHighlight")
@@ -842,12 +911,68 @@ local function Build()
 
   Box("dock", L.SP_CHATSEARCH_DOCK, -100, function() return ns:ChatSearchDock() end, function(on) ns:SetChatSearchDock(on) end)
 
+  -- How long it stays whole once left alone: a slider (0 to 2 minutes) and a box taking any time (3h...); or never faint
+  local SLIDER_MAX = 120
+  local label = page:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  label:SetPoint("TOPLEFT", 40, -137)
+  label:SetText(L.CHATSEARCH_FADE)
+  local slider = CreateFrame("Slider", nil, page, "UISliderTemplate")
+  slider:SetSize(200, 17)
+  slider:SetPoint("LEFT", label, "RIGHT", 14, 0)
+  slider:SetOrientation("HORIZONTAL")
+  slider:SetMinMaxValues(0, SLIDER_MAX)
+  slider:SetValueStep(1)
+  if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+  local box = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+  box:SetSize(110, 20)
+  box:SetPoint("LEFT", slider, "RIGHT", 18, 0)
+  box:SetAutoFocus(false)
+  box:SetMaxLetters(24)
+  box:SetJustifyH("CENTER")
+  parts.fadeLabel, parts.fadeSlider, parts.fadeBox = label, slider, box
+  local function Show(from)
+    local v = ns:ChatSearchFadeAfter()
+    if from ~= "slider" then slider.silent = true; slider:SetValue(math.min(v, SLIDER_MAX)); slider.silent = nil end
+    if not box:HasFocus() then box:SetText(DurationText(v)) end
+    local on = not ns:ChatSearchNeverFaint() -- (never faint: the time greyed, it no longer counts)
+    for _, f in ipairs({ slider, box }) do
+      if f.SetEnabled then f:SetEnabled(on) end
+      f:SetAlpha(on and 1 or 0.45)
+    end
+    label:SetAlpha(on and 1 or 0.45)
+  end
+  slider:SetScript("OnValueChanged", function(self, v)
+    if self.silent then return end
+    ns:SetChatSearchFadeAfter(math.floor(v + .5))
+    Show("slider")
+  end)
+  local function Take()
+    local v = ParseDuration(box:GetText())
+    if v then ns:SetChatSearchFadeAfter(v) end
+    box:ClearFocus()
+    Show()
+  end
+  box:SetScript("OnEnterPressed", Take)
+  box:SetScript("OnEditFocusLost", function() Show() end)
+  box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  for _, f in ipairs({ slider, box }) do
+    f:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText(L.CHATSEARCH_FADE_TIP, 1, 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  updates[#updates + 1] = Show
+  Box("never", L.CHATSEARCH_NEVER, -158, function() return ns:ChatSearchNeverFaint() end,
+    function(on) ns:SetChatSearchNeverFaint(on) end, 34)
+
   local head = page:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-  head:SetPoint("TOPLEFT", 14, -142)
+  head:SetPoint("TOPLEFT", 14, -200)
   head:SetText(L.CHATSEARCH_STYLE)
   -- (one at a time: ticked, it is the one; the one ticked clicked again stays so)
   for i, style in ipairs(STYLES) do
-    Box("style" .. style, L["CHATSEARCH_STYLE_" .. style:upper()], -162 - (i - 1) * 28,
+    Box("style" .. style, L["CHATSEARCH_STYLE_" .. style:upper()], -220 - (i - 1) * 28,
       function() return ns:ChatSearchStyle() == style end, function() ns:SetChatSearchStyle(style) end)
   end
 end
