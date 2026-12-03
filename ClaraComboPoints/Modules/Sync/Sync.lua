@@ -920,6 +920,15 @@ local function PurgeOthers()
       for _, k in ipairs(MailKeys(rec, key)) do ownNames[k] = true end
     end
   end
+  -- (a Reverse Engineering entry of the player's own: this character's, one played on this account or seen as theirs,
+  -- one of theirs the gold tracker knows by that first name)
+  local function OwnCraft(k)
+    if k == me or (C and C.me == k) or sdb.mine[k] or sdb.ownChars[k] then return true end
+    for _, r in pairs(Gd.db.chars) do
+      if type(r) == "table" and r.n and (r.n .. "-" .. (r.r or "")) == k and r.a and OwnAccount(r.a) then return true end
+    end
+    return false
+  end
   for _, key in ipairs(gone) do
     local rec = Gd.db.chars[key]
     if M and M.db and M.db.own then
@@ -927,9 +936,13 @@ local function PurgeOthers()
     end
     if Gd.Forget then Gd.Forget(key) else Gd.db.chars[key] = nil end
     -- (Reverse Engineering keys it by its first name: "First-Realm", unless one of the player's own is so named)
+    -- (never one of the player's own: a stranger's namesake let go, "Elle Smith-Realm" of another account, its entry
+    -- "Elle-Realm" is the player's own Elle's, this very character's even: her bank, her bags kept there)
     local plain = rec.n and (rec.n .. "-" .. (rec.r or "")) or key
-    if C and C.db and C.db.chars[key] then C.db.chars[key] = nil end
-    if C and C.db and C.db.chars[plain] and not (Gd.ByPlain and Gd.ByPlain(plain)) then C.db.chars[plain] = nil end
+    if C and C.db and C.db.chars[key] and not OwnCraft(key) then C.db.chars[key] = nil end
+    if C and C.db and C.db.chars[plain] and not OwnCraft(plain) and not (Gd.ByPlain and Gd.ByPlain(plain)) then
+      C.db.chars[plain] = nil
+    end
   end
   local any = #gone > 0
   for id in pairs(Gd.db.accounts or {}) do

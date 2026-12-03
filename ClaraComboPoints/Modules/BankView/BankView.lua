@@ -65,10 +65,12 @@ end
 -- The player's characters whose bank was seen (the list grows as each one logs in and opens its bank): this one
 -- first, then by name. (The others the data knows, mailed to and never logged in here, are not listed.)
 local function Characters()
-  local list = {}
+  local list, here = {}, false
   for key, c in pairs(C.db and C.db.chars or {}) do
-    if type(c) == "table" and c.view then list[#list + 1] = key end
+    if type(c) == "table" and c.view then list[#list + 1] = key; here = here or key == Me() end
   end
+  -- (this character at its open bank, kept or not yet)
+  if not here and Me() and C.LiveView and C.LiveView() then list[#list + 1] = Me() end
   table.sort(list, function(a, b)
     if (a == Me()) ~= (b == Me()) then return a == Me() end
     return NameOf(a) < NameOf(b)
@@ -112,10 +114,19 @@ local state = { who = nil, bank = "char", page = 1 }
 -- The character shown: the one picked, else this one, else the first whose bank was seen
 local function Who() return state.who or Me() or Characters()[1] end
 
+-- A character's bank: this one's, while its bank is open, as it is now; else as it was last seen
+local function CharView(who)
+  if who and who == Me() and C.LiveView then
+    local live = C.LiveView()
+    if live then return live end
+  end
+  local c = C.db.chars[who or ""]
+  return c and c.view
+end
+
 local function CurrentView()
   if state.bank == "account" then return C.db.accountView end
-  local c = C.db.chars[Who() or ""]
-  return c and c.view
+  return CharView(Who())
 end
 
 local function Matches(id, text)
@@ -193,8 +204,7 @@ local function LayTabs()
       last = tab
     end
   end
-  local c = C.db.chars[Who() or ""]
-  Add("char", c and c.view)
+  Add("char", CharView(Who()))
   if C.db.accountView then Add("account", C.db.accountView) end
   for i = n + 1, #pageTabs do pageTabs[i]:Hide() end
 end
@@ -235,6 +245,8 @@ Refresh = function()
   local ago = Ago(view and view.at)
   if not view then
     seenText:SetText(L.BV_NEVER)
+  elseif view.live then
+    seenText:SetText(L.BV_LIVE .. (pages > 1 and ("  ·  " .. L.BV_PAGE:format(state.page, pages)) or ""))
   elseif pages > 1 then
     seenText:SetText(L.BV_SEEN:format(ago or "?") .. "  ·  " .. L.BV_PAGE:format(state.page, pages))
   else
@@ -363,7 +375,7 @@ local function Build()
   end)
   frame:SetScript("OnHide", function() if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_BACKPACK_CLOSE) end end)
   ns.BankViewFrame, ns.BankViewButtons, ns.BankViewSearch = frame, buttons, search -- (for the tests)
-  ns.BankViewTabs, ns.BankViewBags = pageTabs, bagButtons
+  ns.BankViewTabs, ns.BankViewBags, ns.BankViewSeen = pageTabs, bagButtons, seenText
 end
 
 function ns.BankViewToggle(who)
