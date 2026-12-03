@@ -877,6 +877,14 @@ function ns:ChatReport()
   dc = dc and dc:GetAddon("DynamicCam", true)
   out[#out + 1] = ("DynamicCam: %s, situation %s"):format(dc and (dc.IsEnabled and tostring(dc:IsEnabled()) or "yes") or "none",
     tostring(dc and dc.currentSituationID))
+  -- the typing bar: the one with the keyboard as it stands, the last lines sent (ChatFocus.lua)
+  if ns.ChatBarReport then
+    local ok, lines = pcall(ns.ChatBarReport, ns)
+    if ok and type(lines) == "table" then
+      out[#out + 1] = ""
+      for _, line in ipairs(lines) do out[#out + 1] = line end
+    elseif not ok then out[#out + 1] = "typing bar: " .. tostring(lines) end
+  end
   -- the last line put in the copy box: the chat's line, what the box was given, what it shows, what it holds (the bars
   -- doubled, the other characters past plain ASCII written as their bytes: every code seen)
   local lc = ns.lastCopy
