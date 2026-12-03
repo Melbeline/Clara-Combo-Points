@@ -317,7 +317,7 @@ end
 
 if Pr then
   -- an auction house price, by realm and Auctionator's item key: live only (a whole scan comes by the files)
-  K.v = { buckets = 16, live = true, every = 20,
+  K.v = { buckets = 16, live = true, heavy = true, every = 20, -- (heavy: not even in an update asked for, a whole scan)
     keys = function(d, out) for key in pairs(d.prices.items) do out[key] = true end end,
     stamp = function(d, key) local r = d.prices.items[key]; return r and r.t or 0 end,
     get = function(d, key) local r = d.prices.items[key]; return r and { m = r.m, d = r.d, a = r.a } or nil end,
@@ -428,11 +428,12 @@ local function Print(key, kind, d)
   return tostring(key) .. "=" .. K[kind].stamp(d, key) .. ":" .. Hash(rec and Canon(rec) or "-")
 end
 
-function S.Digests()
+-- full: the kinds sent only as they change too (an update asked for: the recipes), never the heavy ones (the prices)
+function S.Digests(full)
   local d, out = Dbs(), {}
   for _, kind in ipairs(ORDER) do
     local k = K[kind]
-    if k and not k.live then
+    if k and (not k.live or (full and not k.heavy)) then
       local lists = {}
       for key in pairs(Keys(kind, d)) do
         local b = Bucket(key, k.buckets)
@@ -492,6 +493,12 @@ local Peers -- (below)
 -- never the group, whose addons could read it, and whispered to the player's characters online the channel does not
 -- reach: Peers, below); unsigned: the key itself, whispered
 local function Send(msg, to, unsigned)
+  if not unsigned then
+    -- (its account and its whole name: a character of one of the player's accounts not known yet is taken by them, and
+    -- answered by whisper by its whole name, the first name the game gives finding no one on WoW Forever)
+    msg.a = msg.a or (Gd and Gd.db and Gd.db.me) or nil
+    msg.w = msg.w or (ns.FullName and ns:FullName("player")) or nil
+  end
   local payload = ns.Encode64(ns.Serialize(msg))
   local text = (unsigned and "------" or Hex(Hash(sdb.key .. payload))) .. payload
   msgCount = msgCount + 1
@@ -550,6 +557,7 @@ S.Trusted = Trusted
 -- heard on the hidden channel lately: whispered to. WoW Forever's realm is many servers: a channel may not reach a
 -- character on another one, a whisper does; without this, a change went over only with the files, after a logout.
 S.heardOn = {} -- character -> "CHANNEL" or "WHISPER": how it was heard last
+S.whole = {}   -- character -> its whole name, as it gave it ("First Surname")
 function Peers()
   local list, AF = {}, ns.AltFriends
   if not (AF and AF.Online and Gd and Gd.db and Gd.db.chars) then return list end
@@ -560,6 +568,16 @@ function Peers()
       local heard = S.seen[plain]
       local byChannel = channelId and S.heardOn[plain] == "CHANNEL" and heard and GetTime() - heard < S.PRESENT
       if not byChannel and (rec.r or "") == (realm or "") and AF.Online(whole) then list[#list + 1] = whole end
+    end
+  end
+  -- (and the ones heard by whisper lately, by the whole name they gave: one not in the gold tracker yet)
+  local listed = {}
+  for _, name in ipairs(list) do listed[name:lower()] = true end
+  for key, whole in pairs(S.whole) do
+    local heard = S.seen[key]
+    if S.heardOn[key] == "WHISPER" and heard and GetTime() - heard < S.PRESENT and not listed[whole:lower()] then
+      listed[whole:lower()] = true
+      list[#list + 1] = whole
     end
   end
   return list
@@ -651,20 +669,28 @@ local function Hello(to)
 end
 S.Hello = Hello
 
-local function OnHello(sender, msg)
+-- f: 1, an update asked for (Update, below): everything compared, the recipes too, this one's own data read now, and
+-- a hello back whatever the time, so that the asker sends what it has newer; 2, that hello back (no other asked for)
+local function OnHello(sender, msg, chatType)
+  local to = chatType == "WHISPER" and S.whole[sender] or nil -- (heard by whisper: answered the same way)
+  local full = msg.f == 1 or msg.f == 2
+  if msg.f == 1 and S.Fresh then S.Fresh() end
   local theirs = type(msg.d) == "table" and msg.d or {}
-  local mine = S.Digests()
+  local mine = S.Digests(full)
   for kind, digest in pairs(mine) do
     local other = type(theirs[kind]) == "table" and theirs[kind] or {}
     for b = 1, #digest do
       if digest[b] ~= other[b] and digest[b] ~= 0 then
-        Send({ t = "B", k = kind, b = b, e = S.BucketEntries(kind, b) })
+        Send({ t = "B", k = kind, b = b, e = S.BucketEntries(kind, b) }, to)
       end
     end
   end
-  if not greeted[sender] or GetTime() - greeted[sender] > HELLO_AGAIN then
+  if msg.f == 1 then
     greeted[sender] = GetTime()
-    Hello()
+    Send({ t = "H", d = S.Digests(true), f = 2 }, to)
+  elseif msg.f ~= 2 and (not greeted[sender] or GetTime() - greeted[sender] > HELLO_AGAIN) then
+    greeted[sender] = GetTime()
+    Hello(to)
   end
 end
 
@@ -726,8 +752,16 @@ local function Handle(sender, chatType, text)
     if msg.t == "H" and Trusted(key) then Send({ t = "K", k = myKey }, key, true) end
     return
   end
-  -- signed: and one of the player's own accounts' characters (a key once known elsewhere opens nothing)
-  if not Trusted(key) then return end
+  -- signed: and one of the player's own accounts' characters (a key once known elsewhere opens nothing). One not known
+  -- here yet (new, or played since the files last came): signed with the key, which only the player's characters have,
+  -- and naming one of the player's own accounts as its own: one of theirs (kept as such)
+  if not Trusted(key) then
+    if type(msg.a) == "string" and not issecret(msg.a) and OwnAccount(msg.a) then sdb.ownChars[key] = true else return end
+  end
+  if type(msg.w) == "string" and not issecret(msg.w) and #msg.w <= 48 and msg.w:find(" ", 1, true) then
+    S.whole[key] = msg.w
+  end
+  if S.asked and GetTime() - S.asked.at < 30 then S.asked.heard[S.whole[key] or key] = true end
   if msg.t == "Q" then -- (logging out)
     local was = S.seen[key]
     S.seen[key] = nil
@@ -739,7 +773,7 @@ local function Handle(sender, chatType, text)
   S.heardOn[key] = chatType
   if not was or GetTime() - was > S.PRESENT then S.Presence(key, true) end
   if msg.t == "H" then
-    OnHello(key, msg)
+    OnHello(key, msg, chatType)
   elseif msg.t == "B" and K[msg.k] then
     OnEntries(msg.e, msg.k)
   end
@@ -1046,9 +1080,49 @@ function S.Status()
     friendsRemoved = S.friendsCame.removed }
 end
 
+local peerGreeted = {} -- character -> when greeted last by whisper
+
+-- This character's own data read now (its gold, its bags), and the changes waiting sent now (not in half a minute)
+function S.Fresh()
+  if Gd and Gd.Record then pcall(Gd.Record) end
+  if C and C.ScanBags then pcall(C.ScanBags) end
+  for kind in pairs(pending) do Flush(kind) end
+end
+
+-- An update asked for (the gold window's button): the player's characters online on their other accounts asked
+-- everything at once, both ways: each sends what it has newer than this one, the whole lists compared (the recipes
+-- too; never the prices, a whole scan), and this one sends what it has newer; no waiting for the usual delays. The
+-- characters of the other accounts not known online are asked about first (the friends list's unseen question);
+-- the ones it finds get the same a few seconds later. done(names): the ones that answered, after a few seconds.
+S.UPDATE_WAIT = 8
+function S.Update(done)
+  if not (S.On() and sdb and myKey) then return false end
+  S.Fresh()
+  if AF and AF.AskExtras then AF.AskExtras() end
+  S.asked = { at = GetTime(), heard = {} }
+  local sent = {}
+  Send({ t = "H", d = S.Digests(true), f = 1 })
+  for _, peer in ipairs(Peers()) do sent[peer] = true; peerGreeted[peer] = GetTime() end
+  C_Timer.After(4, function()
+    for _, peer in ipairs(Peers()) do
+      if not sent[peer] then
+        sent[peer] = true
+        peerGreeted[peer] = GetTime()
+        Send({ t = "H", d = S.Digests(true), f = 1 }, peer)
+      end
+    end
+  end)
+  C_Timer.After(S.UPDATE_WAIT, function()
+    local names = {}
+    for name in pairs(S.asked and S.asked.heard or {}) do names[#names + 1] = (name:gsub("%-.*$", "")) end
+    table.sort(names)
+    if done then pcall(done, names) end
+  end)
+  return true
+end
+
 -- The player's characters online the channel does not reach: greeted (whispered) as they are found online, again
 -- every few minutes at most; their answers come back the same way
-local peerGreeted = {}
 C_Timer.NewTicker(20, function()
   if not (S.On() and sdb and myKey) then return end
   for _, peer in ipairs(Peers()) do

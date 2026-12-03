@@ -1,4 +1,4 @@
-﻿Clara Combo Points - synchro entre tes comptes WoW
+Clara Combo Points - synchro entre tes comptes WoW
 ==================================================
 
 À quoi ça sert
@@ -103,7 +103,12 @@ En jeu
   la case pour la synchro en direct, et l'état (tes personnages connectés, de confiance, le
   canal caché). /cl sync donne le même état dans le chat.
   Clara reconnaît tes personnages seule, sans rien te demander : ceux qui se sont connectés sur
-  un de tes comptes (celui-ci, ou ceux que le script apporte de cet ordinateur), et ceux que le
-  suivi de l'or connaît sur un de tes comptes. Personne d'autre ne reçoit rien.
+  un de tes comptes (celui-ci, ou ceux que le script apporte de cet ordinateur), ceux que le
+  suivi de l'or connaît sur un de tes comptes, et un personnage tout neuf d'un de tes comptes dès
+  son premier message (signé avec la clé que seuls tes personnages ont, il nomme son compte).
+  Personne d'autre ne reçoit rien.
+  Fenêtre « Or des personnages », bouton « Mettre à jour » : tes personnages connectés sur tes
+  autres comptes s'échangent tout de suite tout ce qu'ils ont de plus récent, dans les deux sens,
+  sans les délais habituels (sauf les prix de l'hôtel des ventes en entier).
   /cl sync dit aussi combien de tes personnages des autres comptes sont vérifiés ainsi, et combien
   de personnages compte ta liste d'amis partagée.
