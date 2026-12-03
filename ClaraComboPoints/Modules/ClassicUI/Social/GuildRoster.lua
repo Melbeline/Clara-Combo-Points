@@ -139,7 +139,17 @@ end
 -- Right-click menu; closes on a click elsewhere or with the roster.
 local rowMenu
 
-local function NotMe(entry) return entry.name ~= UnitName("player") end
+-- Not this character: by the roster's GUID, else its whole name (first name and surname); never a first name alone,
+-- which a guildmate can share (UnitName gives the first name alone on WoW Forever).
+local function NotMe(entry)
+    local Id = ClaraNS and ClaraNS.Id
+    if entry.guid then
+        if Id then return not Id.IsMe(entry.guid) end
+        return entry.guid ~= UnitGUID("player")
+    end
+    local key = Id and Id.Key(entry.name)
+    return not (key and Id.IsMe(key))
+end
 
 local function ShowRowMenu(entry)
     if not rowMenu then
