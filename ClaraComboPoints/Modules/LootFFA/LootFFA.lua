@@ -2,17 +2,21 @@
 -- own characters and players who have Clara, the loot is Free for All; as soon as a player without Clara is in it,
 -- Group Loot again. The group's leader only (the game lets no one else change it). Who has Clara: each Clara says so
 -- to the group (an unseen addon message, "here") as it joins the group or logs in, and answers another's "here"
--- once; the player's own characters (the gold tracker, the sync) count too. A player just joined has a few seconds to
--- answer before Group Loot comes back. A loot method the leader chose (Master Looter, Round Robin, Need before Greed)
--- is never changed: only Group Loot to Free for All, and back to Group Loot the Free for All Clara set.
+-- once; the player's own characters (the gold tracker, the sync) count too. Free for All only once every member is
+-- known for one of them, and the group has stayed as it is for a few seconds: an invitation sent is no one yet (the
+-- game makes the group at once, the player alone in it), a player just joined is first asked who they are. A member
+-- not known (yet) for one of them: Group Loot at once, the Free for All Clara set never kept for them; Free for All
+-- again once they answer. A loot method the leader chose (Master Looter, Round Robin, Need before Greed) is never
+-- changed: only Group Loot to Free for All, and back to Group Loot the Free for All Clara set.
 local ADDON, ns = ...
 if not ns:QolRuns("lootffa") then return end
 
 local PREFIX = "ClaraLoot"
 local WAIT = 4 -- seconds a player just joined has to say it has Clara
+local SETTLE = 3 -- seconds the group stays as it is (no one in or out) before Free for All
 
 local issecret = issecretvalue or function() return false end
-local F = { heard = {}, joined = {}, set = false, log = {} }
+local F = { heard = {}, joined = {}, set = false, log = {}, changed = nil }
 ns.LootFFA = F
 
 local function Log(text)
@@ -67,17 +71,23 @@ local function Members()
   return list
 end
 
--- Free for All wanted: every other member the player's own, or heard to have Clara. nil: not known yet (a player
--- just joined, its answer awaited)
+-- Free for All wanted: every other member the player's own, or heard to have Clara, and the group as it is for a few
+-- seconds. false: a member without Clara (its few seconds gone). nil: not known yet (a player just joined, its answer
+-- awaited; one the game does not name yet; someone just came or left). Third: no one else in the group (an
+-- invitation sent, not accepted yet): nothing to decide, the next arrival decides.
 local function Wanted()
-  local waiting = false
-  for _, m in ipairs(Members()) do
+  local list = Members()
+  if #list == 0 then return nil, nil, true end
+  local now, awaited = GetTime(), nil
+  for _, m in ipairs(list) do
     local id = IdOf(m.key, m.guid)
     if not (id and (F.heard[id] or Own(m.key, m.guid))) then
-      if id and F.joined[id] and GetTime() - F.joined[id] < WAIT then waiting = true else return false, m.name end
+      local since = (id and F.joined[id]) or F.changed
+      if since and now - since < WAIT then awaited = awaited or m.name else return false, m.name end
     end
   end
-  if waiting then return nil end
+  if awaited then return nil, awaited end
+  if F.changed and now - F.changed < SETTLE then return nil end
   return true
 end
 F.Wanted = Wanted
@@ -88,26 +98,29 @@ local function Method()
   if ok and not issecret(method) then return method end
 end
 
+local Soon
 local function Apply()
   if not (Leader() and C_PartyInfo and C_PartyInfo.SetLootMethod and Enum and Enum.LootMethod) then return end
   local L = Enum.LootMethod
-  local want, who = Wanted()
-  if want == nil then return C_Timer.After(1, Apply) end
+  local want, who, alone = Wanted()
+  if alone then return end
   local now = Method()
-  if want and now == L.Group then
+  if want == true and now == L.Group then
     C_PartyInfo.SetLootMethod(L.Freeforall)
     F.set = true
     Log("Free for All: only the player's characters and Clara players")
-  elseif not want and now == L.Freeforall and F.set then
+  elseif want ~= true and who and now == L.Freeforall and F.set then
     C_PartyInfo.SetLootMethod(L.Group)
     F.set = false
-    Log("Group Loot: " .. tostring(who) .. " has no Clara")
+    Log("Group Loot: " .. tostring(who) .. (want == nil and " just joined, not known yet" or " has no Clara"))
   end
+  -- (not known yet: looked at again in a second)
+  if want == nil then Soon() end
 end
 F.Apply = Apply
 
 local pending = false
-local function Soon()
+function Soon()
   if pending then return end
   pending = true
   C_Timer.After(1, function() pending = false; Apply() end)
@@ -120,19 +133,23 @@ local function Say(text)
   if text and channel and C_ChatInfo and C_ChatInfo.SendAddonMessage then pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, channel) end
 end
 
--- Who was in the group at the last look: a newcomer gets its few seconds
-local seen = {}
+-- Who was in the group at the last look: a newcomer gets its few seconds; someone in or out, the group's settling
+-- starts again
+local seen, seenCount = {}, 0
 local function Roster()
-  local now = {}
-  for _, m in ipairs(Members()) do
+  local now, list, changed = {}, Members(), false
+  for _, m in ipairs(list) do
     local id = IdOf(m.key, m.guid)
     if id then
       now[id] = true
-      if not seen[id] then F.joined[id] = GetTime() end
+      if not seen[id] then F.joined[id] = GetTime(); changed = true end
     end
   end
+  for id in pairs(seen) do if not now[id] then changed = true end end
+  if changed or #list ~= seenCount or not F.changed then F.changed = GetTime() end
   for key in pairs(F.heard) do if not now[key] then F.heard[key] = nil end end
-  seen = now
+  for key in pairs(F.joined) do if not now[key] then F.joined[key] = nil end end
+  seen, seenCount = now, #list
 end
 
 local wasIn = false
@@ -149,7 +166,7 @@ events:SetScript("OnEvent", function(_, event, a, b, c, d)
     Soon()
   elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" or event == "PARTY_LEADER_CHANGED" then
     if not InGroup() then
-      wasIn, seen, F.set = false, {}, false
+      wasIn, seen, seenCount, F.set, F.changed = false, {}, 0, false, nil
       wipe(F.heard); wipe(F.joined)
       return
     end
