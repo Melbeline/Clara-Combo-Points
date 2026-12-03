@@ -3,8 +3,9 @@
 -- ignored), the window scrolled to the newest match (in its middle); up: the match before (older), down: the one
 -- after (newer), round again; Enter: the match before; "2/3"; nothing found said; emptied: the window at its bottom;
 -- the search kept for the window while the game runs; the menu's frame given back clean. Beside the tabs (its
--- setting, on by default): after the last tab, for the tab selected, faint (20 %) until used, whole only while the
--- mouse is on it (or it is typed in), faint again a second after the mouse leaves it; bigger arrows with a tooltip's border
+-- setting, on by default): after the last tab, for the tab selected, faint (20 %) until used, whole while the mouse is
+-- on it, it is typed in or a search is on, faint again at once when left alone (its page: after a time, 0 s to 2 min by
+-- its slider, any by its box, or never); bigger arrows with a tooltip's border
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -173,19 +174,42 @@ check(bar.ui.up:GetWidth() == 18 and bar.ui.up._backdrop and bar.ui.up._backdrop
 local function Frames(n, dt) for _ = 1, n do M.now = M.now + dt; bar:GetScript("OnUpdate")(bar, dt) end end
 M.now = M.now or 0
 bar.IsMouseOver = function() return mouseOn.bar == true end
+Frames(5, 0.1)
+check(math.abs(bar:GetAlpha() - 1) < 0.01, "a search on in its tab: whole, the mouse away")
+Frames(300, 0.1)
+check(math.abs(bar:GetAlpha() - 1) < 0.01, "a search on: never faint (30 s)")
+bar.ui.box:SetText(""); bar.ui.box:GetScript("OnTextChanged")(bar.ui.box, true); Wait()
+Frames(3, 0.1)
+check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "the search emptied, left alone: faint at once (default)")
 mouseOn.bar = true; Frames(5, 0.1)
 check(math.abs(bar:GetAlpha() - 1) < 0.01, "the mouse on it: whole")
 Frames(100, 0.1)
 check(math.abs(bar:GetAlpha() - 1) < 0.01, "the mouse kept on it 10 s: still whole")
-mouseOn.bar = nil; mouseOn.window = true; Frames(8, 0.1)
-check(math.abs(bar:GetAlpha() - 1) < 0.01, "0.8 s after the mouse left it: still whole")
+mouseOn.bar = nil; mouseOn.window = true; Frames(3, 0.1)
+check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "the mouse gone: faint at once, the mouse on the chat window or not (" .. bar:GetAlpha() .. ")")
+ns:SetChatSearchFadeAfter(1)
+mouseOn.bar = true; Frames(5, 0.1); mouseOn.bar = nil
+Frames(8, 0.1)
+check(math.abs(bar:GetAlpha() - 1) < 0.01, "set to 1 s: 0.8 s after the mouse left, still whole")
 Frames(5, 0.1)
-check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "a second after: faint again, the mouse on the chat window or not (" .. bar:GetAlpha() .. ")")
+check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "a second after: faint")
 mouseOn.window = nil
 bar.ui.box:SetFocus(); bar.ui.box:GetScript("OnEditFocusGained")(bar.ui.box); Frames(30, 0.1)
 check(math.abs(bar:GetAlpha() - 1) < 0.01, "typed in, the mouse away: whole")
 bar.ui.box:ClearFocus(); bar.ui.box:GetScript("OnEditFocusLost")(bar.ui.box); Frames(13, 0.1)
 check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "left: faint a second later")
+ns:SetChatSearchFadeAfter(3 * 3600)
+mouseOn.bar = true; Frames(2, 0.1); mouseOn.bar = nil
+Frames(600, 1)
+check(math.abs(bar:GetAlpha() - 1) < 0.01, "set to 3 hours: still whole 10 minutes later")
+ns:SetChatSearchFadeAfter(0)
+ns:SetChatSearchNeverFaint(true)
+Frames(3, 0.1)
+check(math.abs(bar:GetAlpha() - 1) < 0.01, "never faint: whole")
+ns:SetChatSearchNeverFaint(false)
+Frames(3, 0.1)
+check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "never faint unticked: faint again")
+check(ns.sv.chatSearch == nil or (ns.sv.chatSearch.fade == nil and ns.sv.chatSearch.never == nil), "the defaults: nothing kept")
 mouseOn.window = true; Frames(5, 0.1)
 check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "faint: the chat window alone does not wake it")
 mouseOn.window = nil
@@ -216,5 +240,29 @@ for _, fn in ipairs(mods) do fn(tab, root3, {}) end
 check(#elems == 1, "beside the tabs: not in the tab's menu as well")
 ns:SetChatSearchDock(false)
 check(not bar:IsShown() and ns.sv.chatSearchDock == false, "unticked: the bar gone (back in the menu)")
+out("== its page: how long before faint, never faint")
+local D, T = ns.ChatSearchDuration, ns.ChatSearchDurationText
+check(D("30") == 30 and D("45s") == 45 and D("2min") == 120 and D("1h30") == 5400 and D("3h") == 10800 and D("3 heures") == 10800
+  and D("1:30") == 90 and D("1:30:00") == 5400 and D("2,5h") == 9000 and D("1 h 30 min") == 5400 and D("2 Std.") == 7200
+  and D("0") == 0 and D("abc") == nil and D("") == nil, "times as typed: 30, 45s, 2min, 1h30, 3h, 3 heures, 1:30, 1:30:00, 2,5h, 2 Std.")
+check(T(0) == "0 s" and T(90) == "1 min 30 s" and T(10800) == "3 h" and T(5400) == "1 h 30 min", "shown: 0 s, 1 min 30 s, 3 h, 1 h 30 min")
+local page, parts = ns.ChatSearchPage, ns.ChatSearchParts
+page:Show(); page:GetScript("OnShow")(page)
+local slider, box = parts.fadeSlider, parts.fadeBox
+check(slider and box and parts.never, "a slider, a box and a never-faint box")
+local lo, hi = slider:GetMinMaxValues()
+check(lo == 0 and hi == 120, "the slider: 0 to 2 minutes")
+check(box:GetText() == "0 s" and slider:GetValue() == 0, "by default: 0 s (at once): " .. box:GetText())
+slider:SetValue(45); slider:GetScript("OnValueChanged")(slider, 45)
+check(ns:ChatSearchFadeAfter() == 45 and box:GetText() == "45 s", "the slider at 45: 45 s")
+box:SetText("3h"); box:GetScript("OnEnterPressed")(box)
+check(ns:ChatSearchFadeAfter() == 10800 and box:GetText() == "3 h" and slider:GetValue() == 120, "3h typed: 3 hours, the slider at its end")
+box:SetText("nonsense"); box:GetScript("OnEnterPressed")(box)
+check(ns:ChatSearchFadeAfter() == 10800 and box:GetText() == "3 h", "something else typed: left as it was")
+parts.never:SetChecked(true); parts.never:GetScript("OnClick")(parts.never)
+check(ns:ChatSearchNeverFaint() and slider:GetAlpha() < 1, "never faint ticked: the time greyed")
+parts.never:SetChecked(false); parts.never:GetScript("OnClick")(parts.never)
+check(not ns:ChatSearchNeverFaint() and slider:GetAlpha() == 1, "unticked: the time back")
+ns:SetChatSearchFadeAfter(0)
 out(string.format("\n%d failure(s)", fails))
 return fails
