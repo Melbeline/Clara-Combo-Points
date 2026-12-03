@@ -270,12 +270,15 @@ if Gd then
   K.n = { buckets = 1,
     keys = function(d, out) for id in pairs(d.money.accounts) do out[id] = true end end,
     stamp = function(d, id) local a = d.money.accounts[id]; return a and a.at or 0 end,
-    get = function(d, id) local a = d.money.accounts[id]; return a and { n = a.n, x = a.x } or nil end,
+    get = function(d, id) local a = d.money.accounts[id]; return a and { n = a.n, x = a.x, l = a.l } or nil end,
     put = function(id, rec, at)
       if type(id) ~= "string" or type(rec) ~= "table" or type(rec.n) ~= "string" or rec.n == "" then return end
       -- (an account removed on another of the player's: removed here too; this one never)
       local x = rec.x == 1 and id ~= Gd.db.me and 1 or nil
-      Gd.db.accounts[id] = { n = rec.n:sub(1, 24), at = at, x = x }
+      -- (l: found to be the same account as that one, its Clara installed on another computer too: one id kept)
+      local l = type(rec.l) == "string" and rec.l ~= id and not x and rec.l or nil
+      Gd.db.accounts[id] = { n = rec.n:sub(1, 24), at = at, x = x, l = l }
+      if l and Gd.Follow then Gd.Follow() end
       if x then
         local list = Gd.ForgetAccount(id, at, false)
         if Gd.OnDrop then Gd.OnDrop(id, list) end
@@ -291,11 +294,14 @@ if Gd then
     stamp = function(d, key) local r = d.money.chars[key]; return r and r.at or d.money.gone[key] or 0 end,
     get = function(d, key)
       local r = d.money.chars[key]
-      return r and { n = r.n, s = r.s, r = r.r, c = r.c, l = r.l, m = r.m, a = r.a, t = r.t } or nil
+      return r and { n = r.n, s = r.s, r = r.r, c = r.c, l = r.l, m = r.m, a = r.a, g = r.g, t = r.t } or nil
     end,
+    -- (every record heard, newer or not: one of this side's characters under another id is the same account)
+    saw = function(_, rec) if Gd.SameChar then Gd.SameChar(rec) end end,
     put = function(key, rec, at)
       if type(key) ~= "string" then return end
       local clean = rec and Gd.CleanChar(rec, at)
+      if clean and Gd.Canon then clean.a = Gd.Canon(clean.a) end
       if clean and Gd.Dropped(clean.a) then return end -- (an account removed: nothing of it taken)
       -- (a record kept by the first name alone, from an earlier version: under the whole name, unless one newer is)
       if clean and clean.s and key == clean.n .. "-" .. clean.r then
@@ -381,6 +387,7 @@ local function Apply(kind, key, rec, at)
   local k = K[kind]
   if not k or key == nil or type(at) ~= "number" then return false end
   if rec == false then rec = nil end
+  if k.saw and rec then k.saw(key, rec) end
   local mineAt = k.stamp(Dbs(), key)
   if at > mineAt then
     k.put(key, rec, at)
@@ -400,6 +407,7 @@ end
 S.Apply = Apply
 
 local function Changed()
+  if Gd and Gd.Dedupe then Gd.Dedupe() end -- (one character come under two names: one kept)
   if M and M.Changed then M.Changed() end
   if C and C.Changed then C.Changed() end
   if Gd and Gd.Changed then Gd.Changed() end
@@ -528,9 +536,13 @@ end
 -- One of the player's own WoW accounts: this one, or one the Windows script brought from this computer
 local function OwnAccount(id)
   if not id then return false end
+  if Gd and Gd.Canon then id = Gd.Canon(id) end -- (an id found to be the same as another: that one's)
   if Gd and Gd.db and Gd.db.me == id then return true end
   if Gd and Gd.Dropped and Gd.Dropped(id) then return false end
-  return sdb ~= nil and sdb.own[id] == true
+  if sdb == nil then return false end
+  if sdb.own[id] == true then return true end
+  if Gd and Gd.Canon then for own in pairs(sdb.own) do if Gd.Canon(own) == id then return true end end end
+  return false
 end
 S.OwnAccount = OwnAccount
 
@@ -1026,6 +1038,11 @@ local function Start()
   if C then C.Touched = Touched end
   if Gd then
     Gd.Touched = Touched
+    -- (two of this computer's WoW accounts, two folders: never one, whatever character they both hold)
+    Gd.Distinct = function(a, b)
+      local function Here(id) return id == Gd.db.me or sdb.own[id] == true end
+      return Here(a) and Here(b)
+    end
     -- (an account removed: no longer one of the player's; its characters' trust let go, a first name another of the
     -- player's characters has kept)
     Gd.OnDrop = function(id, list)
