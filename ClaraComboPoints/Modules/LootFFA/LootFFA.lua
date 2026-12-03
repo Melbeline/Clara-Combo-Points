@@ -4,10 +4,11 @@
 -- to the group (an unseen addon message, "here") as it joins the group or logs in, and answers another's "here"
 -- once; the player's own characters (the gold tracker, the sync) count too. Free for All only once every member is
 -- known for one of them, and the group has stayed as it is for a few seconds: an invitation sent is no one yet (the
--- game makes the group at once, the player alone in it), a player just joined is first asked who they are. A member
--- not known (yet) for one of them: Group Loot at once, the Free for All Clara set never kept for them; Free for All
--- again once they answer. A loot method the leader chose (Master Looter, Round Robin, Need before Greed) is never
--- changed: only Group Loot to Free for All, and back to Group Loot the Free for All Clara set.
+-- game makes the group at once, the player alone in it), a player just joined is first asked who they are. A Free for
+-- All Clara set stays while a newcomer is asked (a Clara player's answer comes in a second or two: no run to the loot
+-- for nothing); Group Loot only once their few seconds are gone without an answer. A loot method the leader chose
+-- (Master Looter, Round Robin, Need before Greed) is never changed: only Group Loot to Free for All, and back to Group
+-- Loot the Free for All Clara set.
 local ADDON, ns = ...
 if not ns:QolRuns("lootffa") then return end
 
@@ -109,10 +110,11 @@ local function Apply()
     C_PartyInfo.SetLootMethod(L.Freeforall)
     F.set = true
     Log("Free for All: only the player's characters and Clara players")
-  elseif want ~= true and who and now == L.Freeforall and F.set then
+  elseif want == false and now == L.Freeforall and F.set then
+    -- (a newcomer being asked keeps the Free for All: only one without Clara, their seconds gone, ends it)
     C_PartyInfo.SetLootMethod(L.Group)
     F.set = false
-    Log("Group Loot: " .. tostring(who) .. (want == nil and " just joined, not known yet" or " has no Clara"))
+    Log("Group Loot: " .. tostring(who) .. " has no Clara")
   end
   -- (not known yet: looked at again in a second)
   if want == nil then Soon() end
