@@ -328,10 +328,27 @@ for i = 1, 9 do
   if B["CharacterBankTab_" .. i] then BANK[#BANK + 1] = B["CharacterBankTab_" .. i] end
   if B["AccountBankTab_" .. i] then ACCOUNT[#ACCOUNT + 1] = B["AccountBankTab_" .. i] end
 end
-if #BANK == 0 then -- (the old bank: its own slots, then its bags)
-  BANK[1] = BANK_CONTAINER or -1
-  for i = (NUM_BAG_SLOTS or 4) + 1, (NUM_BAG_SLOTS or 4) + (NUM_BANKBAGSLOTS or 6) do BANK[#BANK + 1] = i end
+-- (WoW Forever's own numbers where its list is missing: the character bank's tabs 6 to 14, never -1, its keyring)
+if #BANK == 0 then for i = 6, 14 do BANK[#BANK + 1] = i end end
+
+-- The character bank's tabs, as the game's own bank window takes them (C_Bank.FetchPurchasedBankTabData: the tabs
+-- bought, in order, each its container); where the game does not tell, WoW Forever's fixed list above
+local function BankTabs()
+  local api, kinds = C_Bank, Enum and Enum.BankType
+  if api and api.FetchPurchasedBankTabData and kinds and kinds.Character then
+    local ok, tabs = pcall(api.FetchPurchasedBankTabData, kinds.Character)
+    if ok and type(tabs) == "table" and not issecret(tabs) then
+      local list = {}
+      for _, tab in ipairs(tabs) do
+        local id = type(tab) == "table" and tab.ID
+        if type(id) == "number" and not issecret(id) then list[#list + 1] = id end
+      end
+      if #list > 0 then return list end
+    end
+  end
+  return BANK
 end
+C.BankTabs = BankTabs
 
 local bankOpen = false
 local lastRead -- (the bank's last reading this session, for /cl souris: when, its slots, what told the bank was open)
@@ -426,7 +443,7 @@ function C.BankReport()
   end
   local tabs = {}
   if BankOpen() and C_Container and C_Container.GetContainerNumSlots then
-    for _, bag in ipairs(BANK) do
+    for _, bag in ipairs(BankTabs()) do
       local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
       tabs[#tabs + 1] = bag .. ":" .. tostring(ok and n or "?")
     end
@@ -494,7 +511,35 @@ local function CharBankViewable()
   local api = C_Bank
   if not (api and api.CanViewBank and Enum and Enum.BankType and Enum.BankType.Character) then return true end
   local ok, can = pcall(api.CanViewBank, Enum.BankType.Character)
-  return not ok or can ~= false
+  if not ok or can ~= false then return true end
+  -- (the game's own bank window showing this character's bank: viewable, whatever the game answered first)
+  local frame = _G.BankFrame
+  if frame and frame.IsShown and frame:IsShown() and frame.GetActiveBankType then
+    local okT, kind = pcall(frame.GetActiveBankType, frame)
+    if okT and kind == Enum.BankType.Character then return true end
+  end
+  return false
+end
+
+-- Why this character's bank is not read now (nil when it is): what the bank window says in place of "never seen"
+local function Slots(list)
+  local n, parts = 0, {}
+  for _, bag in ipairs(list) do
+    local ok, k = pcall(C_Container.GetContainerNumSlots, bag)
+    k = ok and tonumber(k) or 0
+    n = n + k
+    parts[#parts + 1] = bag .. ":" .. k
+  end
+  return n, table.concat(parts, " ")
+end
+function C.BankWhy()
+  if not BankOpen() then return "closed" end
+  if not me then return "me" end
+  if not CharBankViewable() then return "locked" end
+  if not (C_Container and C_Container.GetContainerNumSlots) then return "empty", "" end
+  local n, parts = Slots(BankTabs())
+  if n == 0 then return "empty", parts end
+  return nil
 end
 
 function C.ScanBank()
@@ -504,8 +549,9 @@ function C.ScanBank()
     if C.BankSeen then C.BankSeen() end
     return
   end
-  local bank = Scan(BANK)
-  local view = ViewOf(BANK, B.Characterbanktab)
+  local tabs = BankTabs()
+  local bank = Scan(tabs)
+  local view = ViewOf(tabs, B.Characterbanktab)
   local slots = 0
   for _, n in ipairs(view and view.t or {}) do slots = slots + n end
   if view and slots == 0 then return end -- (no slot at all: the bank no longer told, as it closes; what was kept stays)
@@ -524,7 +570,7 @@ end
 -- at), whatever was kept of it
 function C.LiveView()
   if not (me and BankOpen() and CharBankViewable()) then return nil end
-  local view = ViewOf(BANK, B.Characterbanktab)
+  local view = ViewOf(BankTabs(), B.Characterbanktab)
   local slots = 0
   for _, n in ipairs(view and view.t or {}) do slots = slots + n end
   if not view or slots == 0 then return nil end

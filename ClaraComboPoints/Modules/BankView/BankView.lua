@@ -245,7 +245,15 @@ Refresh = function()
   if frame.SetTitle then frame:SetTitle(name) end
   local ago = Ago(view and view.at)
   if not view then
-    seenText:SetText(L.BV_NEVER)
+    -- (this character at its open bank, nothing read: why, in place of "never seen")
+    local why, tabs
+    if state.bank == "char" and Who() == Me() and C.BankWhy then why, tabs = C.BankWhy() end
+    local key = why and ({ me = "BV_WHY_ME", locked = "BV_WHY_LOCKED", empty = "BV_WHY_EMPTY" })[why]
+    if key and L[key] then
+      seenText:SetText(L[key]:format(tabs ~= "" and tabs or "-"))
+    else
+      seenText:SetText(L.BV_NEVER)
+    end
   elseif view.live then
     seenText:SetText(L.BV_LIVE .. (pages > 1 and ("  ·  " .. L.BV_PAGE:format(state.page, pages)) or ""))
   elseif pages > 1 then
@@ -273,6 +281,27 @@ local function ItemButton(parent)
   b:SetSize(SLOT, SLOT)
   return b
 end
+
+-- The character menu: every character whose bank was seen, the one shown always in it (a menu without it blanked the
+-- name shown)
+local function Menu(root)
+  -- (a long list scrolls, MENU_ROWS at a time)
+  if root.SetScrollMode then root:SetScrollMode(MENU_ROWS * MENU_ROW_HEIGHT) end
+  -- (the character shown always in it: a menu without it would blank the name shown)
+  local list, who = Characters(), Who()
+  local listed = false
+  for _, key in ipairs(list) do listed = listed or key == who end
+  if who and not listed then table.insert(list, 1, who) end
+  for _, key in ipairs(list) do
+    local c = C.db.chars[key]
+    local label = ("|c%s%s|r"):format(ClassHex(c and c.class), NameOf(key))
+    root:CreateRadio(label, function() return Who() == key end, function()
+      state.who, state.bank, state.page = key, "char", 1
+      Refresh()
+    end, key)
+  end
+end
+ns.BankViewMenu = Menu -- (for the tests)
 
 local function Build()
   frame = CreateFrame("Frame", "ClaraBankFrame", UIParent, "PortraitFrameTemplate")
@@ -354,18 +383,7 @@ local function Build()
     dropdown = dd
     dropdown:SetWidth(180)
     dropdown:SetPoint("TOPLEFT", 60, -31)
-    dropdown:SetupMenu(function(_, root)
-      -- (a long list scrolls, MENU_ROWS at a time)
-      if root.SetScrollMode then root:SetScrollMode(MENU_ROWS * MENU_ROW_HEIGHT) end
-      for _, key in ipairs(Characters()) do
-        local c = C.db.chars[key]
-        local label = ("|c%s%s|r"):format(ClassHex(c and c.class), NameOf(key))
-        root:CreateRadio(label, function() return Who() == key end, function()
-          state.who, state.bank, state.page = key, "char", 1
-          Refresh()
-        end, key)
-      end
-    end)
+    dropdown:SetupMenu(function(_, root) Menu(root) end)
   end
 
   seenText = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
