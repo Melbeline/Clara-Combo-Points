@@ -1,13 +1,15 @@
 -- Clara Combo Points - the sync between the WoW accounts of one Battle.net: the mail module's lists (the
 -- characters, the categories, the items given, the account's own characters) and Reverse Engineering's
 -- stock (each character's bags, bank and mailbox, the mails sent between them, the account bank, the
--- recipes known), the gold tracker's characters (their gold, level and class; the accounts' names) and the
--- auction house prices (Prices.lua: live, only those of the items the player's characters hold). The bar
--- and the modules' settings are not shared: each WoW account keeps its own.
+-- recipes known), the gold tracker's characters (their gold, level and class; the accounts' names), the
+-- friends list's characters (AltFriends.lua: the ones added, renamed, removed) and the auction house prices
+-- (Prices.lua: live, only those of the items the player's characters hold). The bar and the modules'
+-- settings are not shared: each WoW account keeps its own.
 -- Every entry carries when it last changed; the newer wins (an entry removed keeps that time: removed
 -- then). Two ways, together:
---   live, between characters online at the same time: their group (party or raid) and a hidden chat
---   channel only the player's characters join (its name from a key they share). A change goes out at
+--   live, between characters online at the same time: a hidden chat channel only the player's characters join
+--   (its name from a key they share), and whispers to the ones online it does not reach (the friends list's, and
+--   the player's own on their other accounts, which the friends list checks for it). A change goes out at
 --   once (a character's bags at most every half minute); when two meet, each sends what the other lacks,
 --   their entries compared in small batches. Every message is signed with the key;
 --   between sessions: the Windows script (Synchro\ClaraSync.ps1) writes the other WoW accounts' data
@@ -22,6 +24,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local M, C, Gd, Pr = ns.Mail, ns.Craft, ns.Money, ns.Prices
+local AF = ns.AltFriends
 if not (M or C or Gd or Pr) then return end
 
 local issecret = issecretvalue or function() return false end
@@ -50,9 +53,20 @@ local function Clean(db)
     for k, v in pairs(type(t) == "table" and t or {}) do if type(k) == "string" and v == true then out[k] = true end end
     return out
   end
+  -- (the friends list's characters, copied here at logout for the Windows script, which carries this file's part)
+  local friends = { list = {}, gone = {} }
+  local f = type(db.friends) == "table" and db.friends or {}
+  for key, rec in pairs(type(f.list) == "table" and f.list or {}) do
+    if type(key) == "string" and type(rec) == "table" and type(rec.n) == "string" then
+      friends.list[key] = { n = rec.n, t = type(rec.t) == "number" and rec.t or 0 }
+    end
+  end
+  for key, at in pairs(type(f.gone) == "table" and f.gone or {}) do
+    if type(key) == "string" and type(at) == "number" then friends.gone[key] = at end
+  end
   return { key = type(db.key) == "string" and #db.key >= 8 and db.key or nil, trusted = Set(db.trusted),
     declined = Set(db.declined), off = db.off == true or nil, own = Set(db.own),
-    mine = Set(db.mine), ownChars = Set(db.ownChars), gen = type(db.gen) == "number" and db.gen or 0 }
+    mine = Set(db.mine), ownChars = Set(db.ownChars), gen = type(db.gen) == "number" and db.gen or 0, friends = friends }
 end
 
 local CHARS = "abcdefghijklmnopqrstuvwxyz0123456789"
@@ -99,10 +113,11 @@ S.Canon = Canon
 --   r: a character of the mail list   c: a category   i: an item given   o: one of the account's own
 --   h: a character's stock            s: a mail sent  a: the account bank p: a recipe known
 --   n: an account's name (gold)       g: a character's gold, level and class (and its profession cooldowns)
+--   f: a character of the friends list (added or renamed: its name; removed: when)
 -- d is { mail = ClaraMailDB, craft = ClaraCraftDB, money = ClaraMoneyDB } (this account's, or another's from its file)
 ---------------------------------------------------------------------------
 local K = {}
-local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v" } -- (categories before the characters in them)
+local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v", "f" } -- (categories before the characters in them)
 
 local function Union(a, b)
   for k in pairs(a or {}) do b[k] = true end
@@ -311,7 +326,49 @@ if Pr then
   }
 end
 
-local function Dbs() return { mail = M and M.db, craft = C and C.db, money = Gd and Gd.db, prices = Pr and Pr.db } end
+-- The friends list's characters: { list = key -> { name, t }, gone = key -> when }
+local function Friends()
+  local list, gone
+  if AF and AF.Tables then list, gone = AF.Tables() end
+  return { list = list or {}, gone = gone or {} }
+end
+-- (its copy in a file: { list = key -> { n, t }, gone })
+local function FriendsFrom(f)
+  local out = { list = {}, gone = {} }
+  for key, rec in pairs(f and f.list or {}) do out.list[key] = { name = rec.n, t = rec.t } end
+  for key, at in pairs(f and f.gone or {}) do out.gone[key] = at end
+  return out
+end
+S.friendsCame = { added = 0, removed = 0 } -- (this session, from the player's other accounts: /cl sync)
+if AF and AF.Tables and AF.Put and AF.Drop then
+  K.f = { buckets = 2,
+    keys = function(d, out)
+      for key in pairs(d.friends.list) do out[key] = true end
+      for key in pairs(d.friends.gone) do out[key] = true end
+    end,
+    stamp = function(d, key)
+      local alt = d.friends.list[key]
+      if type(alt) == "table" then return tonumber(alt.t) or 0 end
+      return tonumber(d.friends.gone[key]) or 0
+    end,
+    get = function(d, key)
+      local alt = d.friends.list[key]
+      return type(alt) == "table" and type(alt.name) == "string" and { n = alt.name } or nil
+    end,
+    -- (nothing said in the chat: /cl sync counts them)
+    put = function(key, rec, at)
+      local list = AF.Tables()
+      local had = list and list[key] ~= nil
+      if rec then
+        if type(rec) == "table" and AF.Put(key, rec.n, at) and not had then S.friendsCame.added = S.friendsCame.added + 1 end
+      elseif AF.Drop(key, at) and had then
+        S.friendsCame.removed = S.friendsCame.removed + 1
+      end
+    end,
+  }
+end
+
+local function Dbs() return { mail = M and M.db, craft = C and C.db, money = Gd and Gd.db, prices = Pr and Pr.db, friends = Friends() } end
 
 local function Keys(kind, d)
   local out = {}
@@ -732,6 +789,7 @@ local function TakeIncoming()
         craft = C and type(src.ClaraCraftDB) == "table" and C.Clean(src.ClaraCraftDB) or (C and C.Clean(nil)),
         money = Gd and Gd.Clean(src.ClaraMoneyDB),
         prices = Pr and Pr.Clean(src.ClaraPricesDB),
+        friends = FriendsFrom(Clean(src.ClaraSyncDB).friends),
       } }
     end
   end
@@ -851,6 +909,7 @@ events:SetScript("OnEvent", function(_, event, ...)
     joinTries = 0
     C_Timer.After(5, Join)
   elseif event == "PLAYER_LOGOUT" then
+    if S.MirrorFriends then S.MirrorFriends() end
     -- bye, at once (the queue would not be sent any more): the others see this one go; not at a reload (back at
     -- once: the others would see it go and come back)
     if S.reloading or not (S.On() and channelId and sdb) then return end
@@ -867,6 +926,38 @@ if C_UI and type(C_UI.Reload) == "function" then hooksecurefunc(C_UI, "Reload", 
 C_Timer.NewTicker(60, function()
   if S.On() and channelId and #queue == 0 then Send({ t = "P" }) end
 end)
+
+-- The friends list's characters copied into this file (the Windows script carries it to the other accounts)
+local function MirrorFriends()
+  if not (sdb and AF and AF.Tables) then return end
+  local list, gone = AF.Tables()
+  if not list then return end
+  local out = { list = {}, gone = {} }
+  for key, alt in pairs(list) do
+    if type(key) == "string" and type(alt) == "table" and type(alt.name) == "string" then
+      out.list[key] = { n = alt.name, t = tonumber(alt.t) or 0 }
+    end
+  end
+  for key, at in pairs(gone or {}) do if type(key) == "string" and type(at) == "number" then out.gone[key] = at end end
+  sdb.friends = out
+end
+S.MirrorFriends = MirrorFriends
+
+-- The player's characters on their other accounts, on this realm (the gold tracker's): checked by the friends list
+-- without being in it, so that the ones online the hidden channel does not reach are found and whispered to
+local function OwnElsewhere()
+  local out = {}
+  if not (S.On() and Gd and Gd.db and Gd.db.chars) then return out end
+  for _, rec in pairs(Gd.db.chars) do
+    if type(rec) == "table" and rec.n and rec.a and rec.a ~= Gd.db.me and OwnAccount(rec.a) and (rec.r or "") == (realm or "") then
+      local whole = Gd.FullName and Gd.FullName(rec) or rec.n
+      if type(whole) == "string" and whole:find(" ", 1, true) then out[#out + 1] = whole end
+    end
+  end
+  table.sort(out)
+  return out
+end
+S.OwnElsewhere = OwnElsewhere
 
 local function Start()
   ClaraSyncDB = Clean(ClaraSyncDB)
@@ -890,6 +981,11 @@ local function Start()
   end
   if TakeIncoming() then Changed() end
   if PurgeOthers() then Changed() end
+  MirrorFriends()
+  if AF then
+    AF.OnChange = function(key) Touched("f", key) end
+    AF.Extras = OwnElsewhere
+  end
   myKey = sdb.key
   channelName = ChannelName(myKey)
   if M then M.Touched = Touched end
@@ -943,8 +1039,11 @@ function S.Status()
   local trusted = 0 -- (the player's own accounts known: this one and those the script brought)
   for id in pairs(sdb.own) do if not (Gd and Gd.db and Gd.db.me == id) then trusted = trusted + 1 end end
   if Gd and Gd.db and Gd.db.me then trusted = trusted + 1 end
+  local friends = 0
+  for _ in pairs(Friends().list) do friends = friends + 1 end
   return { on = S.On(), channel = channelId ~= nil, online = online, trusted = trusted, key = myKey and Hex(Hash(myKey)),
-    peers = #Peers() }
+    peers = #Peers(), extras = #OwnElsewhere(), friends = friends, friendsAdded = S.friendsCame.added,
+    friendsRemoved = S.friendsCame.removed }
 end
 
 -- The player's characters online the channel does not reach: greeted (whispered) as they are found online, again
