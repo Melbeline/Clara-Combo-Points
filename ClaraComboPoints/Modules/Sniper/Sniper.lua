@@ -619,6 +619,24 @@ local function Tip(self)
   GameTooltip:Show()
 end
 
+-- The dark frame Auctionator's Shopping tab puts its results and lists in (its AuctionatorInsetTemplate: the auction
+-- house's own background and inset border), else the game's inset, else a plain dark one; under what is put on it
+local function Inset(f)
+  local ok, inset = pcall(CreateFrame, "Frame", nil, f, "AuctionatorInsetTemplate")
+  if not (ok and inset) then ok, inset = pcall(CreateFrame, "Frame", nil, f, "InsetFrameTemplate") end
+  if not (ok and inset) then
+    inset = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    if inset.SetBackdrop then
+      inset:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+      inset:SetBackdropColor(0, 0, 0, 0.6)
+      inset:SetBackdropBorderColor(0.5, 0.5, 0.5, 0.8)
+    end
+  end
+  inset:SetFrameLevel(f:GetFrameLevel())
+  return inset
+end
+
 -- A button as wide as its text
 local function Fit(b, min, pad)
   local fs = b.GetFontString and b:GetFontString()
@@ -792,15 +810,9 @@ local function BuildLists(f)
   Tab(L.SNIPER_FAVOURITES, "favourites", recents)
   f.ListTabs = tabs
 
-  local inset = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  local inset = Inset(f)
   inset:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT_X, -172)
   inset:SetSize(LEFT_W, LIST_ROWS * LIST_H + 8)
-  if inset.SetBackdrop then
-    inset:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-      tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    inset:SetBackdropColor(0, 0, 0, 0.35)
-    inset:SetBackdropBorderColor(0.5, 0.5, 0.5, 0.8)
-  end
   f.ListInset = inset
   f.listOffset = 0
 
@@ -1071,8 +1083,12 @@ local function Build(f)
   if status.SetMaxLines then status:SetMaxLines(2) end
   f.Status = status
 
-  -- the results
+  -- the results, in the same dark frame, from under their column titles down to the lists' bottom
   local top = -180
+  local results = Inset(f)
+  results:SetPoint("TOPLEFT", f, "TOPLEFT", RIGHT_X - 8, top - 14)
+  results:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -4, -172 - (LIST_ROWS * LIST_H + 8))
+  f.ResultsInset = results
   for _, c in ipairs(COLUMNS) do
     local t = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     t:SetPoint("TOPLEFT", f, "TOPLEFT", RIGHT_X + c[2], top)
@@ -1117,7 +1133,10 @@ local function Build(f)
     f.rows[i] = row
   end
   -- (the hint, when nothing is listed: over the results, on as many lines as it needs, centered)
-  f.empty = f:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+  local over = CreateFrame("Frame", nil, f) -- (over the dark frame)
+  over:SetAllPoints()
+  over:SetFrameLevel(f:GetFrameLevel() + 3)
+  f.empty = over:CreateFontString(nil, "ARTWORK", "GameFontDisable")
   f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", RIGHT_X + 30, top - 50)
   f.empty:SetPoint("TOPRIGHT", f, "TOPRIGHT", -30, top - 50)
   f.empty:SetJustifyH("CENTER")
