@@ -312,9 +312,39 @@ local function Build()
     G.db.order = {}
     Refresh()
   end)
+  -- Update (with the sync): the player's characters online on their other accounts asked for everything newer at
+  -- once, both ways, without the usual delays (Sync.lua's Update); the ones that answered said in the chat
+  local buttons = { frame.reorder, frame.byLevel }
+  local sync = ns.Sync
+  if sync and sync.Update then
+    frame.update = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.update:SetSize(120, 22)
+    frame.update:SetPoint("LEFT", frame.byLevel, "RIGHT", 6, 0)
+    frame.update:SetText(L.MONEY_UPDATE)
+    frame.update:SetScript("OnClick", function(self)
+      if not (sync.On and sync.On()) then ns.Print(L.MONEY_UPDATE_OFF) return end
+      self:Disable()
+      self:SetText(L.MONEY_UPDATE_WAIT)
+      local started = sync.Update(function(names)
+        self:Enable()
+        self:SetText(L.MONEY_UPDATE)
+        if #names > 0 then ns.Print(L.MONEY_UPDATE_DONE:format(table.concat(names, ", ")))
+        else ns.Print(L.MONEY_UPDATE_NONE) end
+        Refresh()
+      end)
+      if not started then self:Enable(); self:SetText(L.MONEY_UPDATE) end
+    end)
+    frame.update:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText(L.MONEY_UPDATE_TIP, 1, 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    frame.update:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    buttons[#buttons + 1] = frame.update
+  end
   frame:SetScript("OnUpdate", function() if drag then PlaceDrag() end end)
   frame:SetScript("OnHide", function() if drag then EndDrag() end reorder = false end)
-  ns:DressDialog(frame, { fill = true, close = close, buttons = { frame.reorder, frame.byLevel } })
+  ns:DressDialog(frame, { fill = true, close = close, buttons = buttons })
 end
 
 function Refresh()
@@ -367,7 +397,7 @@ function Refresh()
   end
   frame.total:SetText(L.MONEY_TOTAL:format(Coins(G.Total())))
   frame.reorder:SetText(reorder and L.MONEY_REORDER_DONE or L.MONEY_REORDER)
-  frame:SetSize(math.max(x - GAP + PAD, 280), TOP_H + HEAD_H + 2 + math.max(1, rows) * ROW_H + 22 + FOOT_H)
+  frame:SetSize(math.max(x - GAP + PAD, frame.update and 2 * PAD + 3 * 120 + 12 or 280), TOP_H + HEAD_H + 2 + math.max(1, rows) * ROW_H + 22 + FOOT_H)
 end
 G.Refresh = Refresh
 G.Changed = function() if frame and frame:IsShown() and not drag then Refresh() end end

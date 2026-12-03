@@ -2213,6 +2213,32 @@ local function AskAll()
 end
 AltFriends.AskAll = AskAll
 
+-- The player's own characters on their other accounts (AltFriends.Extras: the sync's), in the list or not, asked about
+-- now (an update asked for): the first PROBE_BURST at once, the rest first in line (a question every 2 seconds); the
+-- ones known online, and the other characters of an account known to play another, not asked
+function AltFriends.AskExtras()
+  local fn = AltFriends.Extras
+  if type(fn) ~= "function" then return 0 end
+  local ok, names = pcall(fn)
+  if not ok or type(names) ~= "table" then return 0 end
+  AltFriends.ExtraList() -- (their shadows made: the ones not in the list)
+  local now, n = GetTime(), 0
+  for _, typed in ipairs(names) do
+    local whole = Normal(typed)
+    local key = whole and Key(whole)
+    local alt = key and Listed(key)
+    if alt and not IsMe(alt.name) and not Elsewhere(alt.name) and not AltFriends.Online(alt.name) then
+      local p = probes[key]
+      if not (p and p.sent) then
+        if n < PROBE_BURST and AskOne(alt, now) then n = n + 1
+        else probes[key] = p or {}; probes[key].tried = 0 end
+      end
+    end
+  end
+  lastAsked = now
+  return n
+end
+
 -- The ones known to have Clara greeted the moment the world shows (their Clara shows this character online at once,
 -- and answers at once): the rest are asked a moment later, when the server's answers come in time
 local function HelloClara()
