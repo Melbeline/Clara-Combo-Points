@@ -101,7 +101,6 @@ end
 function M.Init()
   ClaraMailDB = Clean(ClaraMailDB)
   M.db = ClaraMailDB
-  if M.MergeFirstNames then M.MergeFirstNames() end
 end
 M.Clean = Clean
 
@@ -114,11 +113,12 @@ local function Stamp(kind, key)
 end
 M.Stamp = Stamp
 
--- a name's key in the list: its letters as typed, lower case (the game's names are not case-sensitive)
+-- a name's key in the list: the character's whole name, first name and surname, lower case (the game's names are not
+-- case-sensitive); nil for a first name alone, which tells no one on WoW Forever (Identity.lua)
 local function Key(name)
-  if type(name) ~= "string" then return nil end
-  name = name:gsub("^%s+", ""):gsub("%s+$", "")
-  if name == "" then return nil end
+  if type(name) ~= "string" or issecretvalue(name) then return nil end
+  name = name:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+  if name == "" or not (ns.Id and ns.Id.IsWhole(name)) then return nil end
   return name:lower(), name
 end
 M.Key = Key
@@ -301,10 +301,10 @@ end
 -- (the character logged in is left out: the game sends no mail to oneself)
 local function Me()
   local me = {}
-  local key = Key(ns:FullName("player"))
+  local _, guid, whole = ns.Id.Me()
+  local key = Key(whole)
   if key then me[key] = true end
-  local guid = UnitGUID and UnitGUID("player")
-  if type(guid) == "string" and not issecretvalue(guid) and M.db.guids[guid] then me[M.db.guids[guid]] = true end
+  if guid and M.db.guids[guid] then me[M.db.guids[guid]] = true end
   return me
 end
 -- The player's own arrangement (the names dragged in the window, MailUI.lua): each key's place in it. While a name is
@@ -416,7 +416,7 @@ local function Merge(from, to, shown)
   db.recipients[from] = nil
   if db.own[from] and not db.own[to] then db.own[to] = true; Stamp("o", to) end
   for id, item in pairs(db.items) do
-    if item.who and Key(item.who) == from then item.who = b.name; Stamp("i", id) end
+    if item.who and item.who:lower() == from then item.who = b.name; Stamp("i", id) end
   end
   Stamp("r", from)
   Stamp("r", to)
@@ -424,38 +424,55 @@ local function Merge(from, to, shown)
 end
 M.Merge = Merge
 
--- The account's characters listed by their first name alone: under their whole name when it is the
--- only one in the list that starts so ("Elle" and "Elle Woods": one character).
-function M.MergeFirstNames()
-  local merged = false
-  for key in pairs(M.db.own) do
-    if M.db.recipients[key] and not key:find(" ", 1, true) then
-      local match, count = nil, 0
-      for other in pairs(M.db.recipients) do
-        if other:sub(1, #key + 1) == key .. " " then match, count = other, count + 1 end
+-- Names an earlier version kept by a first name alone ("elle"): under the character's whole name when it can be told
+-- (Identity.lua: one of the account's own, else the one character of that first name Clara knows), else out of the list
+-- (/cl souris names them): a first name alone tells no one. Once the gold tracker is read (after the login).
+function M.Rekey()
+  local db, Id, Gd = M.db, ns.Id, ns.Money
+  if not (db and Id) then return false end
+  local function Own(k)
+    if db.own[(Id.Name(k) or ""):lower()] then return true end
+    local rec = Gd and Gd.db and Gd.db.chars and Gd.db.chars[k]
+    return rec ~= nil and rec.a == Gd.db.me
+  end
+  local old = {}
+  for key, r in pairs(db.recipients) do if not Id.IsWhole(key) then old[#old + 1] = { key, r } end end
+  for _, e in ipairs(old) do
+    local key, r = e[1], e[2]
+    local to = Id.Migrate(key, nil, Own)
+    local whole = to and Id.Name(to)
+    if whole then
+      Merge(key, whole:lower(), whole)
+    else
+      db.recipients[key] = nil
+      Stamp("r", key)
+      for id, item in pairs(db.items) do
+        if item.who and item.who:lower() == key then item.who = nil; Stamp("i", id) end
       end
-      if count == 1 and Merge(key, match) then merged = true end
+      Id.Dropped("mail", r.name or key)
     end
   end
-  return merged
+  for key in pairs(db.own) do if not Id.IsWhole(key) then db.own[key] = nil end end
+  for guid, key in pairs(db.guids) do if not Id.IsWhole(key) then db.guids[guid] = nil end end
+  local order = {}
+  for _, key in ipairs(db.order) do if db.recipients[key] then order[#order + 1] = key end end
+  db.order = order
+  return #old > 0
 end
 
 -- This character in the list as Main/alt from level 3 (once: taken off by hand, it stays off), under
 -- its whole name; listed before under another name (its GUID tells), one entry again.
 function M.AddOwn()
   local level = UnitLevel and UnitLevel("player")
-  local name = ns:FullName("player")
+  local _, guid, name = ns.Id.Me() -- (its whole name and GUID)
   if type(name) ~= "string" then return false end
   local key = Key(name)
   if not key then return false end
-  local guid = UnitGUID and UnitGUID("player")
-  if type(guid) == "string" and not issecretvalue(guid) then
+  if guid then
     local before = M.db.guids[guid]
-    if before and before ~= key then Merge(before, key, name) end
+    if before and before ~= key then Merge(before, key, name) end -- (renamed: its GUID tells)
     M.db.guids[guid] = key
   end
-  local first = name:match("^(%S+)%s")
-  if first then Merge(Key(first), key, name) end
   if M.db.recipients[key] then M.db.recipients[key].name = name end -- (the game's capitals)
   if type(level) ~= "number" or level < OWN_LEVEL or M.db.own[key] then return false end
   M.db.own[key] = true
@@ -510,6 +527,7 @@ watch:SetScript("OnEvent", function(self, event, arg)
     self:RegisterEvent("PLAYER_LOGIN")
   elseif event == "PLAYER_LOGIN" then
     self:UnregisterEvent("PLAYER_LOGIN")
+    if C_Timer and C_Timer.After then C_Timer.After(0, M.Rekey) end -- (the gold tracker read by then)
     if not M.AddOwn() and UnitLevel and (UnitLevel("player") or 0) < OWN_LEVEL then
       self:RegisterEvent("PLAYER_LEVEL_UP") -- (once level 3, not watched any more)
     end

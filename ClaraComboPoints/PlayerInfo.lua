@@ -2,26 +2,39 @@
 -- gives, the newest kept: the units seen (target, mouse, group, raid), /who (its window, and its line in the chat when a
 -- shift-click on a name asks it), the character friends, the Battle.net friends in game, the guild roster, a Clara's
 -- own word (AltFriends.lua). Each change is told to those listening: the chat's recent lines of that player
--- (ChatLook) and the friends list (AltFriends). Kept for the session, by the player's first name (the game's names
--- in the chat, the units and /who), its whole name ("First Surname") with it when known.
+-- (ChatLook) and the friends list (AltFriends). Kept for the session, by the player's GUID and its whole name ("First
+-- Surname-Realm", Identity.lua): never by a first name alone (a source that gives only that, without a GUID, tells
+-- nothing kept).
 local ADDON, ns = ...
+local Id = ns.Id
 
 local issecret = issecretvalue or function() return false end
 local function Plain(v) return v ~= nil and not issecret(v) end
 local function Text(v) return Plain(v) and type(v) == "string" and v ~= "" and v or nil end
 
-local P = { byKey = {}, listeners = {}, count = 0, log = {} }
+local P = { byKey = {}, byGUID = {}, listeners = {}, count = 0, log = {} }
 ns.PlayerInfo = P
 
--- A player's key: its first name, the realm off, lower-case ("Tease Starfall", "Tease-Forever": "tease")
-local function Key(name)
-  name = Text(name)
-  if not name then return nil end
-  name = name:gsub("%-.*$", ""):gsub("^%s+", "")
-  local first = name:match("^(%S+)")
-  return first and first:lower() or nil
+-- Who a source names: its key ("First Surname-Realm") and GUID, from a name as the game gives it and its GUID: by the
+-- GUID first, by the name only when it is whole; nil when neither tells who
+local function Who(name, guid)
+  guid = Id.IsGUID(guid) and guid or nil
+  local key, g = Id.OfSender(Text(name), guid)
+  return key, g or guid
 end
-P.Key = Key
+
+-- A player's record, by its name and GUID (the GUID first)
+local function Find(name, guid)
+  local key, g = Who(name, guid)
+  return (g and P.byGUID[g]) or (key and P.byKey[key:lower()]) or nil, key, g
+end
+
+-- A player's id, as told to those listening: its record's (its GUID, else its key lower-case); nil when not known
+function P.Key(name, guid)
+  local rec, key, g = Find(name, guid)
+  if rec then return rec.id end
+  return g or (key and key:lower()) or nil
+end
 
 -- A class's file name ("PRIEST") from its name as the game shows it ("Priest", "Prêtresse")
 local classFile
@@ -39,22 +52,26 @@ local function ClassFile(name)
 end
 P.ClassFile = ClassFile
 
-function P.Get(name)
-  local key = Key(name)
-  return key and P.byKey[key] or nil
+function P.Get(name, guid)
+  return (Find(name, guid))
 end
 
 function P.Listen(fn) P.listeners[#P.listeners + 1] = fn end
 
--- What a source tells: { level, class, race, zone, guild, whole }; nothing replaced by nothing
-local function Put(name, facts, source)
-  local key = Key(name)
-  if not (key and type(facts) == "table") then return end
-  local rec = P.byKey[key]
+-- What a source tells of a player (its name as the game gives it, its GUID when given): { level, class, race, zone,
+-- guild }; nothing replaced by nothing
+local function Put(name, facts, source, guid)
+  if type(facts) ~= "table" then return end
+  local rec, key, g = Find(name, guid)
+  if not (key or g) then return end
   if not rec then
-    rec = {}
-    P.byKey[key] = rec
+    rec = { id = g or key:lower() }
     P.count = P.count + 1
+  end
+  if g then rec.guid, P.byGUID[g] = g, rec end
+  if key then
+    rec.key, rec.whole = key, Id.Name(key)
+    P.byKey[key:lower()] = rec
   end
   local now, changed = time(), {}
   local level = Plain(facts.level) and tonumber(facts.level) or nil
@@ -62,7 +79,7 @@ local function Put(name, facts, source)
     if rec.level ~= level then changed.level = true end
     rec.level, rec.levelAt = level, now
   end
-  for _, field in ipairs({ "class", "race", "zone", "guild", "whole" }) do
+  for _, field in ipairs({ "class", "race", "zone", "guild" }) do
     local v = Text(facts[field])
     if field == "class" then v = ClassFile(v) end
     if v then
@@ -77,10 +94,10 @@ local function Put(name, facts, source)
   rec.at, rec.source = now, source
   if next(changed) then
     if changed.level then
-      P.log[#P.log + 1] = ("%s %s %s"):format(key, tostring(rec.level), tostring(source))
+      P.log[#P.log + 1] = ("%s %s %s"):format(rec.key or rec.id, tostring(rec.level), tostring(source))
       if #P.log > 30 then table.remove(P.log, 1) end
     end
-    for _, fn in ipairs(P.listeners) do pcall(fn, key, rec, changed) end
+    for _, fn in ipairs(P.listeners) do pcall(fn, rec.id, rec, changed) end
   end
   return rec
 end
@@ -92,11 +109,8 @@ P.Put = Put
 local function FromUnit(unit)
   local ok, player = pcall(function() return UnitExists(unit) and UnitIsPlayer(unit) end)
   if not ok or not Plain(player) or not player then return end
-  local okN, name, surname = pcall(function()
-    if UnitNameUnmodified then return UnitNameUnmodified(unit) end
-    return UnitName(unit)
-  end)
-  if not okN or not Text(name) then return end
+  local key, guid = Id.OfUnit(unit)
+  if not (key or guid) then return end
   local facts = {}
   local okL, level = pcall(UnitLevel, unit)
   if okL then facts.level = level end
@@ -108,8 +122,7 @@ local function FromUnit(unit)
     local okG, guild = pcall(GetGuildInfo, unit)
     if okG and Text(guild) then facts.guild = guild end
   end
-  if Text(surname) then facts.whole = name .. " " .. surname end
-  Put(name, facts, "unit")
+  Put(key, facts, "unit", guid)
 end
 P.FromUnit = FromUnit
 
@@ -146,7 +159,7 @@ local function ParseWho(text)
   local expected = LevelWord()
   if expected and word ~= expected then return nil end
   if not expected and word == "" then return nil end
-  local facts = { level = tonumber(level), whole = shown:find(" ", 1, true) and shown or nil }
+  local facts = { level = tonumber(level), whole = Id.IsWhole(shown) and Id.Parse(shown) or nil }
   local zone = rest:match("^.* %- (.-)%s*$")
   if zone then
     facts.zone = zone
@@ -188,7 +201,7 @@ local function FromFriends()
   for i = 1, math.min(tonumber(n) or 0, 100) do
     local okI, info = pcall(F.GetFriendInfoByIndex, i)
     if okI and type(info) == "table" and Plain(info.connected) and info.connected then
-      Put(info.name, { level = info.level, class = info.className, zone = info.area }, "friend")
+      Put(info.name, { level = info.level, class = info.className, zone = info.area }, "friend", info.guid)
     end
   end
 end
@@ -199,8 +212,9 @@ local function FromBNetGame(game)
   if client and BNET_CLIENT_WOW and client ~= BNET_CLIENT_WOW then return end
   local name = Text(game.characterName)
   if not name then return end
-  Put(name, { level = game.characterLevel, class = game.className, race = game.raceName, zone = game.areaName,
-    whole = name:find(" ", 1, true) and name or nil }, "bnet")
+  local realm = Text(game.realmName)
+  Put(Id.Key(name, realm and realm:gsub("%s", "") or nil) or name, { level = game.characterLevel, class = game.className,
+    race = game.raceName, zone = game.areaName }, "bnet", game.playerGuid)
 end
 
 local function FromBNet(index)
@@ -222,9 +236,10 @@ local function FromGuild()
   local ok, n = pcall(GetNumGuildMembers)
   if not ok or not Plain(n) then return end
   for i = 1, math.min(tonumber(n) or 0, 1000) do
-    local okI, name, _, _, level, _, zone, _, _, online, _, class = pcall(GetGuildRosterInfo, i)
+    local okI, name, _, _, level, _, zone, _, _, online, _, class, _, _, _, _, _, guid = pcall(GetGuildRosterInfo, i)
     if okI and Text(name) then
-      Put(name, { level = level, class = class, zone = (Plain(online) and online) and zone or nil, guild = guild }, "guild")
+      Put(name, { level = level, class = class, zone = (Plain(online) and online) and zone or nil, guild = guild }, "guild",
+        Plain(guid) and guid or nil)
     end
   end
 end
@@ -248,7 +263,8 @@ events:SetScript("OnEvent", function(_, event, a1, ...)
   elseif event == "WHO_LIST_UPDATE" then FromWhoList()
   elseif event == "CHAT_MSG_SYSTEM" then
     local link, facts = ParseWho(a1)
-    if link then Put(link, facts, "who") end
+    -- (the line's link names the player by its first name alone on WoW Forever: its whole name is the one shown)
+    if link then Put(facts.whole and Id.Key(facts.whole, Id.RealmOf(link)) or link, facts, "who") end
   elseif event == "FRIENDLIST_UPDATE" then FromFriends(); FromBNet()
   elseif event == "BN_FRIEND_INFO_CHANGED" then FromBNet(a1)
   elseif event == "BN_FRIEND_ACCOUNT_ONLINE" then FromBNet()

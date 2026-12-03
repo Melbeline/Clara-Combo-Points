@@ -143,60 +143,68 @@ function C.SetFilter(key, on) db.filter[key] = on and true or nil end
 ---------------------------------------------------------------------------
 -- Characters
 ---------------------------------------------------------------------------
--- A character's key: Name-Realm (the realm as the game writes it in names, without spaces)
--- (Clara Combo Points) The account's characters are kept by the first name the game gives them
--- (UnitName: on WoW Forever the surname comes apart). A whole name typed ("Clara Moon", in the mail's
--- To field) is that character: its key ("Clara-Realm"), when the account has exactly one so named.
-local function OwnFirst(full, where)
-  local first = type(full) == "string" and full:match("^(%S+)%s+%S")
-  if not first then return nil end
-  local want = (first .. "-" .. (where or realm or "")):lower()
-  local found
-  for key, c in pairs(db.chars) do
-    if not c.remote and key:lower() == want then
-      if found then return nil end
-      found = key
-    end
-  end
-  return found
-end
-
+-- A character's key: its whole name, first name and surname, and its realm ("Clara Moon-Realm": Identity.lua). Never
+-- its first name alone, which the game gives apart (UnitName) and two characters can share on a realm. A name typed (the
+-- mail's To field) is a character only when it is whole ("Clara Moon"); a first name alone tells no one.
+local Id = ns.Id
 local function KeyOf(name)
   if type(name) ~= "string" or name == "" or issecret(name) then return nil end
-  name = name:gsub("^%s+", ""):gsub("%s+$", "")
-  if not name:find("-", 1, true) then name = name .. "-" .. (realm or "") end
-  for key in pairs(db.chars) do
-    if key:lower() == name:lower() then return key end
+  local key = Id.Key(name, realm)
+  if not key then return nil end
+  for k in pairs(db.chars) do
+    if Id.Same(k, key) then return k end
   end
-  local base, where = name:match("^(.-)%-([^%-]*)$")
-  return OwnFirst(base, where) or name
+  return key
 end
 C.KeyOf = KeyOf
 
--- Mails to the account's characters recorded under a whole name by earlier versions: under the
--- character's own key again (one character, one entry), at every start.
-local function MergeWholeNames()
-  local merged = false
-  for key, c in pairs(db.chars) do
-    if c.remote then
-      local base, where = key:match("^(.-)%-([^%-]*)$")
-      local own = OwnFirst(base, where)
-      if own and own ~= key then
-        for uid, s in pairs(db.sends) do
-          if s.to == key then s.to = own; if C.Touched then C.Touched("s", uid) end end
-        end
-        db.chars[key] = nil
-        merged = true
+-- Entries an earlier version kept by a first name alone ("Clara-Realm"; the mails sent to one, who knows a recipe): under
+-- the character's key now when it can be told (the whole name kept with its bank; this character; the one character of
+-- that first name Clara knows, the account's own first), else let go (made again as that character is read)
+local function Rekey()
+  local Gd = ns.Money
+  local function Own(k)
+    local rec = Gd and Gd.db and Gd.db.chars and Gd.db.chars[k]
+    return rec ~= nil and rec.a == Gd.db.me
+  end
+  local old = {}
+  for key, c in pairs(db.chars) do if not Id.IsWhole(key) then old[#old + 1] = { key, c } end end
+  local to = {}
+  for _, e in ipairs(old) do
+    local key, c = e[1], e[2]
+    local _, where = Id.Parse(key)
+    local whole = (c.view and c.view.f and Id.Key(c.view.f, where)) or Id.Migrate(key, nil, Own)
+    db.chars[key] = nil
+    to[key] = whole or false
+    if not whole then Id.Dropped("reverse engineering", key) end
+    if whole then
+      local there = db.chars[whole]
+      if not there or (there.at or 0) < (c.at or 0) or (there.remote and not c.remote) then db.chars[whole] = c end
+    end
+  end
+  for uid, s in pairs(db.sends) do
+    local whole = to[s.to]
+    if whole then s.to = whole elseif whole == false or not Id.IsWhole(s.to) then db.sends[uid] = nil end
+  end
+  for _, r in pairs(db.recipes) do
+    local list = {}
+    for k in pairs(r.w) do list[#list + 1] = k end
+    for _, k in ipairs(list) do
+      if not Id.IsWhole(k) then
+        r.w[k] = nil
+        if to[k] then r.w[to[k]] = true end
       end
     end
   end
-  return merged
+  return #old > 0
 end
-C.MergeWholeNames = MergeWholeNames
+C.Rekey = Rekey
 
+-- A key as shown: the whole name, its realm after it when another
 local function ShortName(key)
-  local name, where = key:match("^(.-)%-(.*)$")
-  if where == realm then return name end
+  local name, where = Id.Parse(key)
+  if not name then return key end
+  if not where or where == realm then return name end
   return key
 end
 C.ShortName = ShortName
@@ -209,10 +217,9 @@ function C.IsMine(name)
   if db.chars[key] and not db.chars[key].remote then return true end
   local mail = ns.Mail and ns.Mail.db
   if mail then
-    local short = key:match("^(.-)%-") or key
-    local lower = short:lower()
-    if mail.own and mail.own[lower] then return true end
-    if ns.Mail.HasCategory and (ns.Mail.HasCategory(short, "mainalt") or ns.Mail.HasCategory(short, "bankalt")) then
+    local whole = Id.Name(key)
+    if mail.own and mail.own[whole:lower()] then return true end
+    if ns.Mail.HasCategory and (ns.Mail.HasCategory(whole, "mainalt") or ns.Mail.HasCategory(whole, "bankalt")) then
       return true
     end
   end
@@ -812,7 +819,7 @@ end
 
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, arg, arg2)
-  if not me and db and C.Identify and C.Identify() then MergeWholeNames() end
+  if not me and db and C.Identify then C.Identify() end
   if event == "PLAYER_ENTERING_WORLD" then
     if me then C.ScanBags() end
   elseif event == "BAG_UPDATE_DELAYED" then
@@ -858,12 +865,11 @@ end)
 -- name for it: "?'s Bank".)
 local function Identify()
   if me then return true end
-  local r = GetNormalizedRealmName and GetNormalizedRealmName()
-  if type(r) ~= "string" or issecret(r) or r == "" then r = ((GetRealmName and GetRealmName()) or ""):gsub("%s", "") end
-  local name = UnitName("player")
-  if type(name) ~= "string" or issecret(name) or name == "" or type(r) ~= "string" or issecret(r) or r == "" then return false end
+  local r = Id.Realm()
+  local key = Id.Me() -- (its whole name: "First Surname-Realm")
+  if r == "" or not key then return false end
   realm = r
-  me = name .. "-" .. realm
+  me = key
   mine = db.chars[me]
   if not mine then
     mine = { bags = {}, bank = {}, mail = {}, at = 0 }
@@ -880,8 +886,9 @@ local function Start()
   ClaraCraftDB = Clean(ClaraCraftDB)
   db = ClaraCraftDB
   C.db = db
+  realm = Id.Realm()
+  Rekey()
   Identify()
-  MergeWholeNames()
   for uid, s in pairs(db.sends) do
     if time() - s.at > MAIL_KEEP then db.sends[uid] = nil end
   end

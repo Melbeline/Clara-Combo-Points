@@ -12,6 +12,7 @@
 
 local ADDON, ns = ...
 local L = ns.L
+local Id = ns.Id
 
 if not ns:QolRuns("groupquests") then return end
 
@@ -25,7 +26,7 @@ local function PublicTable(t)
 end
 
 local PREFIX = "ClaraQuests"
-local PART = 240            -- a message's text, at most (the game takes 255)
+local LIMIT = 255           -- a message's text, at most (the game's limit), with who sends it at its end
 local SEND_EVERY = 0.3      -- between two messages
 local WAIT_THROTTLED = 1.5  -- the game said "too many": the next try
 local WAIT_LOCKED = 5       -- the game forbids addon messages for now (a boss fight): the next try
@@ -35,7 +36,7 @@ local TITLE_LINE, OBJECTIVE_LINE, PLAYER_LINE = LINE_TYPE.QuestTitle or 17, LINE
 local KIND = Enum and Enum.TooltipDataType or {}
 
 local G = {
-  members = {},   -- [whole name, lower-case] = { name, quests = { [questID] = { title, done, objs = { { have, need, kind, name } } } }, heard }
+  members = {},   -- [GUID, else key lower-case] = { name = whole name, key, guid, quests = { [questID] = { title, done, objs = { { have, need, kind, name } } } }, heard }
   sent = {},      -- [questID] = the record last sent
   queue = {},     -- messages waiting
   lastResult = nil,
@@ -43,42 +44,23 @@ local G = {
 ns.GroupQuests = G
 
 ---------------------------------------------------------------------------
--- Names: a member by its whole name (WoW Forever's "First Surname": a sender is heard so, a unit's is made so),
--- without the realm; kept lower-case
+-- Members: by their GUID and whole name ("First Surname-Realm"), never a first name alone: a message says who sends
+-- it (Id.Tag), and is taken only from the group's member of that whole name and GUID (Id.Untag)
 ---------------------------------------------------------------------------
-local function Short(name)
-  if type(name) ~= "string" or issecret(name) then return nil end
-  name = (name:match("^(.-)%-[^%-]*$") or name):gsub("^%s+", ""):gsub("%s+$", "")
-  return name ~= "" and name or nil
-end
-G.Short = Short
+local function MemberId(key, guid) return guid or (key and key:lower()) end
 
--- A unit's whole name ("First Surname", whatever the game's name settings hide), nil when hidden
-local function UnitWhole(unit)
-  local ok, name = pcall(ns.FullName, ns, unit)
-  if ok and type(name) == "string" and not issecret(name) and name ~= "" then return name end
-end
-
-local function Me()
-  local name = UnitWhole("player")
-  return name and name:lower()
-end
-
--- The group's unit tokens, and each member's token by name
+-- The group's unit tokens
 local function Units()
-  local list = {}
-  if IsInRaid and IsInRaid() then
-    for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do list[#list + 1] = "raid" .. i end
-  else
-    for i = 1, (GetNumSubgroupMembers and GetNumSubgroupMembers() or 0) do list[#list + 1] = "party" .. i end
-  end
+  local list = Id.GroupUnits()
+  table.remove(list, 1) -- (not "player")
   return list
 end
-function G.UnitOf(key)
-  for _, unit in ipairs(Units()) do
-    local name = UnitWhole(unit)
-    if name and name:lower() == key then return unit end
-  end
+
+-- A member's unit (by its id in G.members), nil when not in the group
+function G.UnitOf(memberId)
+  local m = G.members[memberId]
+  if not m then return nil end
+  return (Id.GroupUnit(m.guid or m.key))
 end
 
 local function InGroup() return IsInGroup and IsInGroup() or false end
@@ -154,7 +136,16 @@ function G.Snapshot()
   return out
 end
 
-function G.Record(id, q)
+-- The room a message's records have: the game's limit less who sends it (nil when this character's whole name is not
+-- known yet: nothing sent)
+local function Room()
+  local tail = Id.Tag("")
+  return tail and (LIMIT - #tail) or nil
+end
+G.Room = Room
+
+function G.Record(id, q, room)
+  local PART = room or Room() or 0
   local parts = { "Q", tostring(id), q[2] and "1" or "0", q[1] }
   for _, o in ipairs(q[3]) do parts[#parts + 1] = ("%d,%d,%s,%s"):format(o[1], o[2], o[3], o[4]) end
   local record = table.concat(parts, "^")
@@ -166,7 +157,8 @@ function G.Record(id, q)
 end
 
 -- Records into messages, each under the game's limit
-local function Pack(records)
+local function Pack(records, room)
+  local PART = room or Room() or 0
   local messages, current = {}, ""
   for _, r in ipairs(records) do
     if current ~= "" and #current + 1 + #r > PART then
@@ -197,7 +189,9 @@ sender:SetScript("OnUpdate", function(self, elapsed)
     self:Hide()
     return
   end
-  local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, channel)
+  local tagged = Id.Tag(text)
+  local ok, result = false, 9
+  if tagged and #tagged <= LIMIT then ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, tagged, channel) end
   if not ok then result = 9 end
   if Secret(result) then result = 9 end
   G.lastResult = result
@@ -224,6 +218,8 @@ function G.Update(full)
     wipe(G.sent)
     return
   end
+  local room = Room()
+  if not room then return end
   local snap = G.Snapshot()
   if not snap then return end
   local ids = {}
@@ -232,7 +228,7 @@ function G.Update(full)
   local records, now = {}, {}
   if full then records[1] = "F" end
   for _, id in ipairs(ids) do
-    local r = G.Record(id, snap[id])
+    local r = G.Record(id, snap[id], room)
     now[id] = r
     if full or G.sent[id] ~= r then records[#records + 1] = r end
   end
@@ -243,7 +239,7 @@ function G.Update(full)
     for _, id in ipairs(gone) do records[#records + 1] = "X^" .. id end
   end
   G.sent = now
-  if records[1] then Send(Pack(records)) end
+  if records[1] then Send(Pack(records, room)) end
 end
 
 -- Soon (several changes at once: one update)
@@ -288,18 +284,20 @@ end
 function G.Heard(text, channel, from)
   if Secret(text, channel, from) or type(text) ~= "string" then return end
   if channel ~= "PARTY" and channel ~= "RAID" and channel ~= "INSTANCE_CHAT" then return end
-  local name = Short(from)
-  if not name or name:lower() == Me() then return end
+  local body, key, guid = Id.Untag(from, text, channel) -- (its sender: a member, by its whole name and GUID)
+  if not body or Id.IsMe(guid or key) then return end
+  text = body
   if text == "H" then -- (a member just joined or reloaded: our whole log to them)
     Soon(true, 0.5 + math.random() * 1.5)
     return
   end
-  local member = G.members[name:lower()]
+  local mid = MemberId(key, guid)
+  local member = G.members[mid]
   if not member then
     member = { quests = {} }
-    G.members[name:lower()] = member
+    G.members[mid] = member
   end
-  member.name = name
+  member.name, member.key, member.guid = Id.Name(key), key, guid
   member.heard = GetTime()
   for record in (text .. "~"):gmatch("(.-)~") do Parse(member, record) end
 end
@@ -312,11 +310,12 @@ local function Prune()
   end
   local here = {}
   for _, unit in ipairs(Units()) do
-    local name = UnitWhole(unit)
-    if not name then return end -- (the names hidden for now: nothing forgotten)
-    here[name:lower()] = true
+    local key, guid = Id.OfUnit(unit)
+    if not (key or guid) then return end -- (the names hidden for now: nothing forgotten)
+    if guid then here[guid] = true end
+    if key then here[key:lower()] = true end
   end
-  for name in pairs(G.members) do if not here[name] then G.members[name] = nil end end
+  for mid in pairs(G.members) do if not here[mid] then G.members[mid] = nil end end
 end
 
 ---------------------------------------------------------------------------
@@ -427,12 +426,16 @@ function G.Lines(data)
   if not kind then return nil end
   local keys = {}
   for k in pairs(G.members) do keys[#keys + 1] = k end
-  table.sort(keys)
+  table.sort(keys, function(a, b) -- (by name, then by GUID: two of one name stay apart)
+    local na, nb = (G.members[a].name or ""):lower(), (G.members[b].name or ""):lower()
+    if na ~= nb then return na < nb end
+    return a < b
+  end)
   local out = {}
   for _, key in ipairs(keys) do
     local member = G.members[key].name
     local unit = G.UnitOf(key)
-    local guid = unit and UnitGUID(unit)
+    local guid = G.members[key].guid or (unit and UnitGUID(unit))
     if Secret(guid) then guid = nil end
     local quests = G.members[key].quests
     local ids = {}
@@ -510,9 +513,9 @@ function G.Report()
   if not InGroup() then P(L.GQ_REPORT_ALONE) return end
   local any = false
   for _, unit in ipairs(Units()) do
-    local name = UnitWhole(unit)
+    local key, guid, name = Id.OfUnit(unit)
     if name then
-      local m = G.members[name:lower()]
+      local m = (guid and G.members[guid]) or G.members[key:lower()]
       if m then
         local count = 0
         for _ in pairs(m.quests) do count = count + 1 end

@@ -186,6 +186,11 @@ function lookupProto:ByName(name)
 	if name == nil or not canaccessvalue(name) then
 		return nil
 	end
+	-- A first name alone could be anyone (Clara's Identity.lua): no relation
+	-- claimed on it, only on a whole name.
+	if not ClaraNS.Id.IsWhole(name) then
+		return nil
+	end
 
 	if self.inGuild and C_GuildInfo.MemberExistsByName(name) then
 		return LFGF.RELATION_GUILD

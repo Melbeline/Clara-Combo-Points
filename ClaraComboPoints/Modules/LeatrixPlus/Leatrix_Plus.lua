@@ -191,7 +191,8 @@
 			if not canaccessvalue(npcName) then return end
 			if npcName and UnitIsPlayer(npcName) then
 				if UnitInParty(npcName) or UnitInRaid(npcName) then
-					if not LeaPlusLC:FriendCheck(npcName) then
+					local npcGUID = UnitGUID("questnpc") -- (Clara Combo Points: its GUID, never its first name alone)
+					if not LeaPlusLC:FriendCheck(npcName, canaccessvalue(npcGUID) and npcGUID or nil) then
 						DeclineQuest()
 						return
 					end
@@ -558,14 +559,27 @@
 		-- Do nothing if name is empty (such as whispering from the Battle.net app)
 		if not name then return end
 
+		-- (Clara Combo Points) a character by its GUID, else its whole name, first name and surname ("First
+		-- Surname-Realm", Clara's Identity.lua): never by a first name alone, which could be anyone (a stranger of a
+		-- friend's first name was taken for that friend: the GUID test below was always true)
+		local Id = ClaraNS.Id
+		if not Id.IsGUID(guid) then guid = nil end
+		local key = Id.OfSender(not (issecretvalue and issecretvalue(name)) and name or nil, guid)
+		local function Same(otherName, otherGUID)
+			if issecretvalue and (issecretvalue(otherName) or issecretvalue(otherGUID)) then return false end
+			if guid and Id.IsGUID(otherGUID) then return otherGUID == guid end
+			local other = type(otherName) == "string" and Id.Key(otherName)
+			return key ~= nil and other ~= nil and other ~= false and Id.Same(other, key)
+		end
+
 		-- (Clara Combo Points) the player's own characters count as friends: Clara's list of them in the friends
 		-- window, and those the gold tracker knows (WoW Forever's friends list takes none of them)
-		if ClaraNS.AltFriends and ClaraNS.AltFriends.IsAlt and ClaraNS.AltFriends.IsAlt(name) then return true end
+		if key and ClaraNS.AltFriends and ClaraNS.AltFriends.IsAlt and ClaraNS.AltFriends.IsAlt(key) then return true end
 
 		-- (Clara Combo Points) and the player's characters on another WoW account of the same Battle.net account, by
 		-- their GUID: the game's own test (its menus use it to tell the player's characters), then their Battle.net
 		-- account against the player's
-		if type(guid) == "string" and not (issecretvalue and issecretvalue(guid)) and guid:find("^Player%-") then
+		if guid then
 			local function Plain(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
 			local related = C_AccountInfo and C_AccountInfo.IsGUIDRelatedToLocalAccount
 			if related then
@@ -584,19 +598,16 @@
 			end
 		end
 
+		-- Neither a GUID nor a whole name: no one to match
+		if not (guid or key) then return end
+
 		-- Update friends list
 		C_FriendList.ShowFriends()
 
-		-- Remove realm (since we have GUID checking)
-		name = strsplit("-", name, 2)
-
 		-- Check character friends
 		for i = 1, C_FriendList.GetNumFriends() do
-			-- Return true is character name matches and GUID matches if there is one (realm is not checked)
 			local friendInfo = C_FriendList.GetFriendInfoByIndex(i)
-			local charFriendName = C_FriendList.GetFriendInfoByIndex(i).name
-			charFriendName = strsplit("-", charFriendName, 2)
-			if (name == charFriendName) and (guid and (guid == friendInfo.guid) or true) then
+			if friendInfo and Same(friendInfo.name, friendInfo.guid) then
 				return true
 			end
 		end
@@ -607,9 +618,8 @@
 			local numtoons = C_BattleNet.GetFriendNumGameAccounts(i)
 			for j = 1, numtoons do
 				local gameAccountInfo = C_BattleNet.GetFriendGameAccountInfo(i, j)
-				local characterName = gameAccountInfo.characterName
-				local client = gameAccountInfo.clientProgram
-				if client == "WoW" and characterName == name then
+				if gameAccountInfo and gameAccountInfo.clientProgram == "WoW"
+					and Same(gameAccountInfo.characterName, gameAccountInfo.playerGuid) then
 					return true
 				end
 			end
@@ -620,12 +630,8 @@
 			local gCount = GetNumGuildMembers()
 			for i = 1, gCount do
 				local gName, void, void, void, void, void, void, void, gOnline, void, void, void, void, gMobile, void, void, gGUID = GetGuildRosterInfo(i)
-				if gOnline and not gMobile then
-					gName = strsplit("-", gName, 2)
-					-- Return true if character name matches including GUID if there is one
-					if (name == gName) and (guid and (guid == gGUID) or true) then
-						return true
-					end
+				if gOnline and not gMobile and Same(gName, gGUID) then
+					return true
 				end
 			end
 		end
@@ -639,9 +645,7 @@
 					local cMembersInfo = CommunitiesUtil.GetMemberInfo(community.clubId, cMemberIds)
 					for void, member in pairs(cMembersInfo) do
 						if member and member.name and member.presence and member.presence ~= Enum.ClubMemberPresence.Offline and member.presence ~= Enum.ClubMemberPresence.OnlineMobile then
-							local cName = strsplit("-", member.name, 2)
-							-- Return true if character name matches including GUID if there is one
-							if (name == cName) and (guid and member.guid and (guid == member.guid) or true) then
+							if Same(member.name, member.guid) then
 								return true
 							end
 						end
@@ -3144,17 +3148,16 @@
 						if event == "CHAT_MSG_WHISPER" then
 							local void, void, void, void, void, void, void, void, void, guid = ...
 							if LeaPlusLC:FriendCheck(arg2, guid) or LeaPlusLC["InviteFriendsOnly"] == "Off" then
-								-- If whisper name is same realm, remove realm name
-								local theWhisperName, theWhisperRealm = strsplit("-", arg2, 2)
-								if theWhisperRealm then
-									local void, theCharRealm = UnitFullName("player")
-									if theCharRealm then
-										if theWhisperRealm == theCharRealm then arg2 = theWhisperName end
-									end
+								-- (Clara Combo Points) invited by its whole name, first name and surname (its GUID
+								-- tells it, Clara's Identity.lua), its realm left out when it is this one's: never
+								-- by a first name alone, which could be anyone
+								local Id = ClaraNS.Id
+								local key = Id.OfSender(arg2, Id.IsGUID(guid) and guid or nil)
+								if key then
+									if Id.RealmOf(key) == Id.Realm() then key = Id.Name(key) end
+									-- Invite whisper player
+									C_PartyInfo.InviteUnit(key)
 								end
-
-								-- Invite whisper player
-								C_PartyInfo.InviteUnit(arg2)
 							end
 						elseif event == "CHAT_MSG_BN_WHISPER" then
 							local presenceID = select(11, ...)
@@ -10253,7 +10256,10 @@
 				return
 			end)
 
-			local charName = GetUnitName("player")
+			-- (Clara Combo Points) this character by its whole name, first name and surname (Clara's Identity.lua): never
+			-- its first name alone, which another's duel could carry
+			-- (its magic characters escaped for the patterns below, and for the gsub that puts it in them)
+			local charName = (select(3, ClaraNS.Id.Me()) or "\001"):gsub("%p", "%%%%%0")
 			local charRealm = GetNormalizedRealmName()
 			local nameRealm = charName .. "%%-" .. charRealm
 
@@ -15066,6 +15072,18 @@
 ----------------------------------------------------------------------
 
 	-- Slash command function
+	-- (Clara Combo Points) a group member's name, to uninvite or invite it: its whole name, first name and surname
+	-- (Clara's Identity.lua), with its realm when another's; nil for this character, or one whose whole name is not known
+	local function GroupMemberName(unit)
+		if unit == "player" then return nil end
+		local ok, me = pcall(UnitIsUnit, unit, "player")
+		if ok and me == true then return nil end
+		local key = ClaraNS.Id.OfUnit(unit)
+		if not key then return nil end
+		if ClaraNS.Id.RealmOf(key) == ClaraNS.Id.Realm() then return ClaraNS.Id.Name(key) end
+		return key
+	end
+
 	function LeaPlusLC:SlashFunc(str)
 		if str and str ~= "" then
 			-- Get parameters in lower case with duplicate spaces removed
@@ -16206,13 +16224,11 @@
 			elseif str == "dis" then
 				-- Disband group
 				if not LeaPlusLC:IsInLFGQueue() and not IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
-					local x = GetNumGroupMembers() or 0
-					for i = x, 1, -1 do
-						if GetNumGroupMembers() > 0 then
-							local name = GetRaidRosterInfo(i)
-							if name and name ~= UnitName("player") then
-								C_PartyInfo.UninviteUnit(name)
-							end
+					-- (Clara Combo Points) each member but this character (its GUID), by its whole name
+					for i, unit in ipairs(ClaraNS.Id.GroupUnits()) do
+						local name = GroupMemberName(unit)
+						if name and GetNumGroupMembers() > 0 then
+							C_PartyInfo.UninviteUnit(name)
 						end
 					end
 				else
@@ -16225,14 +16241,12 @@
 					if UnitIsGroupLeader("player") then
 						-- Disband
 						local groupNames = {}
-						local x = GetNumGroupMembers() or 0
-						for i = x, 1, -1 do
-							if GetNumGroupMembers() > 0 then
-								local name = GetRaidRosterInfo(i)
-								if name and name ~= UnitName("player") then
-									C_PartyInfo.UninviteUnit(name)
-									tinsert(groupNames, name)
-								end
+						-- (Clara Combo Points) each member but this character (its GUID), by its whole name
+						for i, unit in ipairs(ClaraNS.Id.GroupUnits()) do
+							local name = GroupMemberName(unit)
+							if name and GetNumGroupMembers() > 0 then
+								C_PartyInfo.UninviteUnit(name)
+								tinsert(groupNames, name)
 							end
 						end
 						-- Reinvite

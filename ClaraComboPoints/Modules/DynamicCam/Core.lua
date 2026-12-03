@@ -828,6 +828,8 @@ end
 
 function DynamicCam:InitDatabase()
   self.db = LibStub("AceDB-3.0"):New("ClaraDynamicCamDB", self.defaults, true)
+  -- (Clara: this character by its whole name, never its first name alone: Identity.lua)
+  if ClaraNS and ClaraNS.Id then ClaraNS.Id.AceRekey(self.db) end
   self.db.RegisterCallback(self, "OnProfileChanged", "RefreshConfig")
   self.db.RegisterCallback(self, "OnProfileCopied", "RefreshConfig")
   self.db.RegisterCallback(self, "OnProfileReset", "RefreshConfig")

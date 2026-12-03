@@ -574,8 +574,9 @@ local function UpdateActions(row, entry)
 			table.insert(links, location)
 		end
 
+		local who = entry.actionKey or name
 		invite.action = function()
-			C_PartyInfo.InviteUnit(name)
+			C_PartyInfo.InviteUnit(who)
 		end
 		table.insert(links, invite)
 	end
@@ -672,13 +673,23 @@ local function Record(log, text, name, guid, lineID)
 
 	-- WHO GETS LOCATION AND INVITE, decided once: anyone whose name can be
 	-- read, a whisper from yourself included
-	-- (.claude/rules/whisper-location-lookup.md).
-	local actionName = LFGF.Readable(name, nil)
+	-- (.claude/rules/whisper-location-lookup.md). By the WHOLE name, first name
+	-- and surname (Clara's Identity.lua: by the GUID, else a sender's name when it
+	-- is whole): never a first name alone, which could be anyone -- without it,
+	-- no action.
+	local actionName, actionKey
+	local readable = LFGF.Readable(name, nil)
+	if readable ~= nil then
+		actionKey = ClaraNS.Id.OfSender(readable, LFGF.Readable(guid, nil))
+		actionName = actionKey and ClaraNS.Id.Name(actionKey) or nil
+		-- (another realm's: its realm with it, for the invite)
+		if actionKey and ClaraNS.Id.RealmOf(actionKey) == ClaraNS.Id.Realm() then actionKey = actionName end
+	end
 
 	log.Provider:Insert({
 		text = text, name = name,
 		classFilename = classFilename, level = level,
-		actionName = actionName,
+		actionName = actionName, actionKey = actionKey,
 		-- Kept for the row's menu, which is opened long after this returns.
 		guid = guid, lineID = lineID,
 	})

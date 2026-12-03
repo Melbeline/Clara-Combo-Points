@@ -25,6 +25,7 @@ local ADDON, ns = ...
 local L = ns.L
 local M, C, Gd, Pr = ns.Mail, ns.Craft, ns.Money, ns.Prices
 local AF = ns.AltFriends
+local Id = ns.Id
 if not (M or C or Gd or Pr) then return end
 
 local issecret = issecretvalue or function() return false end
@@ -134,6 +135,7 @@ if M then
     end,
     put = function(key, rec, at)
       local db = M.db
+      if type(key) ~= "string" or not Id.IsWhole(key) then return end -- (an older Clara's first name alone: no one)
       if rec then
         local cats = {}
         for id, on in pairs(type(rec.c) == "table" and rec.c or {}) do if type(id) == "string" and on == true then cats[id] = true end end
@@ -182,7 +184,7 @@ if M then
     put = function(key, rec, at)
       if type(key) ~= "number" then return end
       if rec and type(rec.cat) == "string" then
-        M.db.items[key] = { cat = rec.cat, who = type(rec.who) == "string" and rec.who or nil }
+        M.db.items[key] = { cat = rec.cat, who = type(rec.who) == "string" and Id.IsWhole(rec.who) and rec.who or nil }
       else
         M.db.items[key] = nil
       end
@@ -194,11 +196,12 @@ if M then
     stamp = function(d, key) return d.mail.st.o[key] or 0 end,
     get = function(d, key) return d.mail.own[key] and true or nil end,
     put = function(key, rec, at)
+      if type(key) ~= "string" or not Id.IsWhole(key) then return end
       M.db.own[key] = rec and true or nil
       M.db.st.o[key] = at
     end,
     union = function(key, rec)
-      if rec and not M.db.own[key] then M.db.own[key] = true end
+      if rec and not M.db.own[key] and Id.IsWhole(key) then M.db.own[key] = true end
       return false
     end,
   }
@@ -213,7 +216,8 @@ if C then
       return c and { bags = c.bags, bank = c.bank, mail = c.mail, mailAt = c.mailAt, at = c.at, class = c.class, remote = c.remote, view = c.view } or nil
     end,
     put = function(key, rec)
-      if type(key) ~= "string" or key == C.me or type(rec) ~= "table" then return end
+      -- (by its whole name only: an older Clara's first-name entry tells no one; never this character's own)
+      if type(key) ~= "string" or not Id.IsWhole(key) or key == C.me or Id.IsMe(key) or type(rec) ~= "table" then return end
       local clean = C.Clean({ chars = { [key] = rec } }).chars[key]
       if clean then C.db.chars[key] = clean end
     end,
@@ -225,6 +229,7 @@ if C then
     put = function(key, rec)
       if type(key) ~= "string" or type(rec) ~= "table" then return end
       local clean = C.Clean({ sends = { [key] = rec } }).sends[key]
+      if clean and not Id.IsWhole(clean.to) then return end -- (to a first name alone: no one can be told)
       if clean and time() - clean.at < 30 * 86400 then C.db.sends[key] = clean end
       if clean and not C.db.chars[clean.to] then
         C.db.chars[clean.to] = { bags = {}, bank = {}, mail = {}, at = 0, remote = true }
@@ -249,6 +254,7 @@ if C then
       if type(key) ~= "number" or type(rec) ~= "table" then return end
       local clean = C.Clean({ recipes = { [key] = rec } }).recipes[key]
       if not clean then return end
+      for k in pairs(clean.w) do if not Id.IsWhole(k) then clean.w[k] = nil end end -- (who knows it: whole names only)
       local old = C.db.recipes[key]
       if old then Union(old.w, clean.w) end
       C.db.recipes[key] = clean
@@ -258,7 +264,7 @@ if C then
     union = function(key, rec)
       local old = C.db.recipes[key]
       if old and type(rec) == "table" and type(rec.w) == "table" then
-        for k, on in pairs(rec.w) do if type(k) == "string" and on == true then old.w[k] = true end end
+        for k, on in pairs(rec.w) do if type(k) == "string" and on == true and Id.IsWhole(k) then old.w[k] = true end end
         C.RecipesChanged()
       end
       return old == nil
@@ -491,8 +497,9 @@ function S.Gone(name)
     local e = queue[i]
     if e[2] == "WHISPER" and type(e[3]) == "string" and e[3]:lower() == low then table.remove(queue, i) end
   end
-  for key, whole in pairs(S.whole) do
-    if type(whole) == "string" and whole:lower() == low and S.heardOn[key] == "WHISPER" then
+  for key, how in pairs(S.heardOn) do
+    local whole = S.WhisperTo and S.WhisperTo(key)
+    if how == "WHISPER" and type(whole) == "string" and whole:lower() == low then
       local was = S.seen[key]
       S.seen[key] = nil
       if was and S.Presence then S.Presence(key, false) end
@@ -557,12 +564,11 @@ local Peers -- (below)
 -- never the group, whose addons could read it, and whispered to the player's characters online the channel does not
 -- reach: Peers, below); unsigned: the key itself, whispered
 local function Send(msg, to, unsigned)
-  if not unsigned then
-    -- (its account and its whole name: a character of one of the player's accounts not known yet is taken by them, and
-    -- answered by whisper by its whole name, the first name the game gives finding no one on WoW Forever)
-    msg.a = msg.a or (Gd and Gd.db and Gd.db.me) or nil
-    msg.w = msg.w or (ns.FullName and ns:FullName("player")) or nil
-  end
+  -- (who sends it, always: its whole name and GUID, the receiver's only way to tell it; never its first name, which the
+  -- game gives alone and two characters can share. Signed: its account too, a character of one of the player's accounts
+  -- not known yet being taken by it)
+  Id.Stamp(msg)
+  if not unsigned then msg.a = msg.a or (Gd and Gd.db and Gd.db.me) or nil end
   local payload = ns.Encode64(ns.Serialize(msg))
   local text = (unsigned and "------" or Hex(Hash(sdb.key .. payload))) .. payload
   msgCount = msgCount + 1
@@ -583,11 +589,15 @@ S.Send = Send
 ---------------------------------------------------------------------------
 -- Who is one of the player's characters
 ---------------------------------------------------------------------------
-local function KeyOf(sender)
-  if type(sender) ~= "string" or issecret(sender) then return nil end
-  if sender:find("-", 1, true) then return sender end
-  return sender .. "-" .. (realm or "")
+-- Where a whisper to a character goes: its whole name ("First Surname"; its realm after it when another), never its
+-- first name alone, which finds no one on WoW Forever
+local function WhisperTo(key)
+  local name, where = Id.Parse(key)
+  if not (name and Id.IsWhole(name)) then return nil end
+  if where and where ~= realm then return name .. "-" .. where end
+  return name
 end
+S.WhisperTo = WhisperTo
 
 -- One of the player's own WoW accounts: this one, or one the Windows script brought from this computer
 local function OwnAccount(id)
@@ -602,16 +612,17 @@ local function OwnAccount(id)
 end
 S.OwnAccount = OwnAccount
 
-local function Trusted(key)
-  if not (key and sdb) then return false end
+-- One of the player's characters, by its key ("First Surname-Realm") and its GUID: logged in on one of the player's
+-- accounts, or the gold tracker's on one of them (under that whole name with that GUID, or under its GUID alone:
+-- renamed). Never by its first name.
+local function Trusted(key, guid)
+  if not (key and sdb and Id.IsWhole(key)) then return false end
   if sdb.mine[key] or sdb.ownChars[key] then return true end -- (logged in here, or on another of this computer's)
   local rec = Gd and Gd.db and Gd.db.chars[key]
-  if rec ~= nil then return OwnAccount(rec.a) end
-  -- (the gold tracker keys a character by its whole name, "First Surname-Realm"; the game names a sender by its first
-  -- name: any of the player's own characters with that first name and realm)
-  if Gd and Gd.db then
+  if rec ~= nil and not (guid and rec.g and rec.g ~= guid) then return OwnAccount(rec.a) end
+  if guid and Gd and Gd.db then
     for _, r in pairs(Gd.db.chars) do
-      if type(r) == "table" and r.n and (r.n .. "-" .. (r.r or "")) == key and OwnAccount(r.a) then return true end
+      if type(r) == "table" and r.g == guid then return OwnAccount(r.a) end
     end
   end
   return false
@@ -624,31 +635,31 @@ S.Trusted = Trusted
 -- The player's characters on their other accounts, online (the friends list's checks say so: AltFriends.lua) and not
 -- heard on the hidden channel lately: whispered to. WoW Forever's realm is many servers: a channel may not reach a
 -- character on another one, a whisper does; without this, a change went over only with the files, after a logout.
-S.heardOn = {} -- character -> "CHANNEL" or "WHISPER": how it was heard last
-S.whole = {}   -- character -> its whole name, as it gave it ("First Surname")
+S.heardOn = {} -- character (its key) -> "CHANNEL" or "WHISPER": how it was heard last
 function Peers()
   local list, AF = {}, ns.AltFriends
   if not (AF and AF.Online and Gd and Gd.db and Gd.db.chars) then return list end
   for _, rec in pairs(Gd.db.chars) do
-    if type(rec) == "table" and rec.n and rec.a and rec.a ~= Gd.db.me and OwnAccount(rec.a) then
-      local whole = Gd.FullName and Gd.FullName(rec) or rec.n
-      local plain = rec.n .. "-" .. (rec.r or "")
-      local heard = S.seen[plain]
-      local byChannel = channelId and S.heardOn[plain] == "CHANNEL" and heard and GetTime() - heard < S.PRESENT
-      if not byChannel and (rec.r or "") == (realm or "") and AF.Online(whole) and not S.IsGone(whole, plain) then
+    -- (by its whole name only: a record without its surname, from an old version, cannot be whispered)
+    if type(rec) == "table" and rec.n and rec.s and rec.a and rec.a ~= Gd.db.me and OwnAccount(rec.a) then
+      local whole = Gd.FullName(rec)
+      local key = Id.Key(whole, rec.r)
+      local heard = key and S.seen[key]
+      local byChannel = channelId and S.heardOn[key] == "CHANNEL" and heard and GetTime() - heard < S.PRESENT
+      if key and not byChannel and (rec.r or "") == (realm or "") and AF.Online(whole) and not S.IsGone(whole, key) then
         list[#list + 1] = whole
       end
     end
   end
-  -- (and the ones heard by whisper lately, by the whole name they gave: one not in the gold tracker yet)
+  -- (and the ones heard by whisper lately, by their whole name: one not in the gold tracker yet)
   local listed = {}
   for _, name in ipairs(list) do listed[name:lower()] = true end
-  for key, whole in pairs(S.whole) do
-    local heard = S.seen[key]
-    if S.heardOn[key] == "WHISPER" and heard and GetTime() - heard < S.PRESENT and not listed[whole:lower()]
-      and not S.IsGone(whole, key) then
-      listed[whole:lower()] = true
-      list[#list + 1] = whole
+  for key, how in pairs(S.heardOn) do
+    local heard, to = S.seen[key], WhisperTo(key)
+    if how == "WHISPER" and to and heard and GetTime() - heard < S.PRESENT and not listed[to:lower()]
+      and not S.IsGone(to, key) then
+      listed[to:lower()] = true
+      list[#list + 1] = to
     end
   end
   return list
@@ -743,7 +754,7 @@ S.Hello = Hello
 -- f: 1, an update asked for (Update, below): everything compared, the recipes too, this one's own data read now, and
 -- a hello back whatever the time, so that the asker sends what it has newer; 2, that hello back (no other asked for)
 local function OnHello(sender, msg, chatType)
-  local to = chatType == "WHISPER" and S.whole[sender] or nil -- (heard by whisper: answered the same way)
+  local to = chatType == "WHISPER" and WhisperTo(sender) or nil -- (heard by whisper: answered the same way)
   local full = msg.f == 1 or msg.f == 2
   if msg.f == 1 and S.Fresh then S.Fresh() end
   local theirs = type(msg.d) == "table" and msg.d or {}
@@ -805,34 +816,33 @@ S.Touched = Touched
 local parts = {}   -- sender .. id -> { n, got, list }
 
 local function Handle(sender, chatType, text)
-  local key = KeyOf(sender)
-  if not key or key == me then return end
   local tag, payload = text:sub(1, 6), text:sub(7)
   local msg = ns.Deserialize(ns.Decode64(payload) or "")
   if type(msg) ~= "table" then return end
+  -- Who sends it: its whole name and GUID, as the message says them and as they fit the game's sender (Identity.lua);
+  -- a message that does not say them (an older Clara's), or says another's: nothing taken from it
+  local key, guid = Id.FromMessage(sender, msg.w, msg.g, chatType)
+  if not key or Id.IsMe(key) or (guid and Id.IsMe(guid)) then return end
   if tag == "------" then
     -- the key, whispered by a character trusted
-    if msg.t == "K" and chatType == "WHISPER" and Trusted(key) then
-      if not Adopt(msg.k) and type(msg.k) == "string" and msg.k > myKey then Send({ t = "K", k = myKey }, key, true) end
+    if msg.t == "K" and chatType == "WHISPER" and Trusted(key, guid) then
+      if not Adopt(msg.k) and type(msg.k) == "string" and msg.k > myKey then Send({ t = "K", k = myKey }, WhisperTo(key), true) end
       Hello()
     end
     return
   end
   if tag ~= Hex(Hash(myKey .. payload)) then
     -- not signed with our key: one of the player's own characters with another key gets ours, whispered
-    if msg.t == "H" and Trusted(key) then Send({ t = "K", k = myKey }, key, true) end
+    if msg.t == "H" and Trusted(key, guid) then Send({ t = "K", k = myKey }, WhisperTo(key), true) end
     return
   end
   -- signed: and one of the player's own accounts' characters (a key once known elsewhere opens nothing). One not known
   -- here yet (new, or played since the files last came): signed with the key, which only the player's characters have,
   -- and naming one of the player's own accounts as its own: one of theirs (kept as such)
-  if not Trusted(key) then
+  if not Trusted(key, guid) then
     if type(msg.a) == "string" and not issecret(msg.a) and OwnAccount(msg.a) then sdb.ownChars[key] = true else return end
   end
-  if type(msg.w) == "string" and not issecret(msg.w) and #msg.w <= 48 and msg.w:find(" ", 1, true) then
-    S.whole[key] = msg.w
-  end
-  if S.asked and GetTime() - S.asked.at < 30 then S.asked.heard[S.whole[key] or key] = true end
+  if S.asked and GetTime() - S.asked.at < 30 then S.asked.heard[key] = true end
   if msg.t == "Q" then -- (logging out)
     local was = S.seen[key]
     S.seen[key] = nil
@@ -915,10 +925,7 @@ local function TakeIncoming()
     if money and money.me and dropped[money.me] then
       x.dropped = true
       for key, rec in pairs(money.chars or {}) do
-        if type(rec) == "table" and rec.a == money.me then
-          skip[key] = true
-          if rec.n then skip[rec.n .. "-" .. (rec.r or "")] = true end
-        end
+        if type(rec) == "table" and rec.a == money.me then skip[key] = true end
       end
     end
   end
@@ -930,18 +937,16 @@ local function TakeIncoming()
       if d.money and d.money.me then -- (an account of this computer: the player's, and the characters played there)
         sdb.own[d.money.me] = true
         for key, rec in pairs(d.money.chars or {}) do
-          if type(rec) == "table" and rec.a == d.money.me then
-            sdb.ownChars[key] = true
-            if rec.n then sdb.ownChars[rec.n .. "-" .. (rec.r or "")] = true end -- (as the game names a sender)
-          end
+          if type(rec) == "table" and rec.a == d.money.me and Id.IsWhole(key) then sdb.ownChars[key] = true end
         end
       end
       if S.MergeFrom(d) then any = true end
       local other = type(src.ClaraSyncDB) == "table" and Clean(src.ClaraSyncDB)
       if other then
         for id in pairs(other.own) do if not dropped[id] then sdb.own[id] = true end end
-        for key in pairs(other.mine) do if not skip[key] then sdb.ownChars[key] = true end end
-        for key in pairs(other.ownChars) do if not skip[key] then sdb.ownChars[key] = true end end
+        -- (by their whole names only: an older Clara's first names tell no one)
+        for key in pairs(other.mine) do if not skip[key] and Id.IsWhole(key) then sdb.ownChars[key] = true end end
+        for key in pairs(other.ownChars) do if not skip[key] and Id.IsWhole(key) then sdb.ownChars[key] = true end end
         -- (the newer generation of key wins, then the smaller key)
         if other.key and (other.gen > sdb.gen or (other.gen == sdb.gen and other.key < sdb.key)) then
           sdb.key, sdb.gen = other.key, other.gen
@@ -964,44 +969,29 @@ local function PurgeOthers()
   local known = false
   for id in pairs(sdb.own) do if id ~= Gd.db.me then known = true break end end
   if not known then return false end
-  -- (a character's names as the mail module keys them: its whole name, its first name)
-  local function MailKeys(rec, key)
-    local first = rec.n or key:match("^(.-)%-") or key
-    local out = { first:lower() }
-    if rec.s then out[2] = (first .. " " .. rec.s):lower() end
-    return out
-  end
+  -- (a character's name as the mail module keys it: its whole name, lower-case; none without its surname)
+  local function MailKey(rec) return rec.s and Gd.FullName(rec):lower() or nil end
   local gone, ownNames = {}, {}
   for key, rec in pairs(Gd.db.chars) do
     if rec.a and not OwnAccount(rec.a) then
       gone[#gone + 1] = key
-    else
-      for _, k in ipairs(MailKeys(rec, key)) do ownNames[k] = true end
+    elseif MailKey(rec) then
+      ownNames[MailKey(rec)] = true
     end
   end
-  -- (a Reverse Engineering entry of the player's own: this character's, one played on this account or seen as theirs,
-  -- one of theirs the gold tracker knows by that first name)
+  -- (a Reverse Engineering entry of the player's own, by its whole name: this character's, one played on this account
+  -- or seen as theirs, one of theirs in the gold tracker. A stranger of the same first name is another key.)
   local function OwnCraft(k)
-    if k == me or (C and C.me == k) or sdb.mine[k] or sdb.ownChars[k] then return true end
-    for _, r in pairs(Gd.db.chars) do
-      if type(r) == "table" and r.n and (r.n .. "-" .. (r.r or "")) == k and r.a and OwnAccount(r.a) then return true end
-    end
-    return false
+    if Id.IsMe(k) or (C and C.me == k) or sdb.mine[k] or sdb.ownChars[k] then return true end
+    local r = Gd.db.chars[k]
+    return type(r) == "table" and r.a ~= nil and OwnAccount(r.a)
   end
   for _, key in ipairs(gone) do
     local rec = Gd.db.chars[key]
-    if M and M.db and M.db.own then
-      for _, k in ipairs(MailKeys(rec, key)) do if not ownNames[k] then M.db.own[k] = nil end end
-    end
+    local mk = MailKey(rec)
+    if M and M.db and M.db.own and mk and not ownNames[mk] then M.db.own[mk] = nil end
     if Gd.Forget then Gd.Forget(key) else Gd.db.chars[key] = nil end
-    -- (Reverse Engineering keys it by its first name: "First-Realm", unless one of the player's own is so named)
-    -- (never one of the player's own: a stranger's namesake let go, "Elle Smith-Realm" of another account, its entry
-    -- "Elle-Realm" is the player's own Elle's, this very character's even: her bank, her bags kept there)
-    local plain = rec.n and (rec.n .. "-" .. (rec.r or "")) or key
     if C and C.db and C.db.chars[key] and not OwnCraft(key) then C.db.chars[key] = nil end
-    if C and C.db and C.db.chars[plain] and not OwnCraft(plain) and not (Gd.ByPlain and Gd.ByPlain(plain)) then
-      C.db.chars[plain] = nil
-    end
   end
   local any = #gone > 0
   for id in pairs(Gd.db.accounts or {}) do
@@ -1041,7 +1031,7 @@ events:SetScript("OnEvent", function(_, event, ...)
     -- bye, at once (the queue would not be sent any more): the others see this one go; not at a reload (back at
     -- once: the others would see it go and come back)
     if S.reloading or not (S.On() and sdb) then return end
-    local payload = ns.Encode64(ns.Serialize({ t = "Q" }))
+    local payload = ns.Encode64(ns.Serialize(Id.Stamp({ t = "Q" })))
     local text = "Qb0" .. "1/1:" .. Hex(Hash(sdb.key .. payload)) .. payload
     if channelId then pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, "CHANNEL", tostring(channelId)) end
     -- (and whispered to the ones the channel does not reach: they stop whispering this one at once)
@@ -1082,9 +1072,8 @@ local function OwnElsewhere()
   local out = {}
   if not (S.On() and Gd and Gd.db and Gd.db.chars) then return out end
   for _, rec in pairs(Gd.db.chars) do
-    if type(rec) == "table" and rec.n and rec.a and rec.a ~= Gd.db.me and OwnAccount(rec.a) and (rec.r or "") == (realm or "") then
-      local whole = Gd.FullName and Gd.FullName(rec) or rec.n
-      if type(whole) == "string" and whole:find(" ", 1, true) then out[#out + 1] = whole end
+    if type(rec) == "table" and rec.n and rec.s and rec.a and rec.a ~= Gd.db.me and OwnAccount(rec.a) and (rec.r or "") == (realm or "") then
+      out[#out + 1] = Gd.FullName(rec) -- (by its whole name: a record without its surname cannot be asked)
     end
   end
   table.sort(out)
@@ -1102,9 +1091,13 @@ local function Start()
     sdb.key, sdb.gen = Random(16), KEY_GEN
     sdb.trusted, sdb.declined = {}, {}
   end
-  realm = GetNormalizedRealmName and GetNormalizedRealmName() or (GetRealmName and GetRealmName() or ""):gsub("%s", "")
-  local name = UnitName("player")
-  me = type(name) == "string" and (name .. "-" .. (realm or "")) or nil
+  realm = Id.Realm()
+  -- (the characters kept by an earlier version by their first name alone: let go. They tell no one; each comes back
+  -- by its whole name: this account's as they log in, the others' from the gold tracker and the files)
+  for _, set in ipairs({ sdb.mine, sdb.ownChars, sdb.trusted, sdb.declined }) do
+    for key in pairs(set) do if not Id.IsWhole(key) then set[key] = nil end end
+  end
+  me = Id.Me() -- (its key: "First Surname-Realm")
   if me then sdb.mine[me] = true end -- (a character played on this account: the player's, for the other accounts)
   -- this WoW account's mark on the mail categories it makes (never shared with another account's)
   local sv = ns.sv
@@ -1137,17 +1130,9 @@ local function Start()
       for key, rec in pairs(list or {}) do
         sdb.ownChars[key] = nil
         sdb.trusted[key] = nil
-        local plain = rec.n and (rec.n .. "-" .. (rec.r or ""))
-        if plain and not (Gd.ByPlain and Gd.ByPlain(plain)) then
-          sdb.ownChars[plain] = nil
-          sdb.trusted[plain] = nil
-          -- (its stock out of Reverse Engineering, its names out of the mail module's own list)
-          if C and C.db and C.db.chars[plain] and C.db.chars[plain].remote then C.db.chars[plain] = nil end
-          if M and M.db and M.db.own and rec.n then
-            M.db.own[rec.n:lower()] = nil
-            if rec.s then M.db.own[(rec.n .. " " .. rec.s):lower()] = nil end
-          end
-        end
+        -- (its stock out of Reverse Engineering, its whole name out of the mail module's own list)
+        if C and C.db and C.db.chars[key] and C.db.chars[key].remote then C.db.chars[key] = nil end
+        if M and M.db and M.db.own and type(rec) == "table" and rec.n and rec.s then M.db.own[Gd.FullName(rec):lower()] = nil end
       end
       Changed()
     end

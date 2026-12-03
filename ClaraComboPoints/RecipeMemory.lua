@@ -30,8 +30,9 @@ end
 local function Kept()
   local sv = ns.sv
   if not sv then return nil end
-  local who = (ns.FullName and ns:FullName("player")) or (UnitName and UnitName("player")) or "?"
   sv.recipeKept = type(sv.recipeKept) == "table" and sv.recipeKept or {}
+  local who = ns.Id.MyKey(sv.recipeKept) -- (this character: its GUID, Identity.lua)
+  if not who then return nil end
   sv.recipeKept[who] = type(sv.recipeKept[who]) == "table" and sv.recipeKept[who] or {}
   return sv.recipeKept[who]
 end

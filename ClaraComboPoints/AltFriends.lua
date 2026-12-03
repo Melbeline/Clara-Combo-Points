@@ -11,6 +11,7 @@
 -- and one that adds a character to this list, the classic way.
 
 local ADDON, ns = ...
+local Id = ns.Id -- (who a character is: its whole name and GUID, Identity.lua)
 local L = ns.L
 
 local GAP = 2                -- between the three foot buttons
@@ -144,7 +145,7 @@ end
 function AltFriends.Mend(heard)
   if issecretvalue(heard) or type(heard) ~= "string" then return false end
   local proper = ((heard:match("^([^%-]+)") or heard):gsub("^%s+", ""):gsub("%s+$", ""))
-  if proper == "" or not proper:find("[\128-\255]") or Broken(proper) then return false end
+  if proper == "" or not Id.IsWhole(proper) or not proper:find("[\128-\255]") or Broken(proper) then return false end
   local list = List()
   if not list then return false end
   local plain = Plain(proper)
@@ -178,6 +179,8 @@ function AltFriends.Add(name)
   name = Normal(name)
   local list = List()
   if not (name and list) then return false end
+  -- (its whole name, first name and surname: a first name alone is no one's, never found online)
+  if not Id.IsWhole(name) then SaySystem(L.ALT_WHOLE) return false end
   local key = name:lower()
   if list[key] then
     SaySystem((ERR_FRIEND_ALREADY_S or L.ALT_ALREADY):format(list[key].name))
@@ -229,9 +232,7 @@ end
 local function Sorted()
   local out = {}
   -- (not the character played: one of the player's own, come with the list of another of their WoW accounts)
-  local me = ns.FullName and ns:FullName("player")
-  me = type(me) == "string" and me:lower()
-  for _, alt in pairs(List() or {}) do if alt.name:lower() ~= me then out[#out + 1] = alt end end
+  for _, alt in pairs(List() or {}) do if not Id.IsMe(Id.Key(alt.name) or "") then out[#out + 1] = alt end end
   table.sort(out, function(a, b)
     local oa, ob = AltFriends.Online(a.name), AltFriends.Online(b.name)
     if oa ~= ob then return oa end
@@ -249,17 +250,11 @@ local function Realm()
   return (realm or ""):gsub("%s", "")
 end
 
--- Its key in the gold tracker and the sync ("First-Realm": the first name the game gives)
-local function KeyOf(name) return (name:match("^(%S+)") or name) .. "-" .. Realm() end
+-- Its key in the gold tracker and the sync: its whole name and realm ("First Surname-Realm", Identity.lua); nil for a
+-- first name alone, which tells no one
+local function KeyOf(name) return Id.Key(name, Realm()) end
 
-local function IsMe(name)
-  local me = ns.FullName and ns:FullName("player")
-  return type(me) == "string" and me:lower() == name:lower()
-end
-
--- Its first name (Clara's key for it in the gold tracker and the sync)
-local function GameName(name) return name:match("^(%S+)") or name end
-AltFriends.GameName = GameName
+local function IsMe(name) return type(name) == "string" and Id.IsMe(name) end
 -- The name the server knows it by: the whole name, first name and surname (WoW Forever's names are unique with
 -- their surname: a whisper to the first name alone finds no one), any realm part off, lower-case
 local function Key(name) return ((name:match("^([^%-]+)") or name):gsub("^%s+", ""):gsub("%s+$", "")):lower() end
@@ -269,9 +264,10 @@ local probes = {}
 local startedAt -- (GetTime at login)
 
 local function SyncOnline(name)
-  local S = ns.Sync
-  if S and S.Online then return S.Online(KeyOf(name)) end
-  local seen = S and S.seen and S.seen[KeyOf(name)]
+  local S, key = ns.Sync, KeyOf(name)
+  if not key then return false end
+  if S and S.Online then return S.Online(key) end
+  local seen = S and S.seen and S.seen[key]
   return type(seen) == "number" and GetTime() - seen < HEARD
 end
 
@@ -304,7 +300,8 @@ local function AccountIndex()
   if type(chars) == "table" then
     index.me = type(db.me) == "string" and db.me or nil
     for _, rec in pairs(db.chars) do
-      if type(rec) == "table" and type(rec.n) == "string" and type(rec.a) == "string" then
+      -- (by its whole name only: a record without its surname, from an old version, tells no one)
+      if type(rec) == "table" and type(rec.n) == "string" and type(rec.s) == "string" and rec.s ~= "" and type(rec.a) == "string" then
         local whole = WholeOf(rec)
         index.account[Key(whole)] = rec.a
         local list = index.members[rec.a] or {}
@@ -364,8 +361,8 @@ local HEARD_FOR = 60
 local function SurelyOnline(name)
   local at
   if SyncOnline(name) then
-    local S = ns.Sync
-    local seen = S and S.seen and S.seen[KeyOf(name)]
+    local S, key = ns.Sync, KeyOf(name)
+    local seen = S and S.seen and key and S.seen[key]
     at = type(seen) == "number" and seen or GetTime()
   end
   local p = probes[Key(name)]
@@ -409,7 +406,7 @@ function AltFriends.Online(name)
   if Elsewhere(name) then return false end
   local p = probes[Key(name)]
   local S = ns.Sync
-  local heard = SyncOnline(name) and S and S.seen and S.seen[KeyOf(name)]
+  local heard = SyncOnline(name) and S and S.seen and KeyOf(name) and S.seen[KeyOf(name)]
   if p and p.verdict ~= nil and (type(heard) ~= "number" or (p.at or 0) >= heard) then return p.verdict end
   return SyncOnline(name) and true or false
 end
@@ -445,19 +442,19 @@ AltFriends.FullKey = FullKey -- (for the tests)
 
 -- One of the player's characters, or one in Clara's list of characters (theirs and their friends'), by its first name
 -- and surname: Leatrix's friends (its party invites accepted, invited on a whispered word). Known from Clara's list
--- and from the gold tracker (this account's characters, and the other accounts' the sync brought). A name with no
--- surname matches only a character with none.
+-- and from the gold tracker (this account's characters, and the other accounts' the sync brought). A first name alone
+-- is no one's (never a friend, whatever character of the list has that first name).
 function AltFriends.IsAlt(name)
   local key = FullKey(name)
-  if not key then return false end
-  if key == FullKey(ns.FullName and ns:FullName("player")) then return false end
+  if not key or not Id.IsWhole(key) then return false end
+  if Id.IsMe(KeyOf(key) or "") then return false end
   for _, alt in pairs(List() or {}) do
     if type(alt) == "table" and FullKey(alt.name) == key then return true end
   end
   local money = ns.Money and ns.Money.db and ns.Money.db.chars
   if type(money) == "table" then
     for _, rec in pairs(money) do
-      if type(rec) == "table" and type(rec.n) == "string" then
+      if type(rec) == "table" and type(rec.n) == "string" and type(rec.s) == "string" and rec.s ~= "" then
         local full = rec.n
         local surname = type(rec.s) == "string" and rec.s ~= "" and rec.s or nil
         if surname and not full:lower():find(" " .. surname:lower(), 1, true) then full = full .. " " .. surname end
@@ -468,19 +465,17 @@ function AltFriends.IsAlt(name)
   return false
 end
 
--- Its record in the gold tracker (keyed by its whole name, "First Surname-Realm"): a first name alone finds the one
--- character so named
+-- Its record in the gold tracker (keyed by its whole name, "First Surname-Realm"); none for a first name alone
 function AltFriends.MoneyRec(money, name)
-  local rec = money[name .. "-" .. Realm()]
-  if rec then return rec end
-  local want, first, found, n = Key(name), not name:find("%s"), nil, 0
+  local key = KeyOf(name)
+  if not key then return nil end
+  if money[key] then return money[key] end
+  local want = Key(name)
   for _, r in pairs(money) do
-    if type(r) == "table" and type(r.n) == "string" and (r.r or "") == Realm() then
-      if Key(WholeOf(r)) == want then return r end
-      if first and r.n:lower() == want then found, n = r, n + 1 end
-    end
+    if type(r) == "table" and type(r.n) == "string" and type(r.s) == "string" and (r.r or "") == Realm()
+      and Key(WholeOf(r)) == want then return r end
   end
-  return n == 1 and found or nil
+  return nil
 end
 
 -- Its sex (for the class's name, "Prêtresse" for a woman as the game says it since TBC): 2 male, 3 female, by
@@ -541,7 +536,7 @@ end
 if ns.PlayerInfo then
   ns.PlayerInfo.Listen(function(key)
     for _, alt in pairs(List() or {}) do
-      if type(alt) == "table" and type(alt.name) == "string" and ns.PlayerInfo.Key(alt.name) == key then
+      if type(alt) == "table" and type(alt.name) == "string" and ns.PlayerInfo.Key(KeyOf(alt.name)) == key then
         if AltFriends.Refresh then AltFriends.Refresh() end
         return
       end
@@ -2035,16 +2030,14 @@ function AltFriends.ExtraList()
   return out
 end
 
--- The list's character a name points to: by its whole name; a first name alone (no surname heard), the one
--- character of the list with that first name; else one checked without being in it (by its whole name)
+-- The list's character a name points to: by its whole name only (a first name alone is no one's); else one checked
+-- without being in it (by its whole name)
 local function Listed(key)
-  local byFirst, count = nil, 0
+  if type(key) ~= "string" or not Id.IsWhole(key) then return nil end
   for _, alt in pairs(List() or {}) do
     local own = Key(alt.name)
     if own == key then return alt, own end
-    if not key:find(" ", 1, true) and GameName(own) == key then byFirst, count = alt, count + 1 end
   end
-  if count == 1 then return byFirst, Key(byFirst.name) end
   if AltFriends.shadows[key] then return AltFriends.shadows[key], key end
 end
 
@@ -2081,8 +2074,90 @@ local function SetVerdict(key, online, heard)
 end
 AltFriends.SetVerdict = SetVerdict
 
+---------------------------------------------------------------------------
+-- A /who of a character of the list (Shift+click on its name in the friends window or in the chat, or typed): the
+-- server's answer settles it at once, without waiting for the next question. None found ("0 players total"):
+-- offline, said as the game says it ("... has gone offline"); found (its line in the chat, or in the Who list), by its
+-- whole name: online. Only a /who of one whole name, first name and surname (in quotes or not, after n- or not): a
+-- first name alone may be anyone's. (No local of its own: the file's main chunk is at Lua's 200 locals.)
+---------------------------------------------------------------------------
+AltFriends.WHO_FOR = 15 -- seconds a /who's answer is still taken for its question
+-- The character of the list a /who asks for (its key), or nil
+function AltFriends.WhoKey(text)
+  if type(text) ~= "string" or issecretvalue(text) then return nil end
+  text = text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("^[nN]%-", "")
+  text = text:match('^"([^"]*)"$') or text
+  -- (a level, a quote left, a filter of its own: "z-", "g-", "c-"...)
+  if text == "" or text:find('["%d]') or (" " .. text):find("%s%a%-") then return nil end
+  local key = Key(text)
+  if not Id.IsWhole(key) then return nil end
+  local alt, own = Listed(key)
+  return alt and own or nil
+end
+function AltFriends.WhoSent(text)
+  local key = AltFriends.WhoKey(text)
+  AltFriends.whoAsked = key and { key = key, at = GetTime() } or nil
+end
+-- The number a /who's last line gives ("0 players total"), or nil for any other line
+function AltFriends.WhoTotal(text)
+  if type(text) ~= "string" or issecretvalue(text) then return nil end
+  if not AltFriends.whoTotal then
+    local format = type(WHO_NUM_RESULTS) == "string" and WHO_NUM_RESULTS or "%d |4player:players; total"
+    local pattern = format:gsub("|4[^;]*;", "\001"):gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+    pattern = pattern:gsub("%%%%d", "(%%d+)"):gsub("\001", ".-")
+    AltFriends.whoTotal = "^" .. pattern .. "$"
+  end
+  return tonumber(text:match(AltFriends.whoTotal) or "")
+end
+-- The /who asked still waiting for its answer, or nil
+function AltFriends.WhoPending()
+  local asked = AltFriends.whoAsked
+  if asked and GetTime() - asked.at <= AltFriends.WHO_FOR then return asked end
+  AltFriends.whoAsked = nil
+end
+-- A line of the server while a /who waits: its total (none: offline), or the character's own line (online)
+function AltFriends.WhoLine(text)
+  local asked = AltFriends.WhoPending()
+  if not asked or type(text) ~= "string" or issecretvalue(text) then return false end
+  local total = AltFriends.WhoTotal(text)
+  if total then
+    AltFriends.whoAsked = nil
+    if total == 0 then SetVerdict(asked.key, false) end
+    return true
+  end
+  local name = text:match("|Hplayer:([^|:]+)")
+  if name and Key(name) == asked.key then
+    AltFriends.whoAsked = nil
+    SetVerdict(asked.key, true, true)
+    return true
+  end
+  return false
+end
+-- The Who list made (the answer shown in the Who window): none, or the character among them by its whole name
+function AltFriends.WhoList()
+  local asked = AltFriends.WhoPending()
+  local F = C_FriendList
+  if not (asked and F and F.GetNumWhoResults and F.GetWhoInfo) then return end
+  local okN, n = pcall(F.GetNumWhoResults)
+  if not okN or type(n) ~= "number" or issecretvalue(n) then return end
+  AltFriends.whoAsked = nil
+  if n == 0 then SetVerdict(asked.key, false) return end
+  for i = 1, n do
+    local ok, info = pcall(F.GetWhoInfo, i)
+    local name = ok and type(info) == "table" and info.fullName
+    if type(name) == "string" and not issecretvalue(name) and Key(name) == asked.key then
+      SetVerdict(asked.key, true, true)
+      return
+    end
+  end
+end
+
+-- A word to one character, by its whole name, saying who sends it: this character's whole name and GUID after it
+-- ("?~Lia Moon~Player-..."), its receiver's only way to tell it (the game names the sender by its first name alone)
 local function Whisper(to, text)
   if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return false end
+  text = Id.Tag(text)
+  if not text then return false end
   local ok, result = pcall(C_ChatInfo.SendAddonMessage, PROBE_PREFIX, text, "WHISPER", to)
   if not ok then return false end
   local codes = Enum and Enum.SendAddonMessageResult
@@ -2138,7 +2213,7 @@ local function Due(now, round)
   local playing = AltFriends.BNetPlaying()
   for _, alt in pairs(List() or {}) do
     local key = Key(alt.name)
-    if key and (playing[key] or (not key:find(" ", 1, true) and playing[GameName(key)])) then
+    if key and playing[key] then
       -- (its Battle.net friend plays it: online, said so without a question)
       local p = probes[key]
       if not (p and p.verdict == true) then SetVerdict(key, true) end
@@ -2459,6 +2534,8 @@ probeEvents:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, ...)
       C_Timer.After(PROBE_SETTLE, AskAll)
     end
   elseif event == "CHAT_MSG_SYSTEM" then
+    -- (a /who of one of the list answered: settled at once, above)
+    if AltFriends.WhoLine(a1) then return end
     -- (a question of ours answered: offline; an answer of ours, or a question asked just before it was heard from:
     -- hidden, saying nothing of it now; any other line: held back, see above)
     local key, ours = TakeAnswer(a1, (select(7, ...)))
@@ -2466,9 +2543,15 @@ probeEvents:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, ...)
     local alt, own = Listed(key)
     if alt then SetVerdict(own, false) end
   elseif event == "CHAT_MSG_ADDON" then
-    local prefix, text, channel, sender = a1, a2, a3, a4
+    local prefix, text, channel, from = a1, a2, a3, a4
     if prefix ~= PROBE_PREFIX or channel ~= "WHISPER" then return end
-    if issecretvalue(text) or issecretvalue(sender) or type(text) ~= "string" or type(sender) ~= "string" then return end
+    if issecretvalue(text) or issecretvalue(from) or type(text) ~= "string" or type(from) ~= "string" then return end
+    -- (who sends it: the whole name and GUID it says, fitting the game's sender; an older Clara's word, saying neither,
+    -- or one saying another's: nothing taken from it)
+    local body, key = Id.Untag(from, text, "WHISPER")
+    if not key then return end
+    text = body
+    local sender = Id.Name(key)
     AltFriends.Mend(sender)
     local alt, own = Listed(Key(sender))
     if not alt then
@@ -2497,7 +2580,7 @@ probeEvents:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, ...)
       if level then
         alt.level, alt.class, alt.zone = tonumber(level), class ~= "" and class or nil, zone ~= "" and zone or nil
         alt.levelAt = time and time() or nil
-        if ns.PlayerInfo then ns.PlayerInfo.Put(sender, { level = level, class = alt.class, zone = alt.zone }, "clara") end
+        if ns.PlayerInfo then ns.PlayerInfo.Put(KeyOf(sender), { level = level, class = alt.class, zone = alt.zone }, "clara", Id.GUIDOf(KeyOf(sender))) end
         AltFriends.Refresh()
       end
       local sex = tonumber(text:match("^S|(%d)$") or "")
@@ -2507,19 +2590,24 @@ probeEvents:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, ...)
     NoteUnit("target")
   elseif event == "UPDATE_MOUSEOVER_UNIT" then
     NoteUnit("mouseover")
+  elseif event == "WHO_LIST_UPDATE" then
+    AltFriends.WhoList()
   elseif event == "GROUP_ROSTER_UPDATE" then
     local raid = IsInRaid and IsInRaid()
     for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do NoteUnit((raid and "raid" or "party") .. i) end
-  else -- heard in the chat: by its whole name only (a first name alone may be anyone's)
+  else -- heard in the chat: by its GUID, or its whole name (a first name alone may be anyone's)
     if issecretvalue(a2) or type(a2) ~= "string" or a2 == "" then return end
-    AltFriends.Mend(a2)
-    local heard = Key(a2)
+    local guid = select(8, ...)
+    local heardKey = Id.OfSender(a2, guid)
+    if not heardKey then return end
+    local whole = Id.Name(heardKey)
+    AltFriends.Mend(whole)
+    local heard = Key(whole)
     local alt, own = Listed(heard)
     if alt and own == heard then
-      Respell(alt, a2)
+      Respell(alt, whole)
       SetVerdict(own, true, true)
       -- (its sex, from the game's word on its sender)
-      local guid = select(8, ...)
       if type(guid) == "string" and not issecretvalue(guid) and GetPlayerInfoByGUID then
         local okInfo, _, class, _, _, sex = pcall(GetPlayerInfoByGUID, guid)
         if okInfo and not issecretvalue(sex) then KeepSex(alt, own, sex) end
@@ -2536,6 +2624,10 @@ function AltFriends.StartProbes()
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PROBE_PREFIX) end
   probeEvents:RegisterEvent("CHAT_MSG_SYSTEM")
   probeEvents:RegisterEvent("CHAT_MSG_ADDON")
+  probeEvents:RegisterEvent("WHO_LIST_UPDATE")
+  if C_FriendList and type(C_FriendList.SendWho) == "function" then
+    hooksecurefunc(C_FriendList, "SendWho", function(text) AltFriends.WhoSent(text) end)
+  end
   for _, event in ipairs(CHAT_PRESENCE) do probeEvents:RegisterEvent(event) end
   local AddFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
   if AddFilter then AddFilter("CHAT_MSG_SYSTEM", HideOurs) end
@@ -2559,22 +2651,13 @@ end
 -- from the game's map for that member (else the group's roster, by its whole name only: never another's of the same
 -- first name), one in sight yours (it is right there), one of Clara's list online its own Clara's word.
 ---------------------------------------------------------------------------
-local function FirstWord(name)
-  if type(name) ~= "string" or issecretvalue(name) then return nil end
-  return ((name:match("^([^%-]+)") or name):match("^(%S+)") or ""):lower()
-end
-
 -- The group's entry for a unit: by its whole name ("First Surname"; the roster may write "First-Surname"), never by
 -- its first name alone (another may have it)
 local function RosterKey(name) return ((name:gsub("%-", " "):gsub("%s+", " ")):lower()) end
 local function RosterZone(unit)
   if not (GetNumGroupMembers and GetRaidRosterInfo) then return nil end
-  local okName, name, surname = pcall(UnitNameUnmodified or UnitName, unit)
-  if not okName or type(name) ~= "string" or issecretvalue(name) then okName, name, surname = pcall(UnitName, unit) end
-  local first = okName and FirstWord(name)
-  if not first or first == "" then return nil end
-  local whole = name
-  if type(surname) == "string" and not issecretvalue(surname) and surname ~= "" then whole = name .. " " .. surname end
+  local _, _, whole = Id.OfUnit(unit)
+  if not whole then return nil end
   whole = RosterKey(whole)
   for i = 1, GetNumGroupMembers() do
     local ok, rosterName, _, _, _, _, _, zone = pcall(GetRaidRosterInfo, i)
@@ -2588,10 +2671,8 @@ end
 AltFriends.RosterZone = RosterZone -- (for the tests)
 
 local function ListedZone(unit)
-  local okName, name, surname = pcall(UnitNameUnmodified or UnitName, unit)
-  if not okName or type(name) ~= "string" or issecretvalue(name) then return nil end
-  local whole = name
-  if type(surname) == "string" and not issecretvalue(surname) and surname ~= "" then whole = name .. " " .. surname end
+  local _, _, whole = Id.OfUnit(unit)
+  if not whole then return nil end
   local alt = Listed(Key(whole))
   if alt and AltFriends.Online(alt.name) then return AltFriends.Facts(alt.name).zone end
 end
