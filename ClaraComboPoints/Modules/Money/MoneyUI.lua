@@ -325,11 +325,18 @@ local function Build()
       if not (sync.On and sync.On()) then ns.Print(L.MONEY_UPDATE_OFF) return end
       self:Disable()
       self:SetText(L.MONEY_UPDATE_WAIT)
-      local started = sync.Update(function(names)
+      local started = sync.Update(function(names, asked)
         self:Enable()
         self:SetText(L.MONEY_UPDATE)
         if #names > 0 then ns.Print(L.MONEY_UPDATE_DONE:format(table.concat(names, ", ")))
-        else ns.Print(L.MONEY_UPDATE_NONE) end
+        else
+          ns.Print(L.MONEY_UPDATE_NONE)
+          -- (who was asked, and how: what to look at when one of them online did not answer)
+          if type(asked) == "table" and L.MONEY_UPDATE_ASKED then
+            local whispered = #(asked.names or {}) > 0 and table.concat(asked.names, ", ") or L.MONEY_UPDATE_NOONE
+            ns.Print(L.MONEY_UPDATE_ASKED:format(whispered, asked.channel and L.SYNC_CHANNEL_YES or L.SYNC_CHANNEL_NO))
+          end
+        end
         Refresh()
       end)
       if not started then self:Enable(); self:SetText(L.MONEY_UPDATE) end

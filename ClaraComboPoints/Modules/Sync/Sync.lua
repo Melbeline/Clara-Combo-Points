@@ -662,6 +662,23 @@ function Peers()
       list[#list + 1] = to
     end
   end
+  -- (and the player's own characters in the group, connected: online for sure, whatever the friends list knows of
+  -- them; known by their GUID as one of the player's accounts')
+  for _, unit in ipairs(Id.GroupUnits()) do
+    if unit ~= "player" and UnitIsConnected then
+      local okC, connected = pcall(UnitIsConnected, unit)
+      if okC and not issecret(connected) and connected == true then
+        local key, guid = Id.OfUnit(unit)
+        local to = key and not Id.IsMe(key) and Trusted(key, guid) and WhisperTo(key)
+        local heard = to and S.seen[key]
+        local byChannel = channelId and S.heardOn[key] == "CHANNEL" and heard and GetTime() - heard < S.PRESENT
+        if to and not byChannel and not listed[to:lower()] then
+          listed[to:lower()] = true
+          list[#list + 1] = to
+        end
+      end
+    end
+  end
   return list
 end
 S.Peers = Peers
@@ -1184,31 +1201,45 @@ end
 -- everything at once, both ways: each sends what it has newer than this one, the whole lists compared (the recipes
 -- too; never the prices, a whole scan), and this one sends what it has newer; no waiting for the usual delays. The
 -- characters of the other accounts not known online are asked about first (the friends list's unseen question);
--- the ones it finds get the same a few seconds later. done(names): the ones that answered, after a few seconds.
-S.UPDATE_WAIT = 8
+-- the ones it finds get the same a few seconds later; the player's characters in the group too. done(names, asked):
+-- the ones that answered, after a few seconds (none yet: a few seconds more, a long answer takes its time), and who
+-- was asked ({ whispered names }, the hidden channel joined or not)
+S.UPDATE_WAIT, S.UPDATE_MORE = 8, 6 -- (then every 2 seconds, UPDATE_MORE times at most, while none answered)
 function S.Update(done)
   if not (S.On() and sdb and myKey) then return false end
   S.Fresh()
   if AF and AF.AskExtras then AF.AskExtras() end
   S.asked = { at = GetTime(), heard = {} }
-  local sent = {}
+  local sent, asked = {}, { names = {}, channel = channelId ~= nil }
   Send({ t = "H", d = S.Digests(true), f = 1 })
-  for _, peer in ipairs(Peers()) do sent[peer] = true; peerGreeted[peer] = GetTime() end
+  for _, peer in ipairs(Peers()) do
+    sent[peer] = true; peerGreeted[peer] = GetTime()
+    asked.names[#asked.names + 1] = peer
+  end
   C_Timer.After(4, function()
     for _, peer in ipairs(Peers()) do
       if not sent[peer] then
         sent[peer] = true
         peerGreeted[peer] = GetTime()
+        asked.names[#asked.names + 1] = peer
         Send({ t = "H", d = S.Digests(true), f = 1 }, peer)
       end
     end
   end)
-  C_Timer.After(S.UPDATE_WAIT, function()
+  local more = 0
+  local function Report()
     local names = {}
     for name in pairs(S.asked and S.asked.heard or {}) do names[#names + 1] = (name:gsub("%-.*$", "")) end
+    if #names == 0 and more < S.UPDATE_MORE then
+      more = more + 1
+      C_Timer.After(2, Report)
+      return
+    end
     table.sort(names)
-    if done then pcall(done, names) end
-  end)
+    table.sort(asked.names)
+    if done then pcall(done, names, asked) end
+  end
+  C_Timer.After(S.UPDATE_WAIT, Report)
   return true
 end
 
