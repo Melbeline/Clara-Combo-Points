@@ -475,6 +475,51 @@ local queue, sending = {}, false
 local me, myKey, realm
 local channelName, channelId
 
+-- A character whispered to and found offline (the server's "No player named", or the game's word at once): its parts
+-- still waiting dropped, and not whispered again until heard from or the friends list finds it online after a while
+-- (its goodbye may never have come: the channel did not reach it). Without this, a character just logged out on
+-- another account was whispered every change for minutes, each part a "No player named" line in the chat.
+S.GONE_FOR = 120
+S.gone = {}      -- lower-case whole name -> when found offline
+S.whispered = {} -- lower-case whole name -> when last whispered (its "No player named" ours for a while)
+S.TARGET_OFFLINE = 12 -- (the game's SendAddonMessageResult: the one whispered is not online)
+function S.Gone(name)
+  if type(name) ~= "string" or issecret(name) or name == "" then return end
+  local low = name:lower()
+  S.gone[low] = GetTime()
+  for i = #queue, 1, -1 do
+    local e = queue[i]
+    if e[2] == "WHISPER" and type(e[3]) == "string" and e[3]:lower() == low then table.remove(queue, i) end
+  end
+  for key, whole in pairs(S.whole) do
+    if type(whole) == "string" and whole:lower() == low and S.heardOn[key] == "WHISPER" then
+      local was = S.seen[key]
+      S.seen[key] = nil
+      if was and S.Presence then S.Presence(key, false) end
+    end
+  end
+end
+
+-- The name in the server's "No player named '%s' is currently playing", or nil
+function S.NotFoundName(text)
+  if issecret(text) or type(text) ~= "string" or type(ERR_CHAT_PLAYER_NOT_FOUND_S) ~= "string" then return nil end
+  if not S.notFoundPattern then
+    local escaped = ERR_CHAT_PLAYER_NOT_FOUND_S:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+    S.notFoundPattern = "^" .. escaped:gsub("%%%%s", "(.+)") .. "$"
+  end
+  return text:match(S.notFoundPattern)
+end
+
+-- Found offline lately, and not heard from since
+function S.IsGone(whole, key)
+  if type(whole) ~= "string" then return false end
+  local at = S.gone[whole:lower()]
+  if not at then return false end
+  if GetTime() - at > S.GONE_FOR then S.gone[whole:lower()] = nil return false end
+  local heard = key and S.seen[key]
+  return not (type(heard) == "number" and heard > at)
+end
+
 local function Pump()
   local entry = queue[1]
   if not entry then sending = false return end
@@ -484,6 +529,17 @@ local function Pump()
     return
   end
   table.remove(queue, 1)
+  if entry[2] == "WHISPER" and type(entry[3]) == "string" then
+    local codes = Enum and Enum.SendAddonMessageResult
+    if ok and (result == S.TARGET_OFFLINE or (codes and codes.TargetOffline ~= nil and result == codes.TargetOffline)) then
+      S.Gone(entry[3])
+    elseif ok then
+      S.whispered[entry[3]:lower()] = GetTime()
+      -- (its "No player named", if it has just logged out, hidden as the friends list's own questions' answers are)
+      local AFw = ns.AltFriends and ns.AltFriends.Withheld
+      if AFw and AFw.Expect then pcall(AFw.Expect, entry[3]) end
+    end
+  end
   C_Timer.After(SEND_EVERY, Pump)
 end
 
@@ -579,7 +635,9 @@ function Peers()
       local plain = rec.n .. "-" .. (rec.r or "")
       local heard = S.seen[plain]
       local byChannel = channelId and S.heardOn[plain] == "CHANNEL" and heard and GetTime() - heard < S.PRESENT
-      if not byChannel and (rec.r or "") == (realm or "") and AF.Online(whole) then list[#list + 1] = whole end
+      if not byChannel and (rec.r or "") == (realm or "") and AF.Online(whole) and not S.IsGone(whole, plain) then
+        list[#list + 1] = whole
+      end
     end
   end
   -- (and the ones heard by whisper lately, by the whole name they gave: one not in the gold tracker yet)
@@ -587,7 +645,8 @@ function Peers()
   for _, name in ipairs(list) do listed[name:lower()] = true end
   for key, whole in pairs(S.whole) do
     local heard = S.seen[key]
-    if S.heardOn[key] == "WHISPER" and heard and GetTime() - heard < S.PRESENT and not listed[whole:lower()] then
+    if S.heardOn[key] == "WHISPER" and heard and GetTime() - heard < S.PRESENT and not listed[whole:lower()]
+      and not S.IsGone(whole, key) then
       listed[whole:lower()] = true
       list[#list + 1] = whole
     end
@@ -960,10 +1019,20 @@ events:SetScript("OnEvent", function(_, event, ...)
   if event == "CHAT_MSG_ADDON" then
     OnAddon(...)
   elseif event == "GROUP_ROSTER_UPDATE" then
-    if not S.helloSoon then
+    -- (a group's roster changes all the time: a hello, whispered to every character the channel does not reach, at
+    -- most once a minute)
+    if not S.helloSoon and GetTime() - (S.rosterHello or -HELLO_AGAIN) >= HELLO_AGAIN then
       S.helloSoon = true
-      C_Timer.After(3, function() S.helloSoon = nil; if IsInGroup and IsInGroup() then Hello() end end)
+      C_Timer.After(3, function()
+        S.helloSoon = nil
+        if IsInGroup and IsInGroup() then S.rosterHello = GetTime(); Hello() end
+      end)
     end
+  elseif event == "CHAT_MSG_SYSTEM" then
+    -- (the server's "No player named" for a character whispered just now: logged out, not whispered again)
+    local name = S.NotFoundName(...)
+    local at = name and S.whispered[name:lower()]
+    if at and GetTime() - at < 30 then S.Gone(name) end
   elseif event == "PLAYER_ENTERING_WORLD" then
     joinTries = 0
     C_Timer.After(5, Join)
@@ -971,10 +1040,15 @@ events:SetScript("OnEvent", function(_, event, ...)
     if S.MirrorFriends then S.MirrorFriends() end
     -- bye, at once (the queue would not be sent any more): the others see this one go; not at a reload (back at
     -- once: the others would see it go and come back)
-    if S.reloading or not (S.On() and channelId and sdb) then return end
+    if S.reloading or not (S.On() and sdb) then return end
     local payload = ns.Encode64(ns.Serialize({ t = "Q" }))
     local text = "Qb0" .. "1/1:" .. Hex(Hash(sdb.key .. payload)) .. payload
-    pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, "CHANNEL", tostring(channelId))
+    if channelId then pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, "CHANNEL", tostring(channelId)) end
+    -- (and whispered to the ones the channel does not reach: they stop whispering this one at once)
+    for i, peer in ipairs(Peers()) do
+      if i > 4 then break end
+      pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, "WHISPER", peer)
+    end
   end
 end)
 
@@ -1080,7 +1154,9 @@ local function Start()
   end
   if Pr then Pr.Touched = Touched end
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end
-  for _, e in ipairs({ "CHAT_MSG_ADDON", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT" }) do events:RegisterEvent(e) end
+  for _, e in ipairs({ "CHAT_MSG_ADDON", "CHAT_MSG_SYSTEM", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT" }) do
+    events:RegisterEvent(e)
+  end
   C_Timer.After(8, function() Hello() end)
 end
 
