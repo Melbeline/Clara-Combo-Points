@@ -733,7 +733,9 @@ function Frame:StartMoving() assert(self._movable, "not movable"); self._moving 
 function Frame:StopMovingOrSizing() self._moving = false end
 function Frame:RegisterEvent(e)
   if not KNOWN_EVENTS[e] then error("Attempt to register unknown event \"" .. e .. "\"") end
-  self._events = self._events or {}; self._events[e] = true; M.eventFrames[self] = true
+  self._events = self._events or {}; self._events[e] = true
+  -- (its place in the order the events reach the frames: the order they first registered one, every run the same)
+  if not M.eventFrames[self] then M.eventSeq = (M.eventSeq or 0) + 1; M.eventFrames[self] = M.eventSeq end
 end
 function Frame:RegisterUnitEvent(e, u, u2) self:RegisterEvent(e); self._unitFilter = self._unitFilter or {}; self._unitFilter[e] = { u, u2 } end
 function Frame:UnregisterEvent(e) if self._events then self._events[e] = nil end end
@@ -1344,9 +1346,16 @@ function M.Fire(event, ...)
     M.addonWaits[(...)] = nil
     for _, fn in ipairs(waits) do fn() end
   end
-  -- (a copy: handlers register and unregister events meanwhile, as the game allows)
+  -- (a copy: handlers register and unregister events meanwhile, as the game allows; in the order the frames first
+  -- registered an event, never the table's own order, which changes from run to run)
+  local order = M.eventFrames
   local list = {}
-  for f in pairs(M.eventFrames) do list[#list + 1] = f end
+  for f in pairs(order) do list[#list + 1] = f end
+  table.sort(list, function(x, y)
+    local a, b = tonumber(order[x]) or 0, tonumber(order[y]) or 0
+    if a ~= b then return a < b end
+    return tostring(x) < tostring(y)
+  end)
   for _, f in ipairs(list) do
     if f._events and f._events[event] then
       local u = f._unitFilter and f._unitFilter[event]

@@ -25,6 +25,10 @@ Les mesures de texte utilisent la police Liberation Sans (`/usr/share/fonts/true
 ## Contenu
 
 - `tools/wowmock.lua` : le faux jeu (cadres, événements, options, menus, combat).
+  Les événements arrivent aux cadres dans l'ordre où chacun s'est inscrit à un premier événement, le même à chaque
+  lancement (jamais l'ordre interne d'une table Lua, qui change d'un lancement à l'autre). Les appels différés
+  (`C_Timer.After`) attendent dans `MOCK.timers` : un test qui attend l'effet d'un événement les fait tous passer,
+  pas seulement le premier (un autre module peut en avoir mis un avant).
 - `tools/test*.lua` : les scénarios, un par fonction de l'addon.
 - `tools/*_harness.lua` : les harnais des modules intégrés.
 - `tools/render.*`, `tools/prof_*`, `tools/bench*` : rendus d'images et mesures de performance.

@@ -112,7 +112,7 @@ local function Items()
   for _, it in ipairs(M.menu and M.menu.items or {}) do t[#t + 1] = it.text or ("<" .. it.kind .. ">") end
   return table.concat(t, " | ")
 end
-check(Items() == 'Profile for new characters | Default | None | <divider> | New profile from this character... | Apply "Default" to this character | Export "Default"... | Import a profile... | Delete "Default"...',
+check(Items() == 'Profile for new characters | Default | None | <divider> | New profile from this character... | Apply "Default" to this character | Export "Default"... | Export a profile | Import a profile... | Delete "Default"...',
   "its menu: " .. Items())
 
 -- export and import
@@ -145,6 +145,31 @@ check(picker.text:GetText() == "None", "the list: None")
 M.Press(picker); M.Frame(0.016)
 M.MenuPick("Default")
 check(alts.default == "Default", "picked again from the list")
+
+-- a new profile from the list, named: no profile put on this session yet, nothing waiting for a reload, saved at once
+-- (Timers: every delayed call waiting, in turn; never only the first, which may be another module's)
+local function Timers() local n = 0 while M.timers and #M.timers > 0 and n < 20 do M.RunTimer(); n = n + 1 end end
+M.timers = {}
+M.Press(picker); M.Frame(0.016)
+M.MenuPick("New profile from this character...")
+check(M.popup and M.popup.info.hasEditBox, "a name asked")
+M.popup.editBox = { GetText = function() return "  Raid setup  " end }
+M.PopupClick(1); Timers()
+check(alts.profiles["Raid setup"] and alts.default == "Raid setup", "made, the alts' one")
+M.Press(picker); M.Frame(0.016)
+M.MenuPick("New profile from this character...")
+M.popup.editBox = { GetText = function() return "Raid setup" end }
+M.PopupClick(1); Timers()
+check(M.popup and M.popup.text:find("already exists", 1, true), "a name taken: replace it?")
+M.PopupClick(1)
+check(alts.profiles["Raid setup"] and alts.default == "Raid setup", "replaced")
+check(ns:AltProfileName(("é"):rep(40)) == ("é"):rep(32) and ns:AltProfileName("   ") == nil, "names: 32 letters at most, accents whole; blank: none")
+M.Press(picker); M.Frame(0.016)
+M.MenuPick('Delete "Raid setup"...')
+M.PopupClick(1)
+M.Press(picker); M.Frame(0.016)
+M.MenuPick("Default")
+check(alts.profiles["Raid setup"] == nil and alts.default == "Default", "(deleted; Default the alts' one again)")
 
 -- a new character: its first login
 local reloads = 0
@@ -204,7 +229,7 @@ EditModeManagerFrame.layoutInfo = nil
 ns:AltsAtLogin(); M.RunTimer()
 check(CV.lockActionBars.value == "0", "Edit Mode not ready: waiting")
 EditModeManagerFrame.layoutInfo = layouts
-M.Fire("EDIT_MODE_LAYOUTS_UPDATED"); M.RunTimer()
+M.Fire("EDIT_MODE_LAYOUTS_UPDATED"); Timers()
 check(CV.lockActionBars.value == "1" and EditModeManagerFrame.layoutInfo.activeLayout == 3, "ready: set, layout too")
 
 -- a layout this character has not got
@@ -225,21 +250,26 @@ check(CV.lockActionBars.value == "1" and alts.done["Player-7"] and Said("the int
 M.RunTimer()
 check(reloads == 1, "then reloaded")
 
--- a new profile from the list, named
-GUID = "Player-1"
+-- a profile put on this session and its reload not done yet (the game's own reload starts a new session; here it does
+-- not): a new profile asks to reload first, and is saved once reloaded; not now: nothing saved
 M.Press(picker); M.Frame(0.016)
 M.MenuPick("New profile from this character...")
-check(M.popup and M.popup.info.hasEditBox, "a name asked")
-M.popup.editBox = { GetText = function() return "  Raid setup  " end }
-M.PopupClick(1)
-check(alts.profiles["Raid setup"] and alts.default == "Raid setup", "made, the alts' one")
+M.popup.editBox = { GetText = function() return "After reload" end }
+M.PopupClick(1); Timers()
+check(M.popup and M.popup.text:find("after a reload", 1, true) and M.popup.text:find('"After reload"', 1, true),
+  "a reload waiting: asked to reload first")
+M.PopupClick(2)
+check(alts.profiles["After reload"] == nil and reloads == 1, "not now: nothing saved, no reload")
 M.Press(picker); M.Frame(0.016)
 M.MenuPick("New profile from this character...")
-M.popup.editBox = { GetText = function() return "Raid setup" end }
-M.PopupClick(1); M.RunTimer()
-check(M.popup and M.popup.text:find("already exists", 1, true), "a name taken: replace it?")
+M.popup.editBox = { GetText = function() return "After reload" end }
+M.PopupClick(1); Timers()
 M.PopupClick(1)
-check(ns:AltProfileName(("é"):rep(40)) == ("é"):rep(32) and ns:AltProfileName("   ") == nil, "names: 32 letters at most, accents whole; blank: none")
+check(reloads == 2 and alts.after and alts.after.name == "After reload" and alts.profiles["After reload"] == nil,
+  "reload and save: reloaded, to be saved once reloaded")
+ns:AltsAtLogin(); Timers()
+check(alts.profiles["After reload"] ~= nil and alts.after == nil, "once reloaded: saved")
+
 
 -- saved data checked
 local sv = { alts = { profiles = { ok = { cvars = { a = "1", b = 2 }, bars = { true, "x" }, layout = { kind = "1" } }, [5] = {} },
