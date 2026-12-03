@@ -632,7 +632,7 @@ end
 -- Its place: beside the tabs (on by default), or in the tab's menu
 ---------------------------------------------------------------------------
 local bar -- (beside the tabs, once made)
-local QUIET, FAINT, FADE = 10, 0.2, 4 -- seconds before faint, faint's opacity, opacity changed a second
+local QUIET, FAINT, FADE = 1, 0.2, 4 -- seconds before faint (the mouse gone), faint's opacity, opacity changed a second
 
 if Menu and Menu.ModifyMenu and MenuUtil and MenuUtil.CreateFrame then
   Menu.ModifyMenu("MENU_FCF_TAB", function(tab, root)
@@ -670,11 +670,8 @@ local function PlaceBar()
   end
 end
 
--- Used (the mouse on it, typing): whole; the chat window busy keeps it so; 10 seconds of quiet: faint
-local function Busy()
-  local dock, frame = Dock(), bar.ui.frame
-  return (frame and frame:IsMouseOver()) or (dock and dock:IsMouseOver()) or false
-end
+-- Whole only while the mouse is on it (or it is typed in); faint again a second after the mouse leaves it (the chat
+-- window under the mouse no longer keeps it whole)
 -- Its arrows (and its count) only while it is typed in or a search is on: minimized, the tab its line alone
 local function Arrows(ui)
   local on = ui.box:HasFocus() or (ui.frame ~= nil and ns:SearchKey(Search(ui.frame).query or "") ~= "")
@@ -688,11 +685,7 @@ end
 local function Watch(self, elapsed)
   local now = GetTime()
   Arrows(self.ui)
-  if self.ui.box:HasFocus() or self:IsMouseOver() then
-    self.usedAt = now
-  elseif self.usedAt and now - self.usedAt < QUIET and Busy() then
-    self.usedAt = now
-  end
+  if self.ui.box:HasFocus() or self:IsMouseOver() then self.usedAt = now end
   local target = (self.usedAt and now - self.usedAt < QUIET) and 1 or FAINT
   local alpha = self:GetAlpha()
   if alpha ~= target then
