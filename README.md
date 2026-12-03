@@ -60,7 +60,7 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **DialogKey** : Espace et les chiffres pour les dialogues, les quêtes et leurs récompenses.
 - **Progression du groupe** : la progression de chaque membre du groupe qui a Clara sur un objectif de quête, dans l'infobulle de l'objet ou de la créature.
 - **FriendsXP** : au survol de la barre d'XP, ton XP et celle des membres du groupe qui ont Clara (nom en couleur de classe, XP sur le niveau ; l'XP reposée en maintenant Maj).
-- **Butin libre entre joueurs de Clara** : chef d'un groupe qui n'a que tes personnages et des joueurs de Clara, le butin passe en Free for All ; dès qu'un joueur sans Clara entre, retour en Group Loot.
+- **Butin libre entre joueurs de Clara** : chef d'un groupe qui n'a que tes personnages et des joueurs de Clara, le butin passe en Free for All, mais seulement une fois que chacun est reconnu et que le groupe est resté tel quel quelques secondes : une invitation envoyée ne change rien (avant, le Free for All passait dès l'invitation, avant même que le joueur ait rejoint), et un joueur qui vient d'entrer est d'abord identifié, le butin restant en Group Loot en attendant ; s'il n'a pas Clara (et n'est pas un de tes personnages), le Free for All ne vient pas.
 - **UnitScan** : une alerte dès qu'un rare (491 connus), un nom ajouté ou le mob chassé est en vue ; les rares sur la carte du monde (402 placés) ; `/unitscan nom` ; les détections de UnitScan Hardcore toujours reçues.
 
 ### Modules : économie et métiers
