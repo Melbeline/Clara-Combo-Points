@@ -3,8 +3,8 @@
 -- ignored), the window scrolled to the newest match (in its middle); up: the match before (older), down: the one
 -- after (newer), round again; Enter: the match before; "2/3"; nothing found said; emptied: the window at its bottom;
 -- the search kept for the window while the game runs; the menu's frame given back clean. Beside the tabs (its
--- setting, on by default): after the last tab, for the tab selected, faint (20 %) until used, whole while used and
--- while the chat window is busy, faint again after 10 seconds of quiet; bigger arrows with a tooltip's border
+-- setting, on by default): after the last tab, for the tab selected, faint (20 %) until used, whole only while the
+-- mouse is on it (or it is typed in), faint again a second after the mouse leaves it; bigger arrows with a tooltip's border
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -175,12 +175,17 @@ M.now = M.now or 0
 bar.IsMouseOver = function() return mouseOn.bar == true end
 mouseOn.bar = true; Frames(5, 0.1)
 check(math.abs(bar:GetAlpha() - 1) < 0.01, "the mouse on it: whole")
-mouseOn.bar = nil; mouseOn.window = true; Frames(150, 0.1)
-check(math.abs(bar:GetAlpha() - 1) < 0.01, "the chat window busy for 15 s: still whole")
-mouseOn.window = nil; Frames(95, 0.1)
-check(math.abs(bar:GetAlpha() - 1) < 0.01, "9.5 s of quiet: still whole")
-Frames(10, 0.1)
-check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "10 s of quiet: faint again (" .. bar:GetAlpha() .. ")")
+Frames(100, 0.1)
+check(math.abs(bar:GetAlpha() - 1) < 0.01, "the mouse kept on it 10 s: still whole")
+mouseOn.bar = nil; mouseOn.window = true; Frames(8, 0.1)
+check(math.abs(bar:GetAlpha() - 1) < 0.01, "0.8 s after the mouse left it: still whole")
+Frames(5, 0.1)
+check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "a second after: faint again, the mouse on the chat window or not (" .. bar:GetAlpha() .. ")")
+mouseOn.window = nil
+bar.ui.box:SetFocus(); bar.ui.box:GetScript("OnEditFocusGained")(bar.ui.box); Frames(30, 0.1)
+check(math.abs(bar:GetAlpha() - 1) < 0.01, "typed in, the mouse away: whole")
+bar.ui.box:ClearFocus(); bar.ui.box:GetScript("OnEditFocusLost")(bar.ui.box); Frames(13, 0.1)
+check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "left: faint a second later")
 mouseOn.window = true; Frames(5, 0.1)
 check(math.abs(bar:GetAlpha() - 0.2) < 0.01, "faint: the chat window alone does not wake it")
 mouseOn.window = nil
