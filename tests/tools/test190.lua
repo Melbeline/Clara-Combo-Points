@@ -2,8 +2,8 @@
 -- characters and players who have Clara: Free for All, only once each member is known and the group has stayed as it
 -- is for a few seconds. An invitation sent (the game makes the group, the player alone in it): nothing (the user's
 -- screen: "You have invited Hope Lazarus", "Looting set to Free for All", then "Hope Lazarus joins the party" and Group
--- Loot again). A player not known yet joins: Group Loot at once; Free for All again once they answer; no answer: Group
--- Loot kept. Each Clara says "here" to the group as it joins, and answers another's once. A loot method the leader
+-- Loot again). A player not known yet joins while Free for All is on: it stays on while they are asked (no run to the
+-- loot for a Clara player); no answer in their few seconds: Group Loot. Each Clara says "here" to the group as it joins, and answers another's once. A loot method the leader
 -- chose (Master Looter) is never changed; not the leader: nothing done.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
@@ -102,11 +102,13 @@ check(method == 3, "Kim (an own character) and Ana (Clara) known, the group just
 Wait(3)
 check(method == 0, "Kim (an own character) and Ana (Clara), the group as it is for a few seconds: Free for All")
 
-out("== a player not known yet joins: Group Loot at once; without Clara, kept")
+out("== a player not known yet joins while Free for All is on: kept while he is asked; without Clara, Group Loot")
 members = { "Kim", "Ana", "Bob" }
 M.Fire("GROUP_ROSTER_UPDATE")
 Run()
-check(method == 3, "Bob just joined, his answer awaited: Group Loot at once (never Free for All with someone not known)")
+check(method == 0, "Bob just joined, his answer awaited: Free for All kept meanwhile")
+clock = clock + 2; Run()
+check(method == 0, "two seconds on, still asked: Free for All kept")
 M.Fire("CHAT_MSG_ADDON", "ClaraLoot", "H", "PARTY", "Bob-Forever") -- (a word saying no whole name: an older Clara's)
 M.Fire("CHAT_MSG_ADDON", "ClaraLoot", "H~Bob Stone~Player-1-00000B0B", "PARTY", "Ana-Forever") -- (Ana saying she is Bob)
 clock = clock + 5
@@ -122,17 +124,16 @@ check(method == 3, "he just left: not yet")
 Wait(3)
 check(method == 0, "Free for All")
 
-out("== a Clara player joins: Group Loot while not known, Free for All once they answer and the group settles")
+out("== a Clara player joins while Free for All is on: never Group Loot on the way")
 PEOPLE.Zed = { "Zed", "Moss", "Player-1-00000ZED" }
 members = { "Kim", "Ana", "Zed" }
 M.Fire("GROUP_ROSTER_UPDATE")
-Run()
-check(method == 3, "Zed just joined: Group Loot")
+local everGroup = false
+for _ = 1, 3 do clock = clock + 0.5; Run(); if method ~= 0 then everGroup = true end end
 Hear("Zed-Forever", "H")
-Run()
-check(method == 3, "Zed answered: not yet (the group just changed)")
-Wait(3)
-check(method == 0, "Zed has Clara: Free for All")
+for _ = 1, 10 do clock = clock + 0.5; Run(); if method ~= 0 then everGroup = true end end
+check(not everGroup and method == 0, "Zed asked, then heard (Clara): Free for All all along")
+check(not ns:LootFFAReport():find("Zed Moss has no Clara", 1, true), "nothing said against Zed")
 members = { "Kim", "Ana" }
 M.Fire("GROUP_ROSTER_UPDATE"); Wait(3)
 check(method == 0, "Zed left: Free for All kept")
@@ -163,7 +164,7 @@ M.Fire("GROUP_ROSTER_UPDATE"); Wait(5)
 check(method == 3, "Group Loot left as it is")
 Hear("Ana-Forever", "C"); Run() -- (Ana, back in the group, heard again)
 check(method == 3, "a Clara heard, not the leader: still nothing")
-check(ns:LootFFAReport():find("Ana Belle", 1, true) ~= nil and ns:LootFFAReport():find("just joined, not known yet", 1, true) ~= nil,
+check(ns:LootFFAReport():find("Ana Belle", 1, true) ~= nil and ns:LootFFAReport():find("Bob Stone has no Clara", 1, true) ~= nil,
   "/cl souris: who was heard, what was done and why: " .. ns:LootFFAReport())
 
 out("")
