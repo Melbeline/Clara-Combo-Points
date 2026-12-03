@@ -12,7 +12,8 @@ LOCALIZED_CLASS_NAMES_FEMALE = { PRIEST = "Prêtresse", MAGE = "Mage", HUNTER = 
 FRIENDS_LEVEL_TEMPLATE = "Niveau %d %s"
 local sexOf = { player = 3 }
 function UnitSex(u) return sexOf[u] end
-local unitNames = {}
+RegionalUniqueNamesEnabled = function() return true end -- (names with surnames, as on WoW Forever)
+local unitNames = { player = { "Mia", "Sun" } } -- (this character: its whole name)
 local realUnitName, realIsPlayer = UnitName, UnitIsPlayer
 function UnitName(u) if unitNames[u] then return unitNames[u][1], unitNames[u][2] end return realUnitName(u) end
 function UnitIsPlayer(u) if unitNames[u] then return true end return realIsPlayer and realIsPlayer(u) end
@@ -33,9 +34,9 @@ M.Fire("PLAYER_LOGIN")
 check(type(ClassicFriendsListDB.sexes) == "table" and next(ClassicFriendsListDB.sexes) ~= nil, "this character's sex kept for the account")
 
 out("== her addon's answer, then her sex")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|26|PRIEST|Darnassus", "WHISPER", "Charlotte Moon")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|26|PRIEST|Darnassus~Charlotte Moon~", "WHISPER", "Charlotte Moon")
 check(A.Facts("Charlotte Moon").sex == nil, "not yet")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "S|3", "WHISPER", "Charlotte Moon")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "S|3~Charlotte Moon~", "WHISPER", "Charlotte Moon")
 local facts = A.Facts("Charlotte Moon")
 check(facts.sex == 3 and ClassicFriendsListDB.sexes["charlotte moon"] == 3, "her sex: a woman, kept")
 local button = CreateFrame("Button", nil, UIParent)
@@ -47,9 +48,9 @@ check(button.name._text and button.name._text:find("Niveau 26 Prêtresse", 1, tr
 
 out("== our answer to a hello: ours after it")
 M.addonSent = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Bob Twink")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Bob Twink~", "WHISPER", "Bob Twink")
 local sent = Ours()
-check(#sent == 2 and sent[1][2]:find("^I|") and sent[2][2] == "S|3", "I|... then S|3 (" .. #sent .. ")")
+check(#sent == 2 and sent[1][2]:find("^I|") and (sent[2][2]:match("^(.-)~[^~]+~[^~]*$") or sent[2][2]) == "S|3", "I|... then S|3 (" .. #sent .. ")")
 
 out("== heard in the chat: the game's word on its sender")
 guids["Player-1-ABC"] = 2

@@ -163,7 +163,7 @@ M.Fire("ADDON_LOADED", "ClaraComboPoints")
 local A = ns.AltFriends
 ns.sv.altFriends = { ["elle woods"] = { name = "Elle Woods" }, ["rose thorn"] = { name = "Rose Thorn", seen = 1000 } }
 M.Fire("PLAYER_LOGIN")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale", "WHISPER", "Elle Woods")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale~Elle Woods~", "WHISPER", "Elle Woods")
 SocialUIFrame:Show()
 view:Refresh()
 

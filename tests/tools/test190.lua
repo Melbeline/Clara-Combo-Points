@@ -17,9 +17,22 @@ GetTime = function() return clock end
 local members, leader = {}, true
 function GetNumGroupMembers() return #members + 1 end
 function UnitIsGroupLeader(u) return u == "player" and leader end
-local realExists, realName = UnitExists, UnitName
-function UnitExists(u) local i = tonumber((u or ""):match("^party(%d)$")) if i then return members[i] ~= nil end return realExists(u) end
-function UnitName(u) local i = tonumber((u or ""):match("^party(%d)$")) if i then return members[i] end return realName(u) end
+-- the group's members by their whole names and GUIDs (WoW Forever: first name and surname)
+local PEOPLE = { Kim = { "Kim", "Rose", "Player-1-00000K1M" }, Ana = { "Ana", "Belle", "Player-1-00000A7A" },
+  Bob = { "Bob", "Stone", "Player-1-00000B0B" } }
+local realExists, realName, realGUID, realIsPlayer = UnitExists, UnitName, UnitGUID, UnitIsPlayer
+local function Member(u) local i = tonumber((u or ""):match("^party(%d)$")) return i, i and PEOPLE[members[i] or ""] end
+function UnitExists(u) local i, p = Member(u) if i then return p ~= nil end return realExists(u) end
+function UnitName(u) local i, p = Member(u) if i then return p and p[1] end return realName(u) end
+function UnitNameUnmodified(u)
+  local i, p = Member(u)
+  if i then if p then return p[1], p[2] end return nil end
+  if u == "player" then return "Lola", "Elle" end
+  return realName(u)
+end
+function UnitGUID(u) local i, p = Member(u) if i then return p and p[3] end return realGUID(u) end
+function UnitIsPlayer(u) local i, p = Member(u) if i then return p ~= nil end return realIsPlayer and realIsPlayer(u) end
+function GetNumSubgroupMembers() return #members end
 function GetUnitName(u) return UnitName(u) end
 function IsInGroup(category) if category == 2 then return false end return S.group == "party" or S.group == "raid" end
 local method = 3
@@ -30,7 +43,7 @@ C_PartyInfo.GetLootMethod = function() return method end
 C_PartyInfo.SetLootMethod = function(m) method = m end
 -- this account's gold tracker: Lola's alt Kim
 ClaraMoneyDB = { me = "acc1", accounts = { acc1 = { n = "ICKSTU", at = 1 } }, chars = {
-  ["Kim Rose-Forever"] = { n = "Kim", s = "Rose", r = "Forever", c = "MAGE", l = 20, m = 1, a = "acc1", at = 1 } } }
+  ["Kim Rose-Forever"] = { n = "Kim", s = "Rose", r = "Forever", c = "MAGE", l = 20, m = 1, a = "acc1", at = 1, g = "Player-1-00000K1M" } } }
 
 local ns = {}
 S.class = "ROGUE"; S.locale = "enUS"
@@ -39,7 +52,11 @@ M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
 local F = ns.LootFFA
 if not F then out("(no Free for All module in this version)"); out(""); out("0 failure(s)"); return end
 local function Run() for _ = 1, 20 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end end
-local function Hear(from, text) M.Fire("CHAT_MSG_ADDON", "ClaraLoot", text or "H", "PARTY", from) end
+-- (a Clara's word says who sends it: its whole name and GUID; the game names the sender by its first name alone)
+local function Hear(from, text)
+  local p = PEOPLE[from:match("^([^%-]+)")]
+  M.Fire("CHAT_MSG_ADDON", "ClaraLoot", (text or "H") .. "~" .. p[1] .. " " .. p[2] .. "~" .. p[3], "PARTY", from)
+end
 
 out("== a group of the player's own character and a Clara player: Free for All")
 S.group = "party"
@@ -48,13 +65,13 @@ M.addonSent = {}
 M.Fire("GROUP_ROSTER_UPDATE")
 Run()
 local said = false
-for _, m in ipairs(M.addonSent) do if m[1] == "ClaraLoot" and m[2] == "H" and m[3] == "PARTY" then said = true end end
+for _, m in ipairs(M.addonSent) do if m[1] == "ClaraLoot" and m[2]:match("^H~Lola Elle~") and m[3] == "PARTY" then said = true end end
 check(said, "this Clara says it is here, to the group")
 check(method == 3, "Ana not heard yet: Group Loot kept")
 M.addonSent = {}
 Hear("Ana-Forever", "H")
 Run()
-check(M.addonSent[1] and M.addonSent[1][2] == "C", "Ana's \"here\" answered once")
+check(M.addonSent[1] and M.addonSent[1][2]:match("^C~Lola Elle~") ~= nil, "Ana's \"here\" answered once (saying who answers)")
 check(method == 0, "Kim (an own character) and Ana (Clara): Free for All")
 
 out("== a player without Clara joins: its few seconds, then Group Loot")
@@ -62,10 +79,12 @@ members = { "Kim", "Ana", "Bob" }
 M.Fire("GROUP_ROSTER_UPDATE")
 Run()
 check(method == 0, "Bob just joined: his answer awaited")
+M.Fire("CHAT_MSG_ADDON", "ClaraLoot", "H", "PARTY", "Bob-Forever") -- (a word saying no whole name: an older Clara's)
+M.Fire("CHAT_MSG_ADDON", "ClaraLoot", "H~Bob Stone~Player-1-00000B0B", "PARTY", "Ana-Forever") -- (Ana saying she is Bob)
 clock = clock + 5
 F.Apply()
 Run()
-check(method == 3, "no answer from Bob: Group Loot")
+check(method == 3, "no answer from Bob (a word without his whole name, or another's saying it is his: no one's): Group Loot")
 
 out("== he leaves: Free for All again")
 members = { "Kim", "Ana" }
@@ -86,7 +105,7 @@ out("== not the leader: nothing")
 method, leader = 3, false
 M.Fire("GROUP_ROSTER_UPDATE"); Run()
 check(method == 3, "Group Loot left as it is")
-check(ns:LootFFAReport():find("ana", 1, true) ~= nil, "/cl souris: " .. ns:LootFFAReport())
+check(ns:LootFFAReport():find("Ana Belle", 1, true) ~= nil, "/cl souris: " .. ns:LootFFAReport())
 
 out("")
 out(fails .. " failure(s)")

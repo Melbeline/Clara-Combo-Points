@@ -58,8 +58,10 @@ M.Fire("PLAYER_LOGIN")
 M.Tick()
 M.Fire("PLAYER_ENTERING_WORLD", true, false)
 local guard = 0 while M.timers and #M.timers > 0 and guard < 50 do M.RunTimer() guard = guard + 1 end
+-- (Clara's messages carry who sends them: "text~First Surname~GUID")
+local function Body(t) return (t:match("^(.-)~[^~]+~[^~]*$")) or t end
 local function Ours() local t = {} for _, m in ipairs(M.addonSent) do if m[1] == "ClaraFriends" then t[#t + 1] = m end end return t end
-local function AskedOf(name) local n = 0 for _, m in ipairs(Ours()) do if m[4] == name and m[2] == "?" then n = n + 1 end end return n end
+local function AskedOf(name) local n = 0 for _, m in ipairs(Ours()) do if m[4] == name and Body(m[2]) == "?" then n = n + 1 end end return n end
 local function Chat(pat) for _, line in ipairs(M.chat) do if line:find(pat, 1, true) then return true end end return false end
 local line = 100
 local function Answer(name) -- the server's answer, as the game hands it: each chat window's filter, then the event
@@ -101,19 +103,19 @@ local function Keep(name, sec) -- sec seconds on: each question to it answered b
   for _ = 1, sec do
     M.now = M.now + 1 M.Tick()
     local n = AskedOf(name)
-    for _ = seen + 1, n do M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|30|MAGE|Duskwood", "WHISPER", name .. "-Realm") end
+    for _ = seen + 1, n do M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|30|MAGE|Duskwood~" .. name .. "~", "WHISPER", name .. "-Realm") end
     seen = n
   end
 end
 M.chat = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Bob Twink-Realm") -- (Bob logs in on the other account: his hello)
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Bob Twink~", "WHISPER", "Bob Twink-Realm") -- (Bob logs in on the other account: his hello)
 check(A.Online("Bob Twink"), "Bob: his Clara said hello, online")
 check(A.AccountBusy("Nina Nox") and not A.Online("Nina Nox") and A.Known("Nina Nox"), "Nina, of Bob's account: offline")
 local ninaAsked = AskedOf("Nina Nox")
 Keep("Bob Twink", 40)
 check(AskedOf("Nina Nox") == ninaAsked, "Nina never asked (the server says nothing of her)")
 check(A.Online("Bob Twink") and not A.Online("Nina Nox") and not Chat("[Nina Nox]"), "40 s on: Bob online, Nina still offline, nothing said of her")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!", "WHISPER", "Bob Twink-Realm") -- (Bob logs out: his goodbye)
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!~Bob Twink~", "WHISPER", "Bob Twink-Realm") -- (Bob logs out: his goodbye)
 local ninaSeen = ninaAsked
 for _ = 1, 12 do -- (Nina offline: the server answers at once)
   M.now = M.now + 1 M.Tick()
@@ -125,15 +127,15 @@ check(not A.Online("Nina Nox"), "and offline (the server's answer)")
 
 out("== the newer word counts: one heard by the sync, then another of its account logs in")
 M.now = M.now + 1
-ns.Sync.seen["Nina-" .. realm] = GetTime() -- (Nina on the other account, heard by the sync since)
+ns.Sync.seen["Nina Nox-" .. realm] = GetTime() -- (Nina on the other account, heard by the sync since)
 check(A.Online("Nina Nox"), "Nina heard by the sync: online")
 check(A.AccountBusy("Bob Twink") and not A.Online("Bob Twink"), "Bob, of her account: offline")
 M.now = M.now + 5
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Bob Twink-Realm") -- (Nina gone without a word, Bob in)
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Bob Twink~", "WHISPER", "Bob Twink-Realm") -- (Nina gone without a word, Bob in)
 check(A.Online("Bob Twink") and not A.AccountBusy("Bob Twink"), "Bob's hello, newer than the sync's word on Nina: Bob online")
 check(not A.Online("Nina Nox"), "Nina: offline")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!", "WHISPER", "Bob Twink-Realm")
-ns.Sync.seen["Nina-" .. realm] = nil
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!~Bob Twink~", "WHISPER", "Bob Twink-Realm")
+ns.Sync.seen["Nina Nox-" .. realm] = nil
 A.Remove("Bob Twink"); A.Remove("Nina Nox"); A.Remove("Piou Piou")
 
 out("== the server's silence: online after 2 s, as before")

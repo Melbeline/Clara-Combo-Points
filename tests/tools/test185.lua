@@ -19,11 +19,11 @@ time = function() return now end
 ClaraMoneyDB = { me = "acc1", accounts = { acc1 = { n = "ICKSTU", at = 1 }, acc2 = { n = "WANJ", at = 1 }, may1 = { n = "MAYAMAS", at = 1 } },
   chars = { ["Lola Moon-Forever"] = { n = "Lola", s = "Moon", r = "Forever", c = "ROGUE", l = 30, m = 100, a = "acc1", at = 100 },
     ["Maya Star-Forever"] = { n = "Maya", s = "Star", r = "Forever", c = "MAGE", l = 40, m = 999, a = "may1", at = 100 } } }
-ClaraMailDB = { recipients = {}, own = { lola = true, maya = true, ["maya star"] = true } }
-ClaraCraftDB = { chars = { ["Maya-Forever"] = { bags = { [106] = 7 }, bank = {}, mail = {}, at = 200, class = "MAGE", remote = true } } }
-ClaraSyncDB = { key = "keykeykeykeykeyk", gen = 1, own = { acc2 = true, may1 = true }, ownChars = { ["Maya-Forever"] = true } }
+ClaraMailDB = { recipients = {}, own = { ["lola moon"] = true, ["maya star"] = true } }
+ClaraCraftDB = { chars = { ["Maya Star-Forever"] = { bags = { [106] = 7 }, bank = {}, mail = {}, at = 200, class = "MAGE", remote = true } } }
+ClaraSyncDB = { key = "keykeykeykeykeyk", gen = 1, own = { acc2 = true, may1 = true }, ownChars = { ["Maya Star-Forever"] = true } }
 ClaraSyncIncoming = {
-  ["WANJ"] = { ClaraMoneyDB = { me = "acc2", accounts = {}, chars = { ["Frank-Forever"] = { n = "Frank", r = "Forever", c = "MAGE", l = 20, m = 5, a = "acc2", at = 300 } } },
+  ["WANJ"] = { ClaraMoneyDB = { me = "acc2", accounts = {}, chars = { ["Frank Bold-Forever"] = { n = "Frank", s = "Bold", r = "Forever", c = "MAGE", l = 20, m = 5, a = "acc2", at = 300 } } },
     ClaraSyncDB = { key = "keykeykeykeykeyk", gen = 1, own = { acc1 = true, may1 = true } } },
   ["MAYAMAS"] = { ClaraMoneyDB = { me = "may1", accounts = {}, chars = { ["Maya Star-Forever"] = { n = "Maya", s = "Star", r = "Forever", c = "MAGE", l = 40, m = 999, a = "may1", at = 100 } } },
     ClaraSyncDB = { key = "keykeykeykeykeyk", gen = 1, own = { may1 = true } } },
@@ -40,7 +40,7 @@ for _ = 1, 20 do if not (M.timers and #M.timers > 0) then break end M.RunTimer()
 local Sync, G = ns.Sync, ns.Money
 
 out("== before: MAYAMAS one of this computer's accounts")
-check(Sync.OwnAccount("may1") and Sync.Trusted("Maya-Forever"), "its characters trusted")
+check(Sync.OwnAccount("may1") and Sync.Trusted("Maya Star-Forever"), "its characters trusted")
 
 out("== the gold window: a cross on another account's column")
 G.Toggle(true)
@@ -67,10 +67,10 @@ check(G.db.chars["Maya Star-Forever"] == nil and G.db.gone["Maya Star-Forever"],
 local listed = false
 for _, id in ipairs(G.Accounts()) do if id == "may1" then listed = true end end
 check(not listed, "its column gone")
-check(not Sync.OwnAccount("may1") and not Sync.Trusted("Maya-Forever") and not Sync.Trusted("Maya Star-Forever"),
+check(not Sync.OwnAccount("may1") and not Sync.Trusted("Maya Star-Forever"),
   "no longer one of the player's accounts: its characters not trusted")
-check(ClaraCraftDB.chars["Maya-Forever"] == nil, "its stock out of Reverse Engineering")
-check(ClaraMailDB.own.maya == nil and ClaraMailDB.own["maya star"] == nil and ClaraMailDB.own.lola, "out of the mail module's own list")
+check(ClaraCraftDB.chars["Maya Star-Forever"] == nil, "its stock out of Reverse Engineering")
+check(ClaraMailDB.own["maya star"] == nil and ClaraMailDB.own["lola moon"], "out of the mail module's own list")
 check(G.Dropped("acc1") == false, "this account: never removed")
 G.Drop("acc1")
 check(not G.Dropped("acc1"), "(asked to: nothing done)")
@@ -80,9 +80,9 @@ Sync.Apply("g", "Maya Star-Forever", { n = "Maya", s = "Star", r = "Forever", c 
 check(G.db.chars["Maya Star-Forever"] == nil, "its record from another account's sync: left out")
 ClaraSyncIncoming = incomingAgain
 Sync.TakeIncoming()
-check(G.db.chars["Maya Star-Forever"] == nil and not Sync.OwnAccount("may1") and not Sync.Trusted("Maya-Forever"),
+check(G.db.chars["Maya Star-Forever"] == nil and not Sync.OwnAccount("may1") and not Sync.Trusted("Maya Star-Forever"),
   "its file brought by the script (and WANJ's list naming it): nothing taken, not one of the player's")
-check(G.db.chars["Frank-Forever"] and Sync.OwnAccount("acc2"), "WANJ's: taken as before")
+check(G.db.chars["Frank Bold-Forever"] and Sync.OwnAccount("acc2"), "WANJ's: taken as before")
 
 out("== removed on another of the player's accounts: removed here too")
 G.db.accounts.zed1 = { n = "ZED", at = 1 }

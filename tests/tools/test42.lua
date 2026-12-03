@@ -260,16 +260,16 @@ check(not box:IsShown(), "imported: the box shut")
 check(ClaraMailDB.items[2447] and ClaraMailDB.recipients["lia love"] and ClaraMailDB.open == true, "imported: all back; the window's state kept")
 
 -- many names: the wheel shows older ones
-for i = 1, 20 do Send("Alt" .. i) end
+for i = 1, 20 do Send("Alt" .. i .. " Doe") end -- (whole names: a first name alone is no one's)
 Pick(sortButton, "Last sent")
 text = Shown()
-check(text:sub(1, 16) == "Alt20, Alt19, Al" and select(2, Shown())[15] ~= nil and #select(2, Shown()) == 15, "five rows of three")
+check(text:sub(1, 25) == "Alt20 Doe, Alt19 Doe, Alt" and select(2, Shown())[15] ~= nil and #select(2, Shown()) == 15, "five rows of three")
 panel._scripts.OnShow(panel)
 local wheel
 for _, f in ipairs(M.frames) do if f._parent == panel and f._scripts and f._scripts.OnMouseWheel and not f.entry then wheel = f end end
 wheel._scripts.OnMouseWheel(wheel, -1)
 text = Shown()
-check(text:sub(1, 19) == "Alt17, Alt16, Alt15", "the wheel: a row further (" .. text:sub(1, 30) .. ")")
+check(text:sub(1, 31) == "Alt17 Doe, Alt16 Doe, Alt15 Doe", "the wheel: a row further (" .. text:sub(1, 40) .. ")")
 for _ = 1, 20 do wheel._scripts.OnMouseWheel(wheel, -1) end
 local _, last = Shown()
 check(last[#last]:GetText() == "Charlotte Ella", "down to the oldest")

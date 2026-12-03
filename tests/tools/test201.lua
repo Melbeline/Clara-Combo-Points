@@ -59,31 +59,32 @@ M.Fire("PLAYER_ENTERING_WORLD", true, false)
 Drain()
 
 out("== the login: the old record let go, this character's stock kept")
-check(C.me == "Elle-Forever", "this character: " .. tostring(C.me))
-check(C.db.chars["Elle-Forever"] ~= nil, "its entry in Reverse Engineering's data, whatever the sync let go")
+check(C.me == "Elle Woods-Forever", "this character: " .. tostring(C.me))
+check(C.db.chars["Elle-Forever"] == nil, "(its old entry by the first name alone moved to its whole name)")
+check(C.db.chars["Elle Woods-Forever"] ~= nil, "its entry in Reverse Engineering's data, whatever the sync let go")
 check(ns.Money.db.chars["Elle-Forever"] == nil or ns.Money.db.chars["Elle-Forever"].a ~= "zzz9", "(the old record by the first name alone gone)")
 
 out("== the bank opened: read, kept, shown")
 M.Fire("BANKFRAME_OPENED")
 Drain()
-local c = C.db.chars["Elle-Forever"]
+local c = C.db.chars["Elle Woods-Forever"]
 check(c and c.view and c.view.t[1] == 24 and c.view.s[1] == "item:2589::::::::40;20", "its bank read slot by slot and kept")
 check(c and c.bank[2589] == 20 and c.bank[2592] == 5, "its counts: Linen Cloth 20, Wool Cloth 5")
 local chars = ns.BankViewCharacters()
-check(chars[1] == "Elle-Forever", "in Clara's bank window's list")
+check(chars[1] == "Elle Woods-Forever", "in Clara's bank window's list")
 ns.BankViewToggle()
 local f = ns.BankViewFrame
 check(f:IsShown() and ns.BankViewButtons[1].link == "item:2589::::::::40", "shown in it, slot 1: Linen Cloth")
-check(ns.BankViewNameOf("Elle-Forever") == "Elle Woods", "named in full: " .. ns.BankViewNameOf("Elle-Forever"))
+check(ns.BankViewNameOf("Elle Woods-Forever") == "Elle Woods", "named in full: " .. ns.BankViewNameOf("Elle Woods-Forever"))
 M.Fire("BANKFRAME_CLOSED")
 f:Hide()
 
 out("== its entry taken away by anything: put back as it is read")
-C.db.chars["Elle-Forever"] = nil
+C.db.chars["Elle Woods-Forever"] = nil
 items[-1][2] = { hyperlink = "|cffffffff|Hitem:4306::::::::40:::::::::|h[Silk Cloth]|h|r", stackCount = 3, itemID = 4306 }
 M.Fire("BANKFRAME_OPENED")
 Drain()
-c = C.db.chars["Elle-Forever"]
+c = C.db.chars["Elle Woods-Forever"]
 check(c and c.view and c.view.s[2] == "item:4306::::::::40;3", "back, its bank as it is now")
 M.Fire("BANKFRAME_CLOSED")
 
@@ -91,22 +92,22 @@ out("== the bank seen by the newer interaction event alone (a banker)")
 items[-1][3] = { hyperlink = "|cffffffff|Hitem:2592::::::::40:::::::::|h[Wool Cloth]|h|r", stackCount = 2, itemID = 2592 }
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 8)
 Drain()
-c = C.db.chars["Elle-Forever"]
+c = C.db.chars["Elle Woods-Forever"]
 check(c.view.s[3] == "item:2592::::::::40;2", "read")
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 8)
 items[-1][4] = { hyperlink = "|cffffffff|Hitem:2592::::::::40:::::::::|h[Wool Cloth]|h|r", stackCount = 1, itemID = 2592 }
 M.Fire("PLAYERBANKSLOTS_CHANGED", 4)
 Drain()
-check(C.db.chars["Elle-Forever"].view.s[4] == nil, "closed: a slot's change elsewhere not read (the bank no longer there)")
+check(C.db.chars["Elle Woods-Forever"].view.s[4] == nil, "closed: a slot's change elsewhere not read (the bank no longer there)")
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 5) -- (a merchant)
 Drain()
-check(C.db.chars["Elle-Forever"].view.s[4] == nil, "another window (a merchant): not the bank")
+check(C.db.chars["Elle Woods-Forever"].view.s[4] == nil, "another window (a merchant): not the bank")
 
 out("== a character banker (the newer kind): read")
 items[-1][5] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 9, itemID = 2589 }
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 67)
 Drain()
-check(C.db.chars["Elle-Forever"].view.s[5] == "item:2589::::::::40;9", "read")
+check(C.db.chars["Elle Woods-Forever"].view.s[5] == "item:2589::::::::40;9", "read")
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 67)
 out("== an account banker, this character's bank not viewable there: what was kept stays")
 Enum.BankType = Enum.BankType or { Character = 0, Account = 2 }
@@ -116,7 +117,7 @@ C_Bank.CanViewBank = function(kind) return kind ~= Enum.BankType.Character end
 items[-1][5] = nil
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 68)
 Drain()
-check(C.db.chars["Elle-Forever"].view.s[5] == "item:2589::::::::40;9", "kept as it was")
+check(C.db.chars["Elle Woods-Forever"].view.s[5] == "item:2589::::::::40;9", "kept as it was")
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 68)
 C_Bank.CanViewBank = oldCan
 items[-1][5] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 9, itemID = 2589 }
@@ -126,15 +127,15 @@ BankFrame = CreateFrame("Frame", "BankFrame", UIParent)
 BankFrame:Show()
 M.Fire("PLAYERBANKSLOTS_CHANGED", 4)
 Drain()
-check(C.db.chars["Elle-Forever"].view.s[4] == "item:2592::::::::40;1", "its window shown, a slot changed: read")
+check(C.db.chars["Elle Woods-Forever"].view.s[4] == "item:2592::::::::40;1", "its window shown, a slot changed: read")
 BankFrame:Hide()
 
 out("== Clara's bank window at the open bank: the bank as it is now (as Baganator shows it), whatever was kept")
 M.Fire("BANKFRAME_OPENED")
 Drain()
 items[-1][6] = { hyperlink = "|cffffffff|Hitem:4306::::::::40:::::::::|h[Silk Cloth]|h|r", stackCount = 7, itemID = 4306 }
-C.db.chars["Elle-Forever"].view = nil -- (nothing kept of it, the bank open)
-check(ns.BankViewCharacters()[1] == "Elle-Forever", "this character in its list, its bank open, nothing kept")
+C.db.chars["Elle Woods-Forever"].view = nil -- (nothing kept of it, the bank open)
+check(ns.BankViewCharacters()[1] == "Elle Woods-Forever", "this character in its list, its bank open, nothing kept")
 ns.BankViewToggle()
 check(f:IsShown() and ns.BankViewButtons[6].link == "item:4306::::::::40", "a slot changed with no word of it from the game: shown")
 local seen = ns.BankViewSeen:GetText() or ""
@@ -142,7 +143,7 @@ check(seen:find("open", 1, true) ~= nil, "its line: " .. seen)
 M.Fire("BANKFRAME_CLOSED")
 Drain()
 seen = ns.BankViewSeen:GetText() or ""
-check(C.db.chars["Elle-Forever"].view and C.db.chars["Elle-Forever"].view.s[6] == "item:4306::::::::40;7",
+check(C.db.chars["Elle Woods-Forever"].view and C.db.chars["Elle Woods-Forever"].view.s[6] == "item:4306::::::::40;7",
   "closed: kept as it was read at the close")
 check(seen:find("Seen", 1, true) ~= nil and ns.BankViewButtons[6].link == "item:4306::::::::40", "the window then: as kept, " .. seen)
 f:Hide()
@@ -150,13 +151,13 @@ f:Hide()
 out("== the bank closing, no longer told (no slot at all): what was kept stays")
 M.Fire("BANKFRAME_OPENED")
 Drain()
-local before = C.db.chars["Elle-Forever"].bank[2589]
+local before = C.db.chars["Elle Woods-Forever"].bank[2589]
 local keptSizes = sizes
 sizes = {}
 C_Container.GetContainerNumSlots = function(bag) return sizes[bag] or 0 end
 M.Fire("BANKFRAME_CLOSED")
 Drain()
-check(C.db.chars["Elle-Forever"].view.t[1] == 24 and before and C.db.chars["Elle-Forever"].bank[2589] == before, "kept as it was")
+check(C.db.chars["Elle Woods-Forever"].view.t[1] == 24 and before and C.db.chars["Elle Woods-Forever"].bank[2589] == before, "kept as it was")
 sizes = keptSizes
 C_Container.GetContainerNumSlots = function(bag) return sizes[bag] or 0 end
 out("== a bank bag slot bought: read")
@@ -165,7 +166,7 @@ Drain()
 sizes[6] = 12
 M.Fire("BANK_TABS_CHANGED", 0)
 Drain()
-check(C.db.chars["Elle-Forever"].view.t[3] == 12, "its new bag's 12 slots")
+check(C.db.chars["Elle Woods-Forever"].view.t[3] == 12, "its new bag's 12 slots")
 M.Fire("BANKFRAME_CLOSED")
 Drain()
 
@@ -174,7 +175,7 @@ unloaded[-1] = { [7] = { 4306, 4 } }
 local asked = M.itemRequests or 0
 M.Fire("BANKFRAME_OPENED")
 Drain()
-c = C.db.chars["Elle-Forever"]
+c = C.db.chars["Elle Woods-Forever"]
 check(c.view.s[7] == "item:4306;4", "its slot not empty: " .. tostring(c.view.s[7]))
 check(c.bank[4306] and c.bank[4306] >= 4, "counted: Silk Cloth " .. tostring(c.bank[4306]))
 check((M.itemRequests or 0) > asked, "its data asked for")
@@ -209,7 +210,7 @@ Drain()
 
 out("== /cl souris: where the bank reading stands")
 local report = C.BankReport()
-check(report:find("Elle-Forever", 1, true) and report:find("banks seen 1", 1, true) and report:find("last read", 1, true), report)
+check(report:find("Elle Woods-Forever", 1, true) and report:find("banks seen 1", 1, true) and report:find("last read", 1, true), report)
 
 out("")
 out(fails .. " failure(s)")

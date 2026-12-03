@@ -1,8 +1,8 @@
 -- Two characters of one first name on a realm (WoW Forever: Lia Moon, Lia Love): the gold tracker keyed them by the
 -- first name alone ("Lia-Forever"), so the second to log in took the first's record, profession cooldowns too (the
 -- Professions tooltip showed Lia Love, level 5, with Lia Moon's Mooncloth). Now each keyed by its whole name; the old
--- record moved under its own whole name; Lia Moon's login reads her cooldowns and takes the copies out of Lia Love's
--- (the same ready time); Lia Love's own login keeps only what she can have. The sync still knows the first names.
+-- record moved under its own whole name; Lia Moon's login reads her cooldowns into her own record. A first name alone
+-- never names a character any more (Identity.lua): not in the gold tracker, the friends list or the sync.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -59,22 +59,19 @@ out("== Lia Moon logs in: her own record, her cooldown read from the game")
 local moon = G.db.chars["Lia Moon-Forever"]
 check(moon and moon.a == "acc1" and moon.c == "PRIEST" and moon.l == 41, "\"Lia Moon-Forever\": this account's, level 41")
 check(moon and moon.t and moon.t.s18560 and math.abs(moon.t.s18560.e - READY) <= 1, "her Mooncloth: hers")
-check(love.t == nil or love.t.s18560 == nil, "the copy out of Lia Love's record (the same ready time)")
-check(love.at > 500, "Lia Love's record newer: sent so to the other accounts")
 check(G.KeyFor("Lia", "Moon", "Forever") == "Lia Moon-Forever" and G.KeyFor("Bob", nil, "Forever") == "Bob-Forever",
   "the key: the whole name and the realm (the first name alone without a surname)")
 
-out("== a first name alone, as the game names a sender")
-check(G.ByPlain("Bob-Forever") == G.db.chars["Bob-Forever"], "Bob: his record")
-check(G.ByPlain("Lia-Forever") == nil, "Lia: two of them, none told")
-check(G.ByPlain("Lia-Forever", true) == moon, "Lia, this account's: Lia Moon")
+out("== a first name alone, as the game names a sender: no one")
+check(G.ByPlain == nil, "the gold tracker: no lookup by a first name")
 if ns.AltFriends and ns.AltFriends.MoneyRec then
   check(ns.AltFriends.MoneyRec(G.db.chars, "Lia Moon") == moon and ns.AltFriends.MoneyRec(G.db.chars, "Lia Love") == love,
     "the friends list: each by her whole name")
-  check(ns.AltFriends.MoneyRec(G.db.chars, "Bob") == G.db.chars["Bob-Forever"], "a first name alone: the one so named")
+  check(ns.AltFriends.MoneyRec(G.db.chars, "Bob") == nil, "a first name alone: no one")
 end
 if ns.Sync and ns.Sync.Trusted then
-  check(ns.Sync.Trusted("Lia-Forever"), "the sync: a sender \"Lia\" is one of the player's (Lia Moon, this account's)")
+  check(ns.Sync.Trusted("Lia Moon-Forever") and not ns.Sync.Trusted("Lia-Forever"),
+    "the sync: Lia Moon by her whole name is one of the player's; \"Lia\" alone is no one")
 end
 
 out("== a record kept by the first name alone, before surnames: moved at the character's login")

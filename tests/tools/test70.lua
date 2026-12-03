@@ -27,7 +27,9 @@ ClaraSyncIncoming = {
   ["101896528#1"] = { ClaraMoneyDB = { me = "wow1wow1", chars = {
     ["Kim-Forever"] = { n = "Kim", r = "Forever", c = "ROGUE", l = 25, m = 777, a = "wow1wow1", at = 100 } } } },
 }
-ClaraMoneyDB = { me = "iickstu1" }
+-- (this character, Lola Rose; its record of an earlier version, by its first name alone)
+UnitNameUnmodified = function(u) if u == "player" then return "Lola", "Rose" end return UnitName(u) end
+ClaraMoneyDB = { me = "iickstu1", chars = { ["Lola-Forever"] = { n = "Lola", r = "Forever", c = "ROGUE", l = 40, m = 1, a = "iickstu1", at = 50 } } }
 
 local ns = {}
 S.class = "ROGUE"; S.locale = "enUS"
@@ -38,7 +40,7 @@ for _ = 1, 50 do if M.timers and #M.timers > 0 then M.RunTimer() end end -- (eve
 local G = ns.Money
 if not ns.Sync then -- (the Light version: no sync between accounts; this account only)
   out("== the Light version: this account's characters only")
-  local me = G.db.chars["Lola-Forever"]
+  local me = G.db.chars["Lola Rose-Forever"]
   check(me and me.m == 1234567 and me.l == 42, "this character: its gold and level")
   check(#G.Accounts() == 1, "one column")
   local gold = ContainerFrame1.MoneyFrame.GoldButton
@@ -50,7 +52,7 @@ end
 
 out("== this character, and the other accounts")
 check(G and G.db.me == "iickstu1", "the account's own id kept")
-local me = G.db.chars["Lola-Forever"]
+local me = G.db.chars["Lola Rose-Forever"]
 check(me and me.m == 1234567 and me.l == 42 and me.c == "ROGUE" and me.a == "iickstu1", "this character: its gold, level and class")
 check(G.db.chars["Bob-Forever"] and G.db.chars["Kim-Forever"], "the other accounts' characters, from the script's files")
 check(G.AccountName("wanjwanj") == "WANJ" and G.AccountName("wow1wow1") == "WoW1", "named after their folders (123456789#1: WoW1)")
@@ -124,10 +126,9 @@ out("== shared: its gold sent when it changes")
 check(G.Touched ~= nil, "the sync carries it")
 money = 2000000
 M.Fire("PLAYER_MONEY")
-check(G.db.chars["Lola-Forever"].m == 2000000, "the new gold kept")
+check(G.db.chars["Lola Rose-Forever"].m == 2000000, "the new gold kept")
 
 out("== the surname, the other accounts' age")
-UnitNameUnmodified = function(u) if u == "player" then return "Lola", "Rose" end return UnitName(u) end
 money = 2000001
 M.Fire("PLAYER_MONEY")
 local whole = G.db.chars["Lola Rose-Forever"]

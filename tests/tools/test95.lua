@@ -7,6 +7,7 @@ local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
+RegionalUniqueNamesEnabled = function() return true end -- (names with surnames, as on WoW Forever)
 local postCall
 TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) if kind == "unit" then postCall = fn end end }
 Enum.TooltipDataType = { Unit = "unit" }
@@ -44,9 +45,12 @@ function GameTooltip:GetOwner() return self._owner end
 function GameTooltip:GetUnit() return "?", tipUnit end
 function GameTooltip:NumLines() return #self._lines end
 function GameTooltip:GetName() return "GameTooltip" end
-setmetatable(_G, { __index = function(_, k)
+local oldMeta = getmetatable(_G)
+local oldIndex = oldMeta and oldMeta.__index
+setmetatable(_G, { __index = function(t, k)
   local i = type(k) == "string" and tonumber(k:match("^GameTooltipTextLeft(%d+)$"))
   if i then return { GetText = function() return GameTooltip._lines[i] end } end
+  if type(oldIndex) == "function" then return oldIndex(t, k) elseif type(oldIndex) == "table" then return oldIndex[k] end
 end })
 local function Hover(owner, unit, lines)
   GameTooltip:SetOwner(owner)
@@ -93,7 +97,7 @@ check(Zone(partyFrame, "player") == "Elwynn Forest", "your own tooltip: yours")
 
 out("== one of Clara's list, far away: its own Clara's word, once online")
 check(Zone(partyFrame, "focus") == nil, "Bob: nothing known yet")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|20|WARRIOR|Westfall", "WHISPER", "Bob Twink")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|20|WARRIOR|Westfall~Bob Twink~", "WHISPER", "Bob Twink")
 check(Zone(partyFrame, "focus") == "Westfall", "Bob: Westfall, from his Clara")
 out(string.format("\n%d failure(s)", fails))
 return fails

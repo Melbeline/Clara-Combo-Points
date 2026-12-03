@@ -68,6 +68,7 @@ local ns = {}
 S.class = "ROGUE"; S.locale = "enUS"; S.name = "Elle"
 local oldName = UnitName
 function UnitName(u) if u == "player" then return "Elle" end return oldName(u) end
+function UnitNameUnmodified(u) if u == "player" then return "Elle", "Woods" end return UnitName(u) end
 function UnitClass(u) return "Rogue", "ROGUE" end
 M.LoadAddon(ADDON_DIR, ns)
 local P = ns.ProfCD
@@ -81,7 +82,7 @@ local function Timers() for _ = 1, 60 do if not (M.timers and #M.timers > 0) the
 Timers()
 
 out("== at login: the spells known and the Salt Shaker read, kept in the gold tracker's record")
-local me = G.db.chars["Elle-Forever"]
+local me = G.db.chars["Elle Woods-Forever"]
 check(me and me.t and me.t.s17187 and math.abs(me.t.s17187.e - (now + 86300)) <= 1 and me.t.s17187.g == 1,
   "Arcanite: a day less 100 s, a transmute: " .. tostring(me and me.t and me.t.s17187 and me.t.s17187.e - now))
 check(me.t.i15846 and me.t.i15846.e == 0, "the Salt Shaker in the bags: ready")
@@ -94,7 +95,7 @@ recipes = { 17187, 99999, 2000 }
 recipeCd[17187] = 86300; recipeCd[99999] = 86300
 G.Touched = function(kind, key) touched[#touched + 1] = kind .. ":" .. key end -- (the sync's, once started)
 M.Fire("TRADE_SKILL_LIST_UPDATE"); Timers()
-check(touched[#touched] == "g:Elle-Forever", "a change: touched for the sync: " .. tostring(touched[#touched]))
+check(touched[#touched] == "g:Elle Woods-Forever", "a change: touched for the sync: " .. tostring(touched[#touched]))
 check(me.t.s99999 and me.t.s99999.g == 1 and math.abs(me.t.s99999.e - (now + 86300)) <= 1, "Legionite: found, a transmute")
 check(me.t.s2000 == nil, "a recipe without a cooldown of ours: not listed")
 
@@ -152,7 +153,7 @@ P.Scan()
 check(me.t.i15846.e == 0, "its cooldown over: Ready")
 out("== the gold tracker's own update keeps them")
 M.Fire("PLAYER_MONEY")
-check(G.db.chars["Elle-Forever"].t and G.db.chars["Elle-Forever"].t.i15846 ~= nil, "kept through the gold's record")
+check(G.db.chars["Elle Woods-Forever"].t and G.db.chars["Elle Woods-Forever"].t.i15846 ~= nil, "kept through the gold's record")
 out("== the times written")
 check(P.Format(90061) == "1d 1h" and P.Format(3700) == "1h 01m" and P.Format(30) == "1 min" and P.Format(0) == ns.L.PCD_READY, "1d 1h, 1h 01m, 1 min, Ready")
 out("== the box off: nothing")

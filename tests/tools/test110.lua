@@ -34,7 +34,11 @@ api.strsplit = function(sep, s, n)
 end
 api.LeaPlusLC = { FriendlyGuild = "Off", FriendlyCommunities = "Off" }
 local alts = {}
-api.ClaraNS = { AltFriends = { IsAlt = function(n) return alts[n] == true end } }
+-- (Clara's Identity.lua: who a character is, by its GUID or its whole name; names with surnames, as on WoW Forever)
+RegionalUniqueNamesEnabled = function() return true end
+local idns = {}
+assert(loadfile(ADDON_DIR .. "/Identity.lua"))("ClaraComboPoints", idns)
+api.ClaraNS = { Id = idns.Id, AltFriends = { IsAlt = function(n) return alts[(n:gsub("%-.*$", ""))] == true end } }
 local friends, bnFriends = {}, {}
 api.C_FriendList = { ShowFriends = function() end, GetNumFriends = function() return #friends end,
   GetFriendInfoByIndex = function(i) return friends[i] end }
@@ -109,6 +113,15 @@ out("== by first name and surname, with no GUID (Clara's list, the gold tracker)
 alts["Charlotte Moon"] = true
 ok, r = Check("Charlotte Moon", nil)
 check(ok and r == true, "a reroll in Clara's list, no GUID: a friend")
+friends = { { name = "Bob Stone" } }
+api.C_AccountInfo.IsGUIDRelatedToLocalAccount = function(g) return LOCAL[g] == true end
+api.C_BattleNet.GetAccountInfoByGUID = function(g) return accounts[g] end
+ok, r = Check("Bob-Forever", nil)
+check(ok and not r, "a first name alone (no GUID): no one's, though a friend has that first name")
+ok, r = Check("Bob Stone-Forever", nil)
+check(ok and r == true, "the friend by its whole name: one")
+ok, r = Check("Bob-Forever", "Player-4398-0BADBEEF") -- (another Bob: a GUID never seen as Bob Stone)
+check(ok and not r, "a stranger of the friend's first name (another GUID): not one")
 
 out("== the invite's GUID")
 local guid = LC:InviterGUID(false, false, true, true, false, false, REROLL, false)

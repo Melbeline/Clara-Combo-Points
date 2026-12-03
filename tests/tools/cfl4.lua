@@ -119,7 +119,7 @@ check(registered == 0, "nothing registered on the game's list (its card drawing 
 check(A.panel == nil and _G.ClassicFriendsListPanel == nil, "no window of ours")
 
 out("== the list as the game builds it: ours online on top, the Battle.net friends, then ours offline")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale", "WHISPER", "Elle Woods")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale~Elle Woods~", "WHISPER", "Elle Woods")
 SocialUIFrame:Show()
 view:Refresh()
 check(Names(provider) == "[Characters online (1)], *Elle Woods, [Friends List], Ekiss, Nadkov, Akabounet, Rorg, [Characters offline (1)], *Rose Thorn", Names(provider))
@@ -202,11 +202,11 @@ check(not other.classicFriend:IsShown() and other.PartyButton:IsShown(), "the sa
 out("== a change: the same ones online, drawn again in place; one gone offline or added: in its section at once")
 frame = Card(elle)
 local before = provider
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|43|MAGE|Duskwood", "WHISPER", "Elle Woods")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|43|MAGE|Duskwood~Elle Woods~", "WHISPER", "Elle Woods")
 A.SocialRefresh()
 check(provider == before and Names(provider) == "[Characters online (1)], *Elle Woods, [Friends List], Ekiss, Nadkov, Akabounet, Rorg, [Characters offline (1)], *Rose Thorn", "the same list (in place)")
 check(frame.FriendName._text == "|cff40c7ebElle Woods|r, Level 43 MAGE", "her card's text drawn again in place (" .. tostring(frame.FriendName._text) .. ")")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!", "WHISPER", "Elle Woods")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!~Elle Woods~", "WHISPER", "Elle Woods")
 A.SocialRefresh()
 check(Names(provider) == "[Friends List], Ekiss, Nadkov, Akabounet, Rorg, [Characters offline (2)], *Elle Woods, *Rose Thorn", "gone offline: in the offline section at once (" .. Names(provider) .. ")")
 A.Add("Lune Belle")

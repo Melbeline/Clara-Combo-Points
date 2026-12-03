@@ -1,6 +1,7 @@
 -- Clara's characters (AltFriends.lua): the character's sex, for its class's name as the game says it since TBC ("Prêtresse" for a woman):
 -- its own addon says it after its answer ("S|3"), the game tells it of one heard in the chat (its sender's GUID) or seen
--- (the target), one's own characters keep theirs at login; an answer of ours says ours
+-- (the target), one's own characters keep theirs at login; an answer of ours says ours. Each word says who sends it
+-- ("~Whole Name~GUID" at its end, Identity.lua)
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -32,9 +33,9 @@ M.Fire("PLAYER_LOGIN")
 check(type(DB.sexes) == "table" and next(DB.sexes) ~= nil, "this character's sex kept for the account")
 
 out("== her addon's answer, then her sex")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|26|PRIEST|Darnassus", "WHISPER", "Charlotte Moon")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|26|PRIEST|Darnassus~Charlotte Moon~", "WHISPER", "Charlotte Moon")
 check(A.Facts("Charlotte Moon").sex == nil, "not yet")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "S|3", "WHISPER", "Charlotte Moon")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "S|3~Charlotte Moon~", "WHISPER", "Charlotte Moon")
 local facts = A.Facts("Charlotte Moon")
 check(facts.sex == 3 and DB.sexes["charlotte moon"] == 3, "her sex: a woman, kept")
 local button = CreateFrame("Button", nil, UIParent)
@@ -46,9 +47,9 @@ check(button.name._text and button.name._text:find("Niveau 26 Prêtresse", 1, tr
 
 out("== our answer to a hello: ours after it")
 M.addonSent = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Bob Twink")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Bob Twink~", "WHISPER", "Bob Twink")
 local sent = Ours()
-check(#sent == 2 and sent[1][2]:find("^I|") and sent[2][2] == "S|3", "I|... then S|3 (" .. #sent .. ")")
+check(#sent == 2 and sent[1][2]:find("^I|") and sent[2][2] == "S|3~Lola~Player-1", "I|... then S|3, saying who sends them (" .. #sent .. ")")
 
 out("== heard in the chat: the game's word on its sender")
 guids["Player-1-ABC"] = 2

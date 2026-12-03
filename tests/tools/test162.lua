@@ -4,7 +4,8 @@
 -- level, "xp / max (%)"; with Shift held (pressed or let go while it shows: drawn again; the module's box: always),
 -- under each the rested experience still to come ("amount (%)" of the level, never cut at 150%: 180% with the Legacy
 -- talent), else a grey hint; the game's lines after them, kept; not twice; nobody heard: nothing; a member gone from
--- the group: forgotten.
+-- the group: forgotten. Members by their whole name and GUID: each message says who sends it ("~First Surname~GUID"
+-- at its end), taken only from the group's member of that name and GUID; an older Clara's (without them): not taken.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -24,6 +25,16 @@ local sent = {}
 C_ChatInfo.SendAddonMessage = function(prefix, text, channel) sent[#sent + 1] = { prefix = prefix, text = text, channel = channel } return 0 end
 C_ChatInfo.RegisterAddonMessagePrefix = function() return true end
 local names = { player = "Elle Woods", party1 = "Xxjeanne Darkxx", party2 = "Lia Moon" }
+local guids = { player = "Player-1", party1 = "Player-1-0011", party2 = "Player-1-0012" }
+Constants = Constants or {}
+Constants.CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " }
+function UnitNameUnmodified(u) local n = names[u] if n then return n:match("^(%S+) (%S+)$") end end
+function UnitName(u) local n = names[u] return n and n:match("^%S+") end
+function UnitGUID(u) return guids[u] end
+function UnitIsPlayer(u) return names[u] ~= nil end
+-- a message as a member's Clara sends it, from the sender the game gives (its first name alone on WoW Forever)
+local function From(text, u) return text .. "~" .. names[u] .. "~" .. guids[u], names[u]:match("^%S+") .. "-Forever" end
+local function Body(text) return (text:match("^(.-)~[^~]+~[^~]*$")) end
 local classes = { player = "HUNTER", party1 = "WARLOCK", party2 = "PRIEST" }
 function UnitClass(u) return "x", classes[u] end
 function UnitXP() return 26071 end
@@ -50,29 +61,39 @@ GetTime = function() return now end
 out("== in a group at login: everyone's asked for, ours sent")
 M.Fire("PLAYER_ENTERING_WORLD", true, false)
 Timers(); Timers()
-check(sent[1] and sent[1].text == "H" and sent[1].channel == "PARTY" and sent[1].prefix == "ClaraFriendsXP", "asked: H")
-check(sent[2] and sent[2].text == "X^40^26071^90700^30806^HUNTER", "ours: " .. tostring(sent[2] and sent[2].text))
+check(sent[1] and sent[1].text == "H~Elle Woods~Player-1" and sent[1].channel == "PARTY" and sent[1].prefix == "ClaraFriendsXP", "asked: H, saying who asks: " .. tostring(sent[1] and sent[1].text))
+check(sent[2] and sent[2].text == "X^40^26071^90700^30806^HUNTER~Elle Woods~Player-1", "ours: " .. tostring(sent[2] and sent[2].text))
 out("== the experience moving in a fight: one message, 5 seconds apart at most")
 local before = #sent
 UnitXP = function() return 26500 end
 for _ = 1, 5 do M.Fire("PLAYER_XP_UPDATE", "player") end
 check(#(M.timers or {}) == 1, "one wait for five changes")
 now = now + 5; Timers()
-check(#sent == before + 1 and sent[#sent].text:find("^X%^40%^26500%^"), "one message: " .. tostring(sent[#sent].text))
+check(#sent == before + 1 and Body(sent[#sent].text):find("^X%^40%^26500%^"), "one message: " .. tostring(sent[#sent].text))
 UnitXP = function() return 26071 end
 
 out("== heard from the members")
-F.Heard("X^41^50000^94300^24000^WARLOCK", "PARTY", "Xxjeanne Darkxx-Forever")
-F.Heard("X^39^38000^84500^0^PRIEST", "PARTY", "Lia Moon")
-F.Heard("X^41^1^2^3^ROGUE", "WHISPER", "Somebody")
-F.Heard("X^41^1^2^3^ROGUE", "PARTY", "Elle Woods") -- (ours, back)
+local x, from = From("X^41^50000^94300^24000^WARLOCK", "party1")
+F.Heard(x, "PARTY", from)
+x, from = From("X^39^38000^84500^0^PRIEST", "party2")
+F.Heard(x, "PARTY", from)
+F.Heard("X^39^38000^84500^0^PRIEST", "PARTY", "Lia-Forever") -- (no "~First Surname~GUID": an older Clara's)
+x = From("X^41^1^2^3^ROGUE", "party2")
+F.Heard(x, "WHISPER", "Lia-Forever")
+F.Heard(x, "PARTY", "Bob-Forever") -- (her whole name from another sender)
+x = From("X^41^1^2^3^ROGUE", "player")
+F.Heard(x, "PARTY", "Elle-Forever") -- (ours, back)
+F.Heard("X^41^1^2^3^ROGUE~Lia Love~Player-1-0099", "PARTY", "Lia-Forever") -- (another Lia, of no member)
 local count = 0
 for _ in pairs(F.members) do count = count + 1 end
-check(count == 2, "two members heard (a whisper, ours: left out)")
+check(count == 2, "two members heard (a whisper, ours, an older Clara's, another's name: left out)")
+check(F.members["Player-1-0012"] and F.members["Player-1-0012"].name == "Lia Moon" and F.members["Player-1-0012"].level == 39,
+  "a member kept by GUID, under her whole name")
 before = #sent
-F.Heard("H", "PARTY", "Lia Moon")
+x, from = From("H", "party2")
+F.Heard(x, "PARTY", from)
 now = now + 5; Timers()
-check(sent[#sent].text:find("^X%^40%^26071%^") ~= nil and #sent == before + 1, "asked by a member: ours sent again")
+check(Body(sent[#sent].text):find("^X%^40%^26071%^") ~= nil and #sent == before + 1, "asked by a member: ours sent again")
 
 out("== the experience bar's tooltip")
 local function FS()
@@ -153,7 +174,8 @@ sw.set(true)
 check(tip.lines == 8, "ticked: shown without Shift, at once")
 M.shift = true
 out("== rested past 150% (the Legacy talent: up to 180%): never cut")
-F.Heard("X^41^50000^94300^169740^WARLOCK", "PARTY", "Xxjeanne Darkxx")
+x, from = From("X^41^50000^94300^169740^WARLOCK", "party1")
+F.Heard(x, "PARTY", from)
 Game(); F.AddTo(tip)
 local _, r = L_(5)
 check(r == "169,740 (180%)", "180%: " .. tostring(r))
@@ -162,8 +184,10 @@ wipe(F.members)
 Game(); F.AddTo(tip)
 check(tip.lines == 3, "nobody heard: the game's tooltip as it was")
 sw.set(false); M.shift = false
-F.Heard("X^41^50000^94300^24000^WARLOCK", "PARTY", "Xxjeanne Darkxx")
-names.party1 = "Someone Else"
+x, from = From("X^41^50000^94300^24000^WARLOCK", "party1")
+F.Heard(x, "PARTY", from)
+check(next(F.members) ~= nil, "heard again")
+names.party1, guids.party1 = "Someone Else", "Player-1-0013"
 M.Fire("GROUP_ROSTER_UPDATE")
 check(next(F.members) == nil, "a member gone from the group: forgotten")
 out("== the report")

@@ -74,7 +74,7 @@ end
 local kid = { n = "Kid", s = "Small", r = "Forever", c = "PRIEST", l = 5, m = 77, a = "acc2", at = now - 10 }
 
 out("== a character of WANJ not known here yet")
-check(not Sy.Trusted("Kid-Forever"), "Kid Small: not known (played on WANJ since the files came)")
+check(not Sy.Trusted("Kid Small-Forever"), "Kid Small: not known (played on WANJ since the files came)")
 From("Kid-Forever", { t = "B", k = "g", e = { { "Kid Small-Forever", kid.at, kid } }, w = "Kid Small" })
 check(G.db.chars["Kid Small-Forever"] == nil, "naming no account: nothing taken")
 From("Kid-Forever", { t = "B", k = "g", e = { { "Kid Small-Forever", kid.at, kid } }, a = "fr1", w = "Kid Small" })
@@ -84,7 +84,8 @@ check(G.db.chars["Kid Small-Forever"] == nil, "not signed with the key: nothing 
 From("Kid-Forever", { t = "B", k = "g", e = { { "Kid Small-Forever", kid.at, kid } }, a = "acc2", w = "Kid Small" })
 local rec = G.db.chars["Kid Small-Forever"]
 check(rec and rec.l == 5 and rec.m == 77 and rec.a == "acc2", "signed, naming WANJ: its gold taken (level 5)")
-check(Sy.Trusted("Kid-Forever") and Sy.db.ownChars["Kid-Forever"], "one of the player's, kept as such")
+check(Sy.Trusted("Kid Small-Forever") and Sy.db.ownChars["Kid Small-Forever"], "one of the player's, kept as such (by its whole name)")
+check(not Sy.Trusted("Kid-Forever") and Sy.db.ownChars["Kid-Forever"] == nil, "never by its first name alone")
 local peers = table.concat(Sy.Peers(), ",")
 check(peers:find("Kid Small", 1, true) ~= nil, "heard by whisper: whispered to by its whole name: " .. peers)
 
@@ -135,7 +136,7 @@ check(G.db.chars["Lola Moon-Forever"].m == 3000, "this character's gold read fir
 From("Kid-Forever", { t = "H", d = {}, f = 2, a = "acc2", w = "Kid Small" }) -- (Kid's answer)
 Drain()
 local asked = {}
-for _, m in ipairs(M.addonSent) do if m[1] == "ClaraFriends" and m[2] == "?" then asked[m[4]] = true end end
+for _, m in ipairs(M.addonSent) do if m[1] == "ClaraFriends" and (m[2]:match("^(.-)~[^~]+~[^~]*$") or m[2]) == "?" then asked[m[4]] = true end end
 check(asked["Gus Gray"] and not asked["Frank Bold"] and not asked["Fay Pal"], "Gus (WANJ, not known online) asked about now; not Frank (online), not Fay (a friend's)")
 check(Count("H", "Frank Bold", 1) == 1 and Count("H", "Kid Small", 1) == 1, "a hello asking for everything whispered to Frank and Kid")
 check(Count("H", "Fay Pal") == 0, "nothing to Fay")

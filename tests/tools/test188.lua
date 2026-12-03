@@ -16,13 +16,14 @@ GetNormalizedRealmName = function() return realmKnown and "Forever" or nil end
 GetRealmName = function() return realmKnown and "Forever" or "" end
 local oldName = UnitName
 function UnitName(u) if u == "player" then return "Lia" end return oldName(u) end
+function UnitNameUnmodified(u) if u == "player" then return "Lia", "Moon" end return UnitName(u) end
 -- Elle's bank: 2 tabs (28 + 70 slots: 98, two pages); Lia's never seen; the account bank (24)
 local s1 = {}
 s1[1] = "item:2589;20"; s1[2] = "item:2592;5"; s1[90] = "item:4306;12"
 ClaraCraftDB = { chars = {
-  ["Elle-Forever"] = { bags = { [2589] = 3 }, bank = { [2589] = 20, [2592] = 5, [4306] = 12 }, mail = {}, at = now - 7200, class = "HUNTER",
+  ["Elle Woods-Forever"] = { bags = { [2589] = 3 }, bank = { [2589] = 20, [2592] = 5, [4306] = 12 }, mail = {}, at = now - 7200, class = "HUNTER",
     view = { at = now - 7200, t = { 28, 70 }, b = { [2] = 133639 }, s = s1 } },
-  ["Lia-Forever"] = { bags = { [2589] = 7 }, bank = {}, mail = { [2589] = 1 }, at = 1, class = "PRIEST" },
+  ["Lia Moon-Forever"] = { bags = { [2589] = 7 }, bank = {}, mail = { [2589] = 1 }, at = 1, class = "PRIEST" },
 }, account = { [2589] = 4 }, accountAt = now - 60, accountView = { at = now - 60, t = { 24 }, b = {}, s = { [3] = "item:2589;4" } } }
 local names = { [2589] = "Linen Cloth", [2592] = "Wool Cloth", [4306] = "Silk Cloth" }
 C_Item = C_Item or {}
@@ -62,8 +63,8 @@ out("== the world entered: the realm told")
 realmKnown = true
 M.Fire("PLAYER_ENTERING_WORLD", true, false)
 for _ = 1, 10 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end
-check(C.me == "Lia-Forever" and ClaraCraftDB.chars["Lia-Forever"].remote == nil, "this character known: Lia-Forever, her own entry")
-check(C.BankReport():find("this character Lia-Forever", 1, true), "said so in /cl souris")
+check(C.me == "Lia Moon-Forever" and ClaraCraftDB.chars["Lia Moon-Forever"].remote == nil, "this character known: Lia Moon-Forever, her own entry")
+check(C.BankReport():find("this character Lia Moon-Forever", 1, true), "said so in /cl souris")
 
 out("")
 out(fails .. " failure(s)")

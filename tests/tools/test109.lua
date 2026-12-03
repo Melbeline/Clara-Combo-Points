@@ -31,7 +31,7 @@ check(IsAlt("Melbeline Moon"), "a reroll the gold tracker knows (first name and 
 check(IsAlt("Elle Woods-Forever"), "its first name already holding its surname: not doubled")
 check(not IsAlt("Charlotte Stone"), "the same first name, another surname: not one")
 check(not IsAlt("Charlotte"), "a first name alone: not one (a character with a surname)")
-check(IsAlt("Solo"), "a character with no surname: by its name alone")
+check(not IsAlt("Solo"), "a name with no surname (on WoW Forever every name has one): no one's, never matched")
 check(not IsAlt("Clara Moon") and not IsAlt("Clara Moon-Forever"), "the character itself: not one")
 check(not IsAlt(MOCK.Secret("Charlotte Moon")) and not IsAlt(nil) and not IsAlt(""), "a secret, no name: not one, no error")
 check(IsAlt("Lune Stone"), "a friend's character in Clara's list")

@@ -46,7 +46,7 @@ end
 out("== at login: nothing asked before the world shows, then everyone at once")
 check(beforeWorld == 0, "nothing asked during the loading")
 local asked = {}
-for _, m in ipairs(Ours()) do asked[m[4]] = m[2] == "?" and m[3] == "WHISPER" end
+for _, m in ipairs(Ours()) do asked[m[4]] = (m[2]:match("^(.-)~[^~]+~[^~]*$") or m[2]) == "?" and m[3] == "WHISPER" end
 check(Sent() == 2 and asked["Elle Woods"] and asked["Piou Piou"], "an unseen addon whisper to each, by the whole name")
 
 out("== Elle offline: the server answers; Piou silent: online after 2 s")
@@ -102,25 +102,25 @@ held = 0 while M.timers and #M.timers > 0 and held < 10 do M.RunTimer() held = h
 check(not A.Online("Elle Woods"), "Elle offline")
 M.chat = {}
 M.addonSent = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Elle Woods-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods-Realm")
 check(A.Online("Elle Woods") and Chat("[Elle Woods]|h has come online"), "its hello: online and announced at once")
 local reply = LastTo()
 check(reply and reply[4] == "Elle Woods-Realm" and reply[2]:find("^I|%d+|PRIEST|") ~= nil, "answered with level, class, zone")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Elle Woods-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods-Realm")
 check(Sent() == 1, "not answered twice at once")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Stranger-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Stranger Kin~", "WHISPER", "Stranger-Realm")
 local toStranger = LastTo()
-check(Sent() == 2 and toStranger and toStranger[4] == "Stranger-Realm" and toStranger[2]:find("^I|%d+|PRIEST|") ~= nil,
+check(Sent() == 2 and toStranger and toStranger[4] == "Stranger Kin-Realm" and toStranger[2]:find("^I|%d+|PRIEST|") ~= nil,
   "one not in the list asking: answered all the same (what /who tells anyone)")
 check(not A.Online("Stranger"), "and not taken into the list")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Stranger-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Stranger Kin~", "WHISPER", "Stranger-Realm")
 check(Sent() == 2, "the stranger not answered twice at once")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale", "WHISPER", "Elle Woods")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale~Elle Woods~", "WHISPER", "Elle Woods")
 local facts = A.Facts("Elle Woods")
 check(facts.level == 42 and facts.class == "MAGE" and facts.zone == "Stranglethorn Vale", "its level, class and zone shown")
 check(type(facts.at) == "number", "last seen kept")
 M.chat = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!", "WHISPER", "Elle Woods-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!~Elle Woods~", "WHISPER", "Elle Woods-Realm")
 check(not A.Online("Elle Woods") and Chat("Elle Woods has gone offline"), "its goodbye: offline and announced at once")
 
 out("== the game says at once the target is offline (the send's own answer)")
@@ -142,11 +142,11 @@ M.Fire("CHAT_MSG_SAY", "coucou", "Lulu Bleue-Realm")
 check(A.Online("Lulu Bleue"), "heard by its whole name: online")
 
 out("== logout: a goodbye to the ones online; none at a reload")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Elle Woods-Realm") -- (Elle, who has Clara, back online)
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods-Realm") -- (Elle, who has Clara, back online)
 M.addonSent = {}
 M.Fire("PLAYER_LOGOUT")
 local byes = {}
-for _, m in ipairs(Ours()) do if m[2] == "!" then byes[m[4]] = true end end
+for _, m in ipairs(Ours()) do if (m[2]:match("^(.-)~[^~]+~[^~]*$") or m[2]) == "!" then byes[m[4]] = true end end
 check(byes["Elle Woods"] and not byes["Lulu Bleue"] and not byes["Piou Piou"], "said to Elle (Clara, online) only: the others have no Clara to hear it")
 M.addonSent = {}
 ReloadUI()
@@ -158,14 +158,14 @@ M.now = 1500
 M.addonSent = {}
 for _ = 1, 12 do M.Tick() M.now = M.now + 1 end
 local lateName
-for _, m in ipairs(Ours()) do if m[2] == "?" then lateName = m[4] end end
+for _, m in ipairs(Ours()) do if (m[2]:match("^(.-)~[^~]+~[^~]*$") or m[2]) == "?" then lateName = m[4] end end
 local lateText = ERR_CHAT_PLAYER_NOT_FOUND_S:format(lateName or "?")
 M.now = M.now + 6
 check(lateName ~= nil and filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", lateText) == true, "answered 6 s late: hidden")
 M.addonSent = {}
 for _ = 1, 3 do M.Tick() M.now = M.now + 1 end
 local pend
-for _, m in ipairs(Ours()) do if m[2] == "?" then pend = m[4] end end
+for _, m in ipairs(Ours()) do if (m[2]:match("^(.-)~[^~]+~[^~]*$") or m[2]) == "?" then pend = m[4] end end
 local before = pend and A.Online(pend)
 M.Fire("PLAYER_ENTERING_WORLD", false, false)
 M.now = M.now + 2.5; M.Tick()
@@ -175,12 +175,12 @@ out("== the next login: the ones with Clara greeted the moment the world shows; 
 M.addonSent = {}
 M.Fire("PLAYER_ENTERING_WORLD", true, false)
 local hello = {}
-for _, m in ipairs(Ours()) do if m[2] == "?" then hello[m[4]] = true end end
+for _, m in ipairs(Ours()) do if (m[2]:match("^(.-)~[^~]+~[^~]*$") or m[2]) == "?" then hello[m[4]] = true end end
 check(hello["Elle Woods"] and not hello["Piou Piou"], "Elle (Clara) greeted at once; the others a moment later")
 M.addonSent = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Elle Woods-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods-Realm")
 M.now = M.now + 3
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Elle Woods-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods-Realm")
 local answers = 0
 for _, m in ipairs(Ours()) do if m[2]:find("^I|") then answers = answers + 1 end end
 check(answers == 2, "each hello answered (3 s apart): the one who reloaded sees this one at once")
@@ -221,7 +221,7 @@ button.status = button:CreateTexture(nil, "ARTWORK")
 local elle
 for _, entry in ipairs(rows) do if entry.alt and entry.alt.name == "Elle Woods" then elle = entry end end
 RAID_CLASS_COLORS.MAGE = { r = 0.25, g = 0.78, b = 0.92 }
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale", "WHISPER", "Elle Woods")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale~Elle Woods~", "WHISPER", "Elle Woods")
 A.DrawRow(button, elle)
 check(button.name._text and button.name._text:find("^|cff40c7ebElle Woods|r, ") ~= nil, "its name in its class's color (" .. tostring(button.name._text) .. ")")
 check(button.classicFriend and button.classicFriend.alt == elle.alt, "the mouse layer: its tooltip and right-click menu")

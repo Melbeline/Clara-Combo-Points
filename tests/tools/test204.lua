@@ -61,9 +61,13 @@ local function NotFound(name) -- the server's answer: each chat window's filter,
 end
 local function Shown(pat) local n = 0 for _, l in ipairs(M.chat) do if l:find(pat, 1, true) then n = n + 1 end end return n end
 
+-- (a character's key: its whole name and realm; before, its first name and realm, its whole name kept beside)
+local EK = Sy.WhisperTo and "Elle Woods-Forever" or "Elle-Forever"
+local FK = Sy.WhisperTo and "Frank Bold-Forever" or "Frank-Forever"
 out("== Elle heard by whisper (the channel does not reach her), Frank too")
-Sy.whole["Elle-Forever"] = "Elle Woods"; Sy.heardOn["Elle-Forever"] = "WHISPER"; Sy.seen["Elle-Forever"] = GetTime()
-Sy.whole["Frank-Forever"] = "Frank Bold"; Sy.heardOn["Frank-Forever"] = "WHISPER"; Sy.seen["Frank-Forever"] = GetTime()
+if Sy.whole then Sy.whole[EK] = "Elle Woods"; Sy.whole[FK] = "Frank Bold" end
+Sy.heardOn[EK] = "WHISPER"; Sy.seen[EK] = GetTime()
+Sy.heardOn[FK] = "WHISPER"; Sy.seen[FK] = GetTime()
 local peers = table.concat(Sy.Peers(), ",")
 check(peers:find("Elle Woods", 1, true) and peers:find("Frank Bold", 1, true), "both whispered the changes: " .. peers)
 
@@ -89,7 +93,7 @@ check(hiddenAll, "the server's \"No player named 'Elle Woods'\" hidden")
 for _ = 1, 10 do M.now = M.now + 1; Drain() end
 check(Shown("No player named") == 0, "never shown later either (" .. Shown("No player named") .. ")")
 check(not table.concat(Sy.Peers(), ","):find("Elle", 1, true), "Elle no longer whispered (her goodbye never came): " .. table.concat(Sy.Peers(), ","))
-check(Sy.seen["Elle-Forever"] == nil, "Elle no longer counted online by the sync")
+check(Sy.seen[EK] == nil, "Elle no longer counted online by the sync")
 
 out("== the next changes: Frank alone")
 M.addonSent = {}
@@ -114,10 +118,10 @@ check(#Sy.Peers() == 0, "nobody whispered now")
 
 out("== Elle heard from again: whispered again")
 M.now = M.now + 5
-Sy.seen["Elle-Forever"] = GetTime(); Sy.heardOn["Elle-Forever"] = "WHISPER"
+Sy.seen[EK] = GetTime(); Sy.heardOn[EK] = "WHISPER"
 check(table.concat(Sy.Peers(), ","):find("Elle Woods", 1, true) ~= nil, "Elle back: " .. table.concat(Sy.Peers(), ","))
 out("== Frank not heard, but the friends list finds him online after a while: whispered again")
-Sy.seen["Frank-Forever"] = nil
+Sy.seen[FK] = nil
 M.now = M.now + Sy.GONE_FOR + 1
 check(table.concat(Sy.Peers(), ","):find("Frank Bold", 1, true) ~= nil, "Frank back: " .. table.concat(Sy.Peers(), ","))
 

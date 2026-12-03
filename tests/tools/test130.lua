@@ -52,7 +52,7 @@ local function Chat(pat)
   for _, line in ipairs(M.chat) do if line:find(pat, 1, true) then return true end end
   return false
 end
-local function Asked(name) local n = 0 for _, m in ipairs(M.addonSent) do if m[1] == "ClaraFriends" and m[2] == "?" and m[4] == name then n = n + 1 end end return n end
+local function Asked(name) local n = 0 for _, m in ipairs(M.addonSent) do if m[1] == "ClaraFriends" and (m[2]:match("^(.-)~[^~]+~[^~]*$") or m[2]) == "?" and m[4] == name then n = n + 1 end end return n end
 -- A system line as the game gives it: each chat window's filter first (hidden when one says so), then the events
 local line = 5000
 local function System(text)
@@ -76,7 +76,7 @@ M.chat = {}
 local nf = NF("Xxjeanne Darkxx")
 check(System(nf) == true and not Chat(nf), "the line held back")
 M.now = M.now + 1.5
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Xxjeanne Darkxx")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Xxjeanne Darkxx~", "WHISPER", "Xxjeanne Darkxx")
 check(A.Online("Xxjeanne Darkxx"), "heard from: online")
 check(not Chat("has come online"), "its has come online not said")
 Timers()
@@ -94,7 +94,7 @@ local before = Asked("Xxjeanne Darkxx")
 local guard = 0 while Asked("Xxjeanne Darkxx") == before and guard < 20 do Tick(1) guard = guard + 1 end
 check(Asked("Xxjeanne Darkxx") > before, "asked")
 M.now = M.now + 0.3
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|30|PRIEST|Elwynn Forest", "WHISPER", "Xxjeanne Darkxx")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|30|PRIEST|Elwynn Forest~Xxjeanne Darkxx~", "WHISPER", "Xxjeanne Darkxx")
 M.now = M.now + 0.3
 check(System(nf) == true, "the late not-found hidden")
 Timers()
@@ -123,15 +123,15 @@ check(System(other) == false and Chat(other), "shown at once")
 out("== come online and gone offline at once (and the reverse): neither said")
 Timers()
 M.chat = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Elle Woods") -- (its hello: online)
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!", "WHISPER", "Elle Woods") -- (its goodbye a moment later: offline)
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods") -- (its hello: online)
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!~Elle Woods~", "WHISPER", "Elle Woods") -- (its goodbye a moment later: offline)
 Timers()
 check(not Chat("Elle Woods"), "online then offline at once: no line")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Elle Woods")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods")
 check(Chat("[Elle Woods]|h has come online"), "online and staying: said, a moment later")
 M.chat = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!", "WHISPER", "Elle Woods")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?", "WHISPER", "Elle Woods")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!~Elle Woods~", "WHISPER", "Elle Woods")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods")
 Timers()
 check(not Chat("Elle Woods"), "offline then online at once: no line")
 out(fails == 0 and "ALL OK" or (fails .. " FAILED"))

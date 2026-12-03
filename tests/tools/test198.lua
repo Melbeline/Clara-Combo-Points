@@ -97,7 +97,7 @@ M.Fire("PLAYER_ENTERING_WORLD", true, false)
 for _ = 1, 40 do M.now = M.now + 1; M.Tick(); Drain() end
 local asked, order = {}, {}
 for _, m in ipairs(M.addonSent) do
-  if m[1] == "ClaraFriends" and m[2] == "?" then asked[m[4]] = (asked[m[4]] or 0) + 1; order[#order + 1] = m[4] end
+  if m[1] == "ClaraFriends" and (m[2]:match("^(.-)~[^~]+~[^~]*$") or m[2]) == "?" then asked[m[4]] = (asked[m[4]] or 0) + 1; order[#order + 1] = m[4] end
 end
 check(asked["Frank Bold"] == 1 and asked["Gus Gray"] == 1 and not asked["Fay Pal"], "asked once each (not Fay): " .. table.concat(order, ", "))
 check(order[1] == "Frank Bold" or order[1] == "Gus Gray", "greeted at login with the ones known to have Clara (theirs surely has it)")

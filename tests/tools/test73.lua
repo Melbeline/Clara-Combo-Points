@@ -41,7 +41,7 @@ ClaraSyncIncoming = { ["WANJ"] = { ClaraPricesDB = { items = {
   ["Forever/4306"] = { m = 900, d = DAY - 1, a = 3, t = now - 86400 },
   ["Other/4306"] = { m = 5, d = DAY, t = now - 10 },
   ["Forever/2592"] = { m = 77, d = DAY - 40, t = now - 40 * 86400 }, -- (older than 30 days: dropped)
-} }, ClaraSyncDB = { key = "0000aaaa0000aaaa", mine = { ["Frank-Forever"] = true } } } } -- (Frank: played on WANJ, one of the player's)
+} }, ClaraSyncDB = { key = "0000aaaa0000aaaa", mine = { ["Frank Bold-Forever"] = true } } } } -- (Frank: played on WANJ, one of the player's)
 
 local ns = {}
 S.class = "ROGUE"; S.locale = "enUS"
@@ -104,8 +104,9 @@ check(sent["Forever/2589"] and sent["Forever/2589"][3].m == 120 and sent["Foreve
 check(sent["Forever/12345"] == nil, "not the others (the files bring them)")
 
 out("== from another account, live")
+-- (each message carries its sender's whole name: the game's sender is its first name alone)
 local function Entries(list)
-  local payload = ns.Encode64(ns.Serialize({ t = "B", k = "v", e = list }))
+  local payload = ns.Encode64(ns.Serialize({ t = "B", k = "v", e = list, w = "Frank Bold" }))
   local text = ("%06x"):format(Sync.Hash(ClaraSyncDB.key .. payload)) .. payload
   local n = math.ceil(#text / 100)
   for i = 1, n do Sync.OnAddon("ClaraSync", "ab1" .. i .. "/" .. n .. ":" .. text:sub((i - 1) * 100 + 1, i * 100), "CHANNEL", "Frank") end

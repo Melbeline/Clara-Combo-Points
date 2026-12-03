@@ -39,12 +39,16 @@ local A = ns.AltFriends
 local function Said(text) for _, line in ipairs(M.chat or {}) do if line:find(text, 1, true) then return true end end return false end
 local BROKEN = "\239\191\189"
 
-local function Cases(add, label)
+local function Cases(add, label, wholeOnly)
   out("== " .. label)
   for _, case in ipairs({ { "miss émilia", "Miss Émilia" }, { "élodie dupré", "Élodie Dupré" }, { "Émilia", "Émilia" },
     { "çava ölga", "Çava Ölga" }, { "elle woods", "Elle Woods" }, { "lea", "Lea" } }) do
     local got = add(case[1])
-    check(got == case[2] and not got:find(BROKEN, 1, true), ("%q: %q (%s)"):format(case[1], case[2], tostring(got)))
+    if wholeOnly and not case[1]:find(" ", 1, true) then -- (a first name alone: no one, never added)
+      check(got == nil, ("%q, a first name alone: not added (%s)"):format(case[1], tostring(got)))
+    else
+      check(got == case[2] and not got:find(BROKEN, 1, true), ("%q: %q (%s)"):format(case[1], case[2], tostring(got)))
+    end
   end
 end
 
@@ -53,7 +57,7 @@ M.chat = {}
 Cases(function(typed)
   A.Add(typed)
   for _, alt in pairs(A.List()) do if alt.name:lower():gsub("[^%a]", "") == typed:lower():gsub("[^%a]", "") then return alt.name end end
-end, "Clara: added to its list")
+end, "Clara: added to its list", true)
 check(Said("Miss Émilia added to friends."), "said in the chat whole: \"Miss Émilia added to friends.\"")
 
 -- ClassicFriendsList's own function, as it is in its file

@@ -95,7 +95,7 @@ out("== other players' sightings (UnitScan Hardcore Forever)")
 local codec = ns.ScanCodec
 check(codec.Decode(codec.Encode("PRINCE NAZJAK|1417|456|789|3")) == "PRINCE NAZJAK|1417|456|789|3", "its Base64, both ways")
 check(codec.Encode("MOTHER FANG|1429|420|650|2") == "TU9USEVSIEZBTkd8MTQyOXw0MjB8NjUwfDI=", "the same text as UnitScan Hardcore's")
-local function Channel(raw, who) M.Fire("CHAT_MSG_CHANNEL", "USHC B64:" .. codec.Encode(raw), who or "Bob-Forever", "", "5. ushccomms", "", "", 0, 5, "ushccomms") end
+local function Channel(raw, who, guid) M.Fire("CHAT_MSG_CHANNEL", "USHC B64:" .. codec.Encode(raw), who or "Bob-Forever", "", "5. ushccomms", "", "", 0, 5, "ushccomms", 0, 1, guid or "Player-1-0000B0B") end
 M.now = 2000
 Channel("MOTHER FANG|1417|470|800|0")
 check(M.flashed == 4 and secure.title:GetText() == "Mother Fang" and secure.sub:GetText() == "Seen close by another player",
@@ -118,8 +118,11 @@ check(M.flashed == 5, "NovaWorldBuffs on another layer: nothing")
 Channel("NARG THE TASKMASTER|1417|880|120|2")
 check(M.flashed == 6, "the same layer: the alert")
 M.now = 2400
-Channel("MORGAINE THE SLY|1417|880|120|2", "Lola-Forever")
-check(M.flashed == 6, "your own message coming back: nothing")
+Channel("MORGAINE THE SLY|1417|880|120|2", "Lola-Forever", UnitGUID("player"))
+check(M.flashed == 6, "your own message coming back: nothing (by its GUID)")
+M.now = 2450
+Channel("MORGAINE THE SLY|1417|880|120|2", "Lola-Forever", "Player-1-0000C0C")
+check(M.flashed == 7, "another Lola's (another GUID): heard, the first name alone telling no one")
 M.Fire("CHAT_MSG_ADDON", "USHC", "MORGAINE THE SLY|1417|880|120|2", "GUILD", "Bob-Forever")
 check(M.flashed == 7, "its guild and group messages too")
 S.subzone = "Stromgarde Keep"

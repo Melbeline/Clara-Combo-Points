@@ -17,13 +17,14 @@ time = function() return now end
 GetNormalizedRealmName = function() return "Forever" end
 local oldName = UnitName
 function UnitName(u) if u == "player" then return "Elle" end return oldName(u) end
+function UnitNameUnmodified(u) if u == "player" then return "Elle", "Woods" end end -- (WoW Forever: her whole name)
 -- Elle's bank: 2 tabs (28 + 70 slots: 98, two pages); Lia's never seen; the account bank (24)
 local s1 = {}
 s1[1] = "item:2589;20"; s1[2] = "item:2592;5"; s1[90] = "item:4306;12"
 ClaraCraftDB = { chars = {
-  ["Elle-Forever"] = { bags = { [2589] = 3 }, bank = { [2589] = 20, [2592] = 5, [4306] = 12 }, mail = {}, at = now - 7200, class = "HUNTER",
+  ["Elle Woods-Forever"] = { bags = { [2589] = 3 }, bank = { [2589] = 20, [2592] = 5, [4306] = 12 }, mail = {}, at = now - 7200, class = "HUNTER",
     view = { at = now - 7200, t = { 28, 70 }, b = { [2] = 133639 }, s = s1 } },
-  ["Lia-Forever"] = { bags = { [2589] = 7 }, bank = {}, mail = { [2589] = 1 }, at = 1, class = "PRIEST" },
+  ["Lia Moon-Forever"] = { bags = { [2589] = 7 }, bank = {}, mail = { [2589] = 1 }, at = 1, class = "PRIEST" },
 }, account = { [2589] = 4 }, accountAt = now - 60, accountView = { at = now - 60, t = { 24 }, b = {}, s = { [3] = "item:2589;4" } } }
 local names = { [2589] = "Linen Cloth", [2592] = "Wool Cloth", [4306] = "Silk Cloth" }
 C_Item = C_Item or {}
@@ -84,19 +85,19 @@ shown = 0
 for i = 1, 88 do if b[i]:IsShown() then shown = shown + 1 end end
 check(shown == 24 and b[3]._count == 4, "24 slots, Linen Cloth x4: " .. shown)
 out("== another character, never seen")
-ns.BankViewToggle("Lia-Forever")
+ns.BankViewToggle("Lia Moon-Forever")
 shown = 0
 for i = 1, 88 do if b[i]:IsShown() then shown = shown + 1 end end
 check(shown == 0, "no slot shown")
 local chars = ns.BankViewCharacters()
-check(chars[1] == "Elle-Forever" and chars[2] == nil, "the list: only the characters whose bank was seen (Lia's never was)")
-ClaraCraftDB.chars["Zoe-Forever"] = { bags = {}, bank = {}, mail = {}, at = 1, class = "MAGE",
+check(chars[1] == "Elle Woods-Forever" and chars[2] == nil, "the list: only the characters whose bank was seen (Lia's never was)")
+ClaraCraftDB.chars["Zoe Starfall-Forever"] = { bags = {}, bank = {}, mail = {}, at = 1, class = "MAGE",
   view = { at = now - 60, t = { 28 }, b = {}, s = {}, f = "Zoe Starfall" } }
 chars = ns.BankViewCharacters()
-check(chars[1] == "Elle-Forever" and chars[2] == "Zoe-Forever", "another seen: listed after this one")
-check(ns.BankViewNameOf("Zoe-Forever") == "Zoe Starfall", "the whole name kept with the bank: " .. tostring(ns.BankViewNameOf("Zoe-Forever")))
-ClaraCraftDB.chars["Zoe-Forever"] = nil
-ns.BankViewToggle("Lia-Forever")
+check(chars[1] == "Elle Woods-Forever" and chars[2] == "Zoe Starfall-Forever", "another seen: listed after this one")
+check(ns.BankViewNameOf("Zoe Starfall-Forever") == "Zoe Starfall", "the whole name kept with the bank: " .. tostring(ns.BankViewNameOf("Zoe Starfall-Forever")))
+ClaraCraftDB.chars["Zoe Starfall-Forever"] = nil
+ns.BankViewToggle("Lia Moon-Forever")
 out("== the bank read slot by slot as it is open")
 C_Container = C_Container or {}
 local items = { [-1] = { [1] = { hyperlink = "|cffffffff|Hitem:2589::::::::40:::::::::|h[Linen Cloth]|h|r", stackCount = 7 } } }
