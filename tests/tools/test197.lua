@@ -63,6 +63,9 @@ M.TEMPLATES.AuctionatorShoppingItemTemplate = function(f)
   function f:SetOnFinishedClicked(fn) self.onFinished = fn end
   function f:SetItemString(term) self.itemString = term end
 end
+-- its dark inset (the auction house's background and inset border), counted
+local insets = 0
+M.TEMPLATES.AuctionatorInsetTemplate = function(f) insets = insets + 1; f.auctionatorInset = true end
 AUCTIONATOR_L_SEARCH_OPTIONS = "Search Options"
 AUCTIONATOR_L_RECENT_SEARCHES = "Recent Searches"
 
@@ -125,6 +128,12 @@ local tip = table.concat(GameTooltip._lines, "\n")
 check(tip:find("whole auction house", 1, true) and tip:find("every item's price", 1, true), "its tooltip: the whole auction house, every item's price")
 f.Full._scripts.OnLeave(f.Full)
 check(f.listEmpty:GetText():find("No recent search", 1, true) ~= nil, "no recent search yet: said so")
+local ri, li, r1, rn = f.ResultsInset, f.ListInset, f.rows[1], f.rows[#f.rows]
+check(ri and ri.auctionatorInset and li.auctionatorInset and insets == 2, "the results and the lists in Auctionator's dark frame")
+check(ri:GetLeft() < r1:GetLeft() and ri:GetTop() >= r1:GetTop() and ri:GetBottom() <= rn:GetBottom()
+  and ri:GetRight() >= r1:GetRight() and ri:GetLeft() > li:GetRight(), "the results' frame: under every row, right of the lists")
+check(math.abs(ri:GetBottom() - li:GetBottom()) < 1, "its bottom level with the lists'")
+check(ri:GetFrameLevel() < r1:GetFrameLevel() and f.empty:GetParent():GetFrameLevel() > ri:GetFrameLevel(), "the rows and the hint drawn over it")
 
 out("== a search naming an item")
 f.SearchBox:SetText("Linen Cloth")

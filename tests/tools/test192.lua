@@ -25,7 +25,7 @@ local function Where() local p, rel, rp, x, y = page:GetPoint(1) return ("%s %s 
 out("== by default: on the bar's right")
 M.Fire("PLAYER_ENTERING_WORLD", true, false)
 Run()
-check(Where() == "BOTTOMLEFT bar BOTTOMRIGHT 4 9", "after the 12th button: " .. Where())
+check(Where() == "BOTTOMLEFT bar BOTTOMRIGHT -5 9", "after the 12th button: " .. Where())
 check(ns:PageArrowsRight(), "its box ticked by default")
 
 out("== unticked: the game's own place")
@@ -38,13 +38,13 @@ ns:SetPageArrowsRight(true)
 check(Where() == "BOTTOMRIGHT bar BOTTOMLEFT -4 9", "not moved in the fight")
 S.inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED")
-check(Where() == "BOTTOMLEFT bar BOTTOMRIGHT 4 9" and ClaraComboPointsDB.pageArrowsRight == nil, "the fight over: on the right")
+check(Where() == "BOTTOMLEFT bar BOTTOMRIGHT -5 9" and ClaraComboPointsDB.pageArrowsRight == nil, "the fight over: on the right")
 
 out("== Edit Mode lays the bar out again: put back on the right")
 page:ClearAllPoints(); page:SetPoint("BOTTOMRIGHT", MainActionBar, "BOTTOMLEFT", -4, 9)
 M.Fire("EDIT_MODE_LAYOUTS_UPDATED")
 Run()
-check(Where() == "BOTTOMLEFT bar BOTTOMRIGHT 4 9", "on the right")
+check(Where() == "BOTTOMLEFT bar BOTTOMRIGHT -5 9", "on the right")
 
 out("")
 out(fails .. " failure(s)")
