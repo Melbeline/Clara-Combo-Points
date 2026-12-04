@@ -6,7 +6,8 @@
 -- tracker's record of each character (ClaraMoneyDB, Modules/Money), which the sync already carries; without the gold
 -- tracker, this character's alone. Read from the game: a recipe's own cooldown while the professions window shows it
 -- (the sure one), the spell's cooldown at login and after a cast, the Salt Shaker's in the bags. Transmutes sharing one
--- time: one line. A box on Clara's page (on by default).
+-- time: one line. A box on Clara's page (on by default); under it, one box each for what the tooltip shows (Mooncloth,
+-- the Salt Shaker, each transmute: all ticked at first), sv.profCooldownsHidden[key] = true for one unticked.
 
 local ADDON, ns = ...
 local L = ns.L
@@ -31,6 +32,29 @@ function ns:SetProfCooldowns(on)
   if not self.sv then return end
   if on then self.sv.profCooldowns = nil else self.sv.profCooldowns = false end
 end
+
+-- The ones the player unticked on Clara's page: kept, read and the same as ever, never in the tooltip
+local function Hidden(key)
+  local h = ns.sv and ns.sv.profCooldownsHidden
+  return type(h) == "table" and h[key] == true
+end
+P.Hidden = Hidden
+function P.SetShown(key, on)
+  if not (ns.sv and type(key) == "string") then return end
+  local h = type(ns.sv.profCooldownsHidden) == "table" and ns.sv.profCooldownsHidden or {}
+  h[key] = (not on) and true or nil
+  ns.sv.profCooldownsHidden = next(h) and h or nil
+end
+-- Of a character's cooldowns, the ones shown (nil: none)
+local function Shown(t)
+  if type(t) ~= "table" then return nil end
+  local out
+  for key, v in pairs(t) do
+    if not Hidden(key) then out = out or {}; out[key] = v end
+  end
+  return out
+end
+P.Shown = Shown
 
 ---------------------------------------------------------------------------
 -- This character's, as read: { [key] = { e = when ready (time(); 0 ready), g = 1 a transmute } }
@@ -248,10 +272,11 @@ local function Label(key)
   return type(name) == "string" and not issecret(name) and name or ("#" .. tostring(id))
 end
 
--- A character's lines: { label, seconds left }; transmutes sharing one time on one line
+-- A character's lines: { label, seconds left }; transmutes sharing one time on one line (of the ones shown: one unticked
+-- neither has a line nor counts in "Transmutes (2)")
 function P.Lines(t)
   local out, trans = {}, {}
-  for key, v in pairs(t or {}) do
+  for key, v in pairs(Shown(t) or {}) do
     if v.g == 1 then trans[#trans + 1] = { key = key, left = Remaining(v.e) }
     else out[#out + 1] = { Label(key), Remaining(v.e) } end
   end
@@ -291,7 +316,7 @@ local function Characters()
   if G then
     for key, rec in pairs(G.db.chars) do
       -- (another character: another key, and not this one's GUID)
-      if key ~= me and not (myGUID and rec.g == myGUID) and type(rec) == "table" and type(rec.t) == "table" and next(rec.t) then
+      if key ~= me and not (myGUID and rec.g == myGUID) and type(rec) == "table" and Shown(rec.t) then
         list[#list + 1] = { key = key, rec = rec }
       end
     end
@@ -309,6 +334,43 @@ local function Characters()
 end
 P.Characters = Characters
 
+-- Clara's page: a box for each of them, { key, label, shown, transmute }: Mooncloth and the Salt Shaker, then each
+-- transmute by its name: Classic's the game knows, WoW Forever's own once found (this session, or kept for a character
+-- of the player's), any one a character has, any one unticked
+function P.Choices()
+  local kinds = {}
+  local function Add(key, trans)
+    if type(key) == "string" and key:match("^[si]%d+$") and kinds[key] == nil then kinds[key] = trans and true or false end
+  end
+  for id, g in pairs(SPELLS) do
+    local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+    if type(name) == "string" and not issecret(name) then Add("s" .. id, g == 1) end
+  end
+  Add("i" .. SALT_SHAKER, false)
+  for id in pairs(extra) do Add("s" .. id, true) end
+  for key, v in pairs(live) do Add(key, v.g == 1) end
+  local G = Money()
+  for _, rec in pairs(G and G.db.chars or {}) do
+    if type(rec) == "table" and type(rec.t) == "table" then
+      for key, v in pairs(rec.t) do
+        if type(v) == "table" and type(v.e) == "number" then Add(key, v.g == 1) end -- (a bad entry: no box)
+      end
+    end
+  end
+  local h = ns.sv and ns.sv.profCooldownsHidden
+  for key in pairs(type(h) == "table" and h or {}) do Add(key, false) end
+  local list = {}
+  for key, trans in pairs(kinds) do
+    list[#list + 1] = { key = key, label = Label(key), shown = not Hidden(key), transmute = trans }
+  end
+  table.sort(list, function(a, b)
+    if a.transmute ~= b.transmute then return not a.transmute end
+    if a.label ~= b.label then return a.label < b.label end
+    return a.key < b.key
+  end)
+  return list
+end
+
 local function Shift() return IsShiftKeyDown and IsShiftKeyDown() and true or false end
 
 -- (each line: the time left, then when it is ready again, grey)
@@ -325,7 +387,7 @@ end
 function P.AddTo(tip)
   if not (tip and ns:ProfCooldowns()) then return end
   local others = Characters()
-  local mine = next(live) and live or nil
+  local mine = Shown(live)
   if not mine and #others == 0 then return end
   tip:AddLine(" ")
   tip:AddLine(L.PCD_TITLE, 1, 0.82, 0)
@@ -387,8 +449,12 @@ function ns:ProfCooldownsReport()
   local n, keys = 0, {}
   for key, v in pairs(live) do n = n + 1; keys[#keys + 1] = key .. "=" .. Format(Remaining(v.e)) end
   table.sort(keys)
-  return ("profession cooldowns: on %s, hooked %s, this character %d (%s), other characters with some %d, kept in the gold tracker %s"):format(
-    tostring(self:ProfCooldowns()), tostring(hooked), n, table.concat(keys, ", "), #Characters(), tostring(Money() ~= nil))
+  local hidden = {}
+  for key in pairs(type(self.sv and self.sv.profCooldownsHidden) == "table" and self.sv.profCooldownsHidden or {}) do hidden[#hidden + 1] = key end
+  table.sort(hidden)
+  return ("profession cooldowns: on %s, hooked %s, this character %d (%s), other characters with some shown %d, kept in the gold tracker %s, unticked %s"):format(
+    tostring(self:ProfCooldowns()), tostring(hooked), n, table.concat(keys, ", "), #Characters(), tostring(Money() ~= nil),
+    #hidden > 0 and table.concat(hidden, ", ") or "none")
 end
 
 ---------------------------------------------------------------------------
