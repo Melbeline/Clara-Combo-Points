@@ -242,7 +242,55 @@ local function Build()
   Box("SP_TARGET_MACRO", ns.TargetMacro, ns.SetTargetMacro, "targetMacro") -- (TargetMacro.lua)
   Box("SP_FOLLOW_CLICK", ns.FollowClick, ns.SetFollowClick, "followClick") -- (TargetMacro.lua: the portrait)
   Box("SP_TARGET_MACRO_SAY", ns.TargetMacroSay, ns.SetTargetMacroSay, "targetMacroSay") -- (its chat line, off by default)
-  Box("SP_PROF_CD", ns.ProfCooldowns, ns.SetProfCooldowns, "profCooldowns") -- (ProfCooldowns.lua)
+  -- (its box: ticked or not, the list under it shown or not at once)
+  Box("SP_PROF_CD", ns.ProfCooldowns, function(n, on) ns.SetProfCooldowns(n, on); Layout() end, "profCooldowns") -- (ProfCooldowns.lua)
+  -- Under it, while it is ticked: which cooldowns the tooltip shows, one box each (Mooncloth, the Salt Shaker, each
+  -- transmute), in two columns; the list read again each time the page is laid out (a transmute found since: its box)
+  local cdList = CreateFrame("Frame", nil, body)
+  cdList:SetSize(400, 10)
+  local cdTitle = cdList:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  cdTitle:SetPoint("TOPLEFT", 0, -2)
+  cdTitle:SetJustifyH("LEFT")
+  labels[#labels + 1] = function() cdTitle:SetText(L.SP_PROF_CD_SHOW) end
+  local cdChecks = {}
+  page.profCooldownChecks = cdChecks
+  local function CdRows(w)
+    local list = ns.ProfCD and ns.ProfCD.Choices and ns.ProfCD.Choices() or {}
+    local colW = math.max(160, floor((w - 10) / 2))
+    local perCol = math.ceil(#list / 2)
+    for i, c in ipairs(list) do
+      local b = cdChecks[i]
+      if not b then
+        b = CreateFrame("CheckButton", nil, cdList, "UICheckButtonTemplate")
+        b:SetSize(22, 22)
+        local text = b.Text or b.text
+        text:ClearAllPoints()
+        text:SetPoint("LEFT", b, "RIGHT", 2, 1)
+        text:SetJustifyH("LEFT")
+        text:SetWordWrap(false)
+        b:SetScript("OnClick", function(self)
+          Click()
+          ns.ProfCD.SetShown(self.key, self:GetChecked() and true or false)
+        end)
+        cdChecks[i] = b
+      end
+      b.key = c.key
+      local text = b.Text or b.text
+      text:SetText(c.label)
+      text:SetWidth(colW - 28)
+      b:SetChecked(c.shown)
+      local col, row = i <= perCol and 0 or 1, i <= perCol and i - 1 or i - perCol - 1
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", cdList, "TOPLEFT", col * colW, -18 - row * 22)
+      b:Show()
+    end
+    for i = #list + 1, #cdChecks do cdChecks[i]:Hide() end
+    local h = 18 + perCol * 22 + 4
+    cdList:SetSize(w, h)
+    return h
+  end
+  Row(cdList, 40, CdRows, function() return ns:ProfCooldowns() end)
+  page.profCooldownList = cdList
   if ns.SetBankView then Box("SP_BANK_VIEW", ns.BankView, ns.SetBankView, "bankView") end -- (Modules/BankView: not in Light)
   Box("SP_LEGACY_TREE", ns.LegacyTree, ns.SetLegacyTree, "legacyTree") -- (LegacyTree.lua)
   Box("SP_MAP_GROUP_TOP", ns.MapGroupOnTop, ns.SetMapGroupOnTop, "mapGroupOnTop") -- (MapGroup.lua)
