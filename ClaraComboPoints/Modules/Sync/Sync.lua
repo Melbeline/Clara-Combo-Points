@@ -906,12 +906,36 @@ end)
 ---------------------------------------------------------------------------
 -- The other accounts' files (the Windows script put them in this one's): merged at login
 ---------------------------------------------------------------------------
+-- Their prices (whole scans: tens of thousands of entries) taken in a few thousand at a time, one frame after
+-- another: all at once, at login, took the game past its time limit ("script ran too long")
+local PRICES_STEP = 2000
+local function MergePrices(files)
+  local i, key, oldest = 1, nil, Pr.Oldest()
+  local function Step()
+    local n = 0
+    while files[i] do
+      local rec
+      key, rec = next(files[i], key)
+      if key == nil then
+        i = i + 1
+      else
+        local clean = Pr.CleanEntry(key, rec, oldest)
+        if clean then Apply("v", key, { m = clean.m, d = clean.d, a = clean.a }, clean.t) end
+        n = n + 1
+        if n >= PRICES_STEP then C_Timer.After(0, Step) return end
+      end
+    end
+  end
+  Step()
+end
+S.PRICES_STEP = PRICES_STEP
+
 local function TakeIncoming()
   local incoming = ClaraSyncIncoming
   ClaraSyncIncoming = nil
   if type(incoming) ~= "table" then return false end
   local any = false
-  local all = {}
+  local all, priceFiles = {}, {}
   for folder, src in pairs(incoming) do
     -- (an account without gold has no ClaraMoneyDB: the script copies what exists. Nothing said: it is simply left out
     -- of the gold window, which lists the accounts with characters; an old script cannot be told from it)
@@ -920,7 +944,7 @@ local function TakeIncoming()
         mail = M and type(src.ClaraMailDB) == "table" and M.Clean(src.ClaraMailDB) or (M and M.Clean(nil)),
         craft = C and type(src.ClaraCraftDB) == "table" and C.Clean(src.ClaraCraftDB) or (C and C.Clean(nil)),
         money = Gd and Gd.Clean(src.ClaraMoneyDB),
-        prices = Pr and Pr.Clean(src.ClaraPricesDB),
+        prices = Pr and Pr.Clean(nil), -- (taken after, a few at a time: MergePrices)
         friends = FriendsFrom(Clean(src.ClaraSyncDB).friends),
       } }
     end
@@ -958,6 +982,8 @@ local function TakeIncoming()
         end
       end
       if S.MergeFrom(d) then any = true end
+      local prices = Pr and type(src.ClaraPricesDB) == "table" and src.ClaraPricesDB.items
+      if type(prices) == "table" then priceFiles[#priceFiles + 1] = prices end
       local other = type(src.ClaraSyncDB) == "table" and Clean(src.ClaraSyncDB)
       if other then
         for id in pairs(other.own) do if not dropped[id] then sdb.own[id] = true end end
@@ -971,6 +997,7 @@ local function TakeIncoming()
       end
     end
   end
+  if #priceFiles > 0 then MergePrices(priceFiles) end
   -- (what an earlier session had of them: let go)
   for id in pairs(dropped) do sdb.own[id] = nil end
   for key in pairs(skip) do sdb.ownChars[key] = nil; sdb.trusted[key] = nil end

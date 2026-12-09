@@ -11,7 +11,8 @@ local floor = math.floor
 local EXPORT_PREFIX = "CCP1:"
 local MAX_NAME = 32      -- letters in a profile name
 local MAX_IMPORT = 65536 -- characters of an import line
-local MAX_DEPTH = 8      -- tables within tables in an import
+local MAX_DEPTH = 12     -- tables within tables in an import (a new character's setup: 4 of its own, an addon's
+                         -- settings 5 deep under them, AltSetup.lua)
 
 ---------------------------------------------------------------------------
 -- Text form of a table, keys sorted (the same table always gives the same text), read back
