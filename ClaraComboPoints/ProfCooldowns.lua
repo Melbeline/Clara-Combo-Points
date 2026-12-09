@@ -373,13 +373,29 @@ end
 
 local function Shift() return IsShiftKeyDown and IsShiftKeyDown() and true or false end
 
--- (each line: the time left, then when it is ready again, grey)
+-- The color of when it is ready again: grey; orange under 6 hours left, yellow at 2 hours or less (the game's colors)
+local SOON, VERY_SOON = 6 * 3600, 2 * 3600
+local function Hex(color, fallback)
+  if type(color) == "table" and color.GenerateHexColor then
+    local ok, hex = pcall(color.GenerateHexColor, color)
+    if ok and type(hex) == "string" and #hex == 8 then return hex end
+  end
+  return fallback
+end
+local function AtColor(left)
+  if left <= VERY_SOON then return Hex(YELLOW_FONT_COLOR, "ffffff00") end
+  if left < SOON then return Hex(ORANGE_FONT_COLOR, "ffff8040") end
+  return "ff9d9d9d"
+end
+P.AtColor = AtColor
+
+-- (each line: the time left, then when it is ready again, its color by the time left)
 local function Rows(tip, t, indent)
   for _, line in ipairs(P.Lines(t)) do
     local ready = line[2] <= 0
     local right = Format(line[2])
     local at = not ready and ReadyAt(time() + line[2])
-    if at then right = right .. "  |cff9d9d9d" .. at .. "|r" end
+    if at then right = right .. "  |c" .. AtColor(line[2]) .. at .. "|r" end
     tip:AddDoubleLine((indent or "") .. line[1], right, 1, 1, 1, ready and 0.25 or 1, ready and 1 or 1, ready and 0.25 or 1)
   end
 end

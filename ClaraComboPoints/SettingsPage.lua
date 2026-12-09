@@ -193,6 +193,9 @@ local function Build()
   Check("SP_THREAT_BOX", ns.ThreatBox, ns.SetThreatBox, "threatBox")
   -- Alt + left click in the bags: Disenchant (Disenchant.lua)
   Check("SP_DISENCHANT", ns.DisenchantClick, ns.SetDisenchantClick, "disenchant")
+  -- A right click on a scroll in the bags: Comprehend Scroll (ComprehendScroll.lua); mages only
+  local function Mage() local _, class = UnitClass("player"); return class == "MAGE" end
+  Check("SP_COMPREHEND", ns.ComprehendClick, ns.SetComprehendClick, "comprehend", Mage)
 
   -- Fishing mode, and how much louder its sound effects (FishingMode.lua); the module off, or Easy Fishing runs: not
   -- here (no room taken)
