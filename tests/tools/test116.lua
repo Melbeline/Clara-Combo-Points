@@ -52,8 +52,6 @@ local function Sections()
   for _, k in ipairs(provider.node.nodes) do if k.data.headerText then t[#t + 1] = k.data.headerText:match("^(%S+ ?%S*)") end end
   return table.concat(t, " | ")
 end
-Enum.BattleNetFriendLevel = { Title = 2 }
-Enum.RafLinkType = { None = 0 }
 BNET_CLIENT_WOW = "WoW"; WOW_PROJECT_CAMELOT = 18; WOW_PROJECT_ID = WOW_PROJECT_CAMELOT -- (WoW Forever's project: Blizzard_ProjectConstants/Camelot)
 
 -- The game's friends page, its list in a box 300 high (top 700, bottom 400): headers 24, cards 40, spacers 2
@@ -161,7 +159,7 @@ S.class = "PRIEST"; S.locale = "enUS"
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints")
 local A = ns.AltFriends
-ns.sv.altFriends = { ["elle woods"] = { name = "Elle Woods" }, ["rose thorn"] = { name = "Rose Thorn", seen = 1000 } }
+ns.sv.altFriendsBy = { PvE = { gone = {}, list = { ["elle woods"] = { name = "Elle Woods" }, ["rose thorn"] = { name = "Rose Thorn", seen = 1000 } } } } -- (this world's: PvE, the game rules)
 M.Fire("PLAYER_LOGIN")
 M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale~Elle Woods~", "WHISPER", "Elle Woods")
 SocialUIFrame:Show()

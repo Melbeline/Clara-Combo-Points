@@ -113,9 +113,7 @@ do
 end
 check(Id.IsMe(UnitGUID("player")) and not Id.IsMe("Player-1-00000BAD"), "this character by the game's GUID for it; another GUID: not")
 
-out("== elsewhere (no surnames)")
-GetBuildInfo = function() return "1.15.8", "60000", "Oct 1 2025", 11508 end
-check(not Id.Surnames() and Id.IsWhole("Lia") and Id.Key("Lia") == "Lia-Forever", "a name alone is whole")
+-- (WoW Forever only: Clara is for no other version, so none is tested)
 
 out("")
 out(fails .. " failure(s)")

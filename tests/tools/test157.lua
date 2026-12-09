@@ -16,7 +16,8 @@ local page = CreateFrame("Frame", nil, ProfessionsFrame)
 ProfessionsFrame.CraftingPage = page
 local list = CreateFrame("Frame", nil, page)
 page.RecipeList = list
-list.ScrollBox = { ScrollToElementData = function() end }
+list.ScrollBox = CreateFrame("Frame", nil, list, "WowScrollBoxList") -- (the game's list: a WowScrollBoxList, its callbacks the game's)
+list.ScrollBox.ScrollToElementData = function() end
 function list:ProfessionChanged() self.previousRecipeID = nil end
 function list:SelectRecipe(info)
   for _, id in ipairs(recipes) do

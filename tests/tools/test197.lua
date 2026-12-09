@@ -81,7 +81,6 @@ C_AuctionHouse.GetItemKeyInfo = function(k) return { itemName = names[k.itemID] 
 C_Item = C_Item or {}
 C_Item.GetItemInfo = function(x) if type(x) == "string" and x:find("item:2589", 1, true) then return "Linen Cloth" end return names[x] end
 Enum = Enum or {}
-Enum.AuctionHouseFilter = { PoorQuality = 10, CommonQuality = 11, UncommonQuality = 12, RareQuality = 13, EpicQuality = 14 }
 AuctionHouseFrame = CreateFrame("Frame", "AuctionHouseFrame", UIParent)
 function AuctionHouseFrame:SelectBrowseResult() end
 local played = 0
@@ -194,7 +193,7 @@ check(#rows == 1 and not rows[1].deal.deal and played == 2, "under its highest p
 
 out("== the options the browse carries; item level checked here")
 Sn.Search("sword;Weapon;20;;;;;;;;3;#;;", false)
-check(lastQuery.itemClassFilters[1] and lastQuery.itemClassFilters[1].classID == 2 and lastQuery.filters[1] == 13, "item class and rarity: in the browse")
+check(lastQuery.itemClassFilters[1] and lastQuery.itemClassFilters[1].classID == 2 and lastQuery.filters[1] == Enum.AuctionHouseFilter.RareQuality, "item class and rarity: in the browse")
 Pass({ R(2488, 2000, 1, 15), R(2488, 2000, 1, 25) })
 rows = Rows()
 check(#rows == 1 and rows[1].deal.result.itemKey.itemLevel == 25 and rows[1].deal.deal, "item level 20 at least: the 25 alone (a deal)")

@@ -9,22 +9,16 @@ local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
-GetBuildInfo = function() return "1.60.1", "70959", "Nov 17 2026", 16001 end
 ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesitdie = false, enhancedraidframes = false, buyemall = false,
   leatrix = false, nodesight = false, wst = false, dynamiccam = false, dialogkey = false, xtolevel = false, minimapdrawer = false,
   mail = false, classicui = false, tullarange = false, names = false, tooltipanchor = false, idtip = false, soloraidframe = false,
   enemycasts = false, reverseengineering = false } }
 -- (WoW Forever's names: a first name and a surname, the whole name "First Surname")
-Constants = Constants or {}
-Constants.CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " }
 UnitNameUnmodified = function(u)
   local x = S.units and S.units[u]
   if x then return x.name, x.surname end
   if u == "player" then return "Rogue", "Dark" end
 end
-Enum.TooltipDataType = { Item = 0, Spell = 1, Unit = 2, Corpse = 3, Object = 4 }
-Enum.TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17, QuestPlayer = 18 }
-RAID_CLASS_COLORS.MAGE = { r = .25, g = .78, b = .92 }
 local classes = { player = "ROGUE" }
 function UnitClass(u) local c = classes[u] or (S.units and S.units[u] and S.units[u].class) return c, c end
 function GetNumSubgroupMembers() local n = 0 for i = 1, 4 do if S.units and S.units["party" .. i] then n = i end end return n end
@@ -145,30 +139,30 @@ check(#sent > 1 and ok and recs == 21, #sent .. " messages, all under 255, the 2
 for _ = 1, 20 do table.remove(log) end
 
 out("== heard from a member")
--- (on WoW Forever the game names a sender by its first name alone: "Lia-Forever")
+-- (on WoW Forever the game names a sender by its first name alone, no realm: "Lia")
 M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("F~Q^2930^0^Data Rescue^0,1,i,Prismatic Punch Card~Q^2945^0^Gyrodrillmatic Excavationators^12,24,i,Robo-mechanical Guts"),
-  "PARTY", "Lia-Forever")
+  "PARTY", "Lia")
 M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^2924^0^Essential Artificials^3,12,i,Essential Artificial~Q^2928^0^Gyrodrillmatic^4,10,m,Leper Gnome slain~Q^2929^0^The Grand Betrayal^0,1,m,Mekgineer Thermaplugg slain"),
-  "PARTY", "Lia-Forever")
+  "PARTY", "Lia")
 local lia = G.members["Player-1-0001"]
 check(lia and lia.name == "Lia Moon" and lia.quests[2945] and lia.quests[2945][3][1][1] == 12 and lia.quests[2945][3][1][2] == 24 and lia.quests[2928],
   "Lia Moon's quests kept, by her GUID and whole name")
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^1^0^x^1,2,i,y"), "WHISPER", "Lia-Forever")
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^1^0^x^1,2,i,y"), "PARTY", M.Secret("Lia-Forever"))
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^1^0^x^1,2,i,y"), "WHISPER", "Lia")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^1^0^x^1,2,i,y"), "PARTY", M.Secret("Lia"))
 check(not lia.quests[1], "a whisper, a secret sender: not taken")
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", "Q^1^0^x^1,2,i,y", "PARTY", "Lia-Forever")
-check(not lia.quests[1] and G.members["lia"] == nil and G.members["lia-forever"] == nil, "an older Clara's (no whole name, no GUID): not taken")
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^1^0^x^1,2,i,y", "Lia Moon", "Player-1-0099"), "PARTY", "Lia-Forever")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", "Q^1^0^x^1,2,i,y", "PARTY", "Lia")
+check(not lia.quests[1] and G.members["lia"] == nil and G.members["lia"] == nil, "an older Clara's (no whole name, no GUID): not taken")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^1^0^x^1,2,i,y", "Lia Moon", "Player-1-0099"), "PARTY", "Lia")
 check(not lia.quests[1] and G.members["Player-1-0099"] == nil, "her whole name with another GUID: not taken")
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^1^0^x^1,2,i,y", "Lia Love", "Player-1-0005"), "PARTY", "Lia-Forever")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^1^0^x^1,2,i,y", "Lia Love", "Player-1-0005"), "PARTY", "Lia")
 check(next(G.members, next(G.members)) == nil, "another Lia, of no member: not taken")
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^1^0^x^1,2,i,y", "Lia Moon"), "PARTY", "Bob-Forever")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^1^0^x^1,2,i,y", "Lia Moon"), "PARTY", "Bob")
 check(not lia.quests[1], "her whole name from another sender: not taken")
 
 out("== the item's tooltip")
 local t = Build({ type = 0, lines = { { leftText = "Robo-mechanical Guts" }, { leftText = "Quest Item" } } })
 local line = Has(t, "Lia Moon")
-check(line and line:find("|cff3fc6e[ab]Lia Moon|r") and line:find("12/24|r Robo%-mechanical Guts"), "Lia Moon: 12/24 Robo-mechanical Guts, her name in her class color: " .. tostring(line))
+check(line and line:find("|cff3fc7ebLia Moon|r", 1, true) and line:find("12/24|r Robo%-mechanical Guts"), "Lia Moon: 12/24 Robo-mechanical Guts, her name in her class color: " .. tostring(line))
 check(line and line:find("|cff"), "the count colored")
 t = Build({ type = 0, lines = { { leftText = "Robo-mechanical Guts" } } })
 check(Count(t) == 2, "built again: written once again, not twice")
@@ -217,22 +211,22 @@ for _, l in ipairs(t) do if type(l) == "string" and l:find("|cff3fc6e[ab]Lia Moo
 check(mine == 0, "the game listing her itself: not written again")
 
 out("== an object's tooltip")
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^2950^0^Toolbox^0,1,o,Gnomish Toolbox searched"), "PARTY", "Lia-Forever")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^2950^0^Toolbox^0,1,o,Gnomish Toolbox searched"), "PARTY", "Lia")
 t = Build({ type = 4, lines = { { leftText = "Gnomish Toolbox" } } })
 check(Has(t, "Lia Moon.*Gnomish Toolbox searched"), "an object to use")
 
 out("== another member asking: our whole log again")
 M.addonSent = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("H"), "PARTY", "Lia-Forever")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("H"), "PARTY", "Lia")
 Timers(); Drain()
 sent = Sent()
 check(sent[1] and sent[1][2]:find("^F~"), "the whole log sent")
 M.addonSent = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", "H", "PARTY", "Lia-Forever")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", "H", "PARTY", "Lia")
 Timers(); Drain()
 check(#Sent() == 0, "an older Clara asking (no whole name): nothing sent")
 M.addonSent = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("H", "Rogue Dark", "Player-1"), "PARTY", "Rogue-Forever")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("H", "Rogue Dark", "Player-1"), "PARTY", "Rogue")
 Timers(); Drain()
 check(#Sent() == 1 or #Sent() == 0, "our own message heard back: ignored (" .. #Sent() .. ")")
 
@@ -256,7 +250,7 @@ M.Fire("GROUP_ROSTER_UPDATE")
 check(G.members["Player-1-0001"] == nil, "Lia Moon gone from the group: her quests forgotten")
 t = Build({ type = 0, lines = { { leftText = "Robo-mechanical Guts" } } })
 check(not Has(t, "Lia Moon"), "her line no more")
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^2930^0^Data Rescue^0,1,i,Prismatic Punch Card", "Saintanger Belle", "Player-1-0003"), "PARTY", "Saintanger-Forever")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("Q^2930^0^Data Rescue^0,1,i,Prismatic Punch Card", "Saintanger Belle", "Player-1-0003"), "PARTY", "Saintanger")
 check(G.members["Player-1-0003"] and G.members["Player-1-0003"].name == "Saintanger Belle", "the new member heard")
 S.group = nil; S.units = {}
 M.Fire("GROUP_ROSTER_UPDATE")
@@ -268,7 +262,7 @@ local oldPrint = print
 print = function(s) printed[#printed + 1] = s end
 G.Report()
 S.group = "party"; S.units = { party1 = { name = "Lia", surname = "Moon", guid = "Player-1-0001", player = true, class = "MAGE" } }
-M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("F~Q^2930^0^Data Rescue^0,1,i,Prismatic Punch Card"), "PARTY", "Lia-Forever")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("F~Q^2930^0^Data Rescue^0,1,i,Prismatic Punch Card"), "PARTY", "Lia")
 G.Report()
 print = oldPrint
 check(printed[1] and printed[1]:find("not in a group"), "alone: said so")

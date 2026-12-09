@@ -21,7 +21,6 @@ ns.PerfWatch(10)
 check(said[#said] and said[#said]:find(ns.L.PERF_NONE, 1, true), "said: " .. tostring(said[#said]))
 out("== watched: each frame's times, then the worst")
 Enum = Enum or {}
-Enum.AddOnProfilerMetric = { LastTime = 3 }
 local times = {}
 C_AddOnProfiler = { IsEnabled = function() return true end, GetAddOnMetric = function(name, metric) return metric == 3 and times[name] or 0 end }
 local names = { "ClaraComboPoints", "Questie", "Details" }
@@ -51,7 +50,6 @@ check(q and c and q < c, "each addon's worst, the costliest first")
 check(not ns.PerfFrame:IsShown(), "done: stopped")
 
 out("== /cl perf chargement: the next loading screen")
-Enum.AddOnProfilerMetric = { RecentAverageTime = 1, LastTime = 3, PeakTime = 4, CountTimeOver100Ms = 9 }
 local metric = { [1] = {}, [3] = {}, [4] = { Questie = 40, ClaraComboPoints = 6.2 }, [9] = { Questie = 2 } }
 C_AddOnProfiler.GetAddOnMetric = function(name, m) return metric[m] and metric[m][name] or 0 end
 local clock = 5000

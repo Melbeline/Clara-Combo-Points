@@ -26,23 +26,8 @@ function E.Load(dir, ns)
     elseif not file:match("^##") and file:match("%.xml$") then xml(dir .. "/" .. file:gsub("\\", "/"), ns) end
   end
 end
--- a method the mock lacks (AceGUI's widgets use many): does nothing (the ones the tests read are set below)
-local noop = function() end
-local Base = getmetatable(M.classes.Region).__index
-if not getmetatable(Base) then
-  setmetatable(Base, { __index = function(_, k)
-    if type(k) ~= "string" then return end
-    if k:match("^Get%a*Texture$") then -- (a texture of its own, made when asked)
-      return function(self) self["_auto" .. k] = self["_auto" .. k] or self:CreateTexture(); return self["_auto" .. k] end
-    end
-    if k == "CreateAnimationGroup" or k == "CreateAnimation" then -- (a stand-in that takes any call)
-      local dummy
-      dummy = setmetatable({}, { __index = function(_, m) return m:match("^Create") and function() return dummy end or noop end })
-      return function() return dummy end
-    end
-    if k:match("^%u%l") and not k:find("_") then return noop end
-  end })
-end
+-- (the widgets' methods: the mock's, the client's documented ones among them; a method the client does not have is nil,
+-- as in the game)
 -- unknown templates: a plain frame
 local Create = CreateFrame
 function CreateFrame(kind, name, parent, template)

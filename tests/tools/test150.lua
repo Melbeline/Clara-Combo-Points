@@ -10,7 +10,6 @@ local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c th
 
 CREATE_PROFESSION_ENCHANT = "Enchant"
 Enum = Enum or {}
-Enum.TradeskillRecipeType = Enum.TradeskillRecipeType or { Item = 1, Salvage = 2, Enchant = 3, Recraft = 4, Gathering = 5 }
 local called = {}
 C_Item = C_Item or {}
 local refuse = false

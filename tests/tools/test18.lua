@@ -14,8 +14,10 @@ M.now = 100
 out("== Bars page: a bar the class shown has not")
 SlashCmdList.CLARACOMBOPOINTS("")
 local panel = ClaraComboPointsOptions
-for _, f in ipairs(M.frames) do if f.class == "DRUID" and f.Click then f:Click() end end
-for _, f in ipairs(M.frames) do if f.page == 2 and f.Click then f:Click() end end -- the Bars page, in the list on the left
+-- (the options window's own frames: the game's windows have theirs)
+local function inPanel(f) local p = f:GetParent() while p do if p == panel then return true end p = p:GetParent() end return false end
+for _, f in ipairs(M.frames) do if f.class == "DRUID" and f.Click and inPanel(f) then f:Click() end end
+for _, f in ipairs(M.frames) do if f.page == 2 and f.Click and inPanel(f) then f:Click() end end -- the Bars page, in the list on the left
 local manaRow
 for _, f in ipairs(M.frames) do if f.key == "mana" and f.show and f:IsVisible() then manaRow = f end end
 check(manaRow ~= nil, "the druid's bar list has a mana row")
@@ -36,9 +38,9 @@ if manaRow then manaRow:Click() end
 check(PickedTitle() == "Mana", "a click on the druid's mana row picks it (" .. tostring(PickedTitle()) .. ")")
 panel:Hide()
 SlashCmdList.CLARACOMBOPOINTS("") -- (opened again on the tab shown last: the Druid's)
-for _, f in ipairs(M.frames) do if f.class == "ROGUE" and f.Click then f:Click() end end -- back on the Rogue tab
+for _, f in ipairs(M.frames) do if f.class == "ROGUE" and f.Click and inPanel(f) then f:Click() end end -- back on the Rogue tab
 local sliders = {}
-for _, f in ipairs(M.frames) do if f._kind == "Slider" and f:IsVisible() and f:GetParent() ~= panel then sliders[#sliders + 1] = f end end
+for _, f in ipairs(M.frames) do if f._kind == "Slider" and f:IsVisible() and inPanel(f) and f:GetParent() ~= panel then sliders[#sliders + 1] = f end end
 local title, manaShown = PickedTitle()
 check(title == "Energy" and not manaShown, "the energy bar is picked (" .. tostring(title) .. (manaShown and ", Mana still shown" or "") .. ")")
 check(sliders[2] and (sliders[2]:GetParent() == barsPage or sliders[2]:GetParent() == barsPage.colR) and sliders[2]:GetValue() == ns.db.bars.power.height, "the height slider shows its height (" .. tostring(sliders[2] and sliders[2]:GetValue()) .. ")")

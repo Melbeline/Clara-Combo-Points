@@ -8,13 +8,12 @@ local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
 CHAT_FRAME_ANCHOR_OFFSET_Y = 85
-Enum = Enum or {}
-Enum.EditModeSystem = { ChatFrame = 7 }
-EditModePresetLayoutManager = { GetDefaultSystemAnchorInfo = function(_, system)
+-- (the game's Edit Mode: its default place for the chat, whether it is on; its code not run here)
+EditModePresetLayoutManager.GetDefaultSystemAnchorInfo = function(_, system)
   return { point = "BOTTOMLEFT", relativeTo = "UIParent", relativePoint = "BOTTOMLEFT", offsetX = 35, offsetY = 85 }
-end }
+end
 local editMode = false
-EditModeManagerFrame = { IsEditModeActive = function() return editMode end }
+EditModeManagerFrame.IsEditModeActive = function() return editMode end
 ChatFrame1:SetSize(430, 170)
 ChatFrame1:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 35, 85)
 function ChatFrame1:ApplySystemAnchor() self:ClearAllPoints(); self:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 35, 85) end
@@ -22,10 +21,10 @@ function ChatFrame1:UpdateSystemSettingHeight() self:SetSize(self:GetWidth(), 17
 function ChatFrame1:OnDragStop() end
 function ChatFrame1:GetID() return 1 end
 local menus = {}
-Menu = { ModifyMenu = function(tag, fn) menus[#menus + 1] = { tag = tag, fn = fn } end }
+Menu.ModifyMenu = function(tag, fn) menus[#menus + 1] = { tag = tag, fn = fn } end
 local saved = {}
 function FCF_SavePositionAndDimensions(f) saved[#saved + 1] = f end
-local other = CreateFrame("Frame", "ChatFrame3", UIParent)
+local other = ChatFrame3 -- (the game's)
 other:SetSize(300, 150); other:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 900, -50)
 function FCF_GetChatFrameByID(id) return id == 3 and other or ChatFrame1 end
 

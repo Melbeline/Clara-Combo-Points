@@ -8,10 +8,15 @@ local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
 RegionalUniqueNamesEnabled = function() return true end -- (names with surnames, as on WoW Forever)
+-- (every addon's unit tooltip calls, in the order they came, as the game makes them: Clara's modules all load)
+local postCalls = {}
 local postCall
-TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) if kind == "unit" then postCall = fn end end }
-Enum.TooltipDataType = { Unit = "unit" }
-Enum.UIMapType = { Zone = 3, Dungeon = 4, Micro = 5 }
+TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
+  if kind == Enum.TooltipDataType.Unit then -- (the game's: Enum.TooltipDataType)
+    postCalls[#postCalls + 1] = fn
+    postCall = function(...) for _, f in ipairs(postCalls) do f(...) end end
+  end
+end }
 WorldFrame = WorldFrame or CreateFrame("Frame", "WorldFrame")
 -- the units: party1 Elle Woods (also under the mouse), party2 Charlotte Moon, party3 Charlotte Elle; a stranger
 -- targeted nearby; Bob Twink (of Clara's list) as focus, far away
@@ -49,7 +54,8 @@ local oldMeta = getmetatable(_G)
 local oldIndex = oldMeta and oldMeta.__index
 setmetatable(_G, { __index = function(t, k)
   local i = type(k) == "string" and tonumber(k:match("^GameTooltipTextLeft(%d+)$"))
-  if i then return { GetText = function() return GameTooltip._lines[i] end } end
+  if i then return { GetText = function() return GameTooltip._lines[i] end, SetText = function(_, text) GameTooltip._lines[i] = text end,
+    SetTextColor = function() end, GetTextColor = function() return 1, 1, 1 end } end
   if type(oldIndex) == "function" then return oldIndex(t, k) elseif type(oldIndex) == "table" then return oldIndex[k] end
 end })
 local function Hover(owner, unit, lines)
@@ -65,7 +71,7 @@ local ns = {}
 S.class = "PRIEST"; S.locale = "enUS"
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints")
-ns.sv.altFriends = { ["bob twink"] = { name = "Bob Twink" } }
+ns.sv.altFriendsBy = { PvE = { gone = {}, list = { ["bob twink"] = { name = "Bob Twink" } } } } -- (this world's list: PvE, the game rules)
 M.Fire("PLAYER_LOGIN")
 check(postCall ~= nil, "the unit tooltips heard")
 local partyFrame = CreateFrame("Button", "TestPartyFrame", UIParent)

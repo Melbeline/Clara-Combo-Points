@@ -62,7 +62,6 @@ local plate, npcPlate = Frame(nil, "nameplate1"), Frame(nil, "nameplate2")
 UNITNAME_TITLE_PET = "%s's Pet"
 local postCalls = {}
 Enum = Enum or {}
-Enum.TooltipDataType = { Unit = 2 }
 TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) postCalls[#postCalls + 1] = fn end }
 local tipLines = {}
 for i = 1, 4 do tipLines[i] = UIParent:CreateFontString("GameTooltipTextLeft" .. i, "ARTWORK", "GameFontNormal"); _G["GameTooltipTextLeft" .. i] = tipLines[i] end

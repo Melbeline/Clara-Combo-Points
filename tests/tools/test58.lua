@@ -13,8 +13,6 @@ ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesit
   dialogkey = false, xtolevel = false, minimapdrawer = false, mail = false, classicui = false, tullarange = false,
   names = false, tooltipanchor = false } }
 Enum = Enum or {}
-Enum.CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2, Automatic = 3 } -- (WoW Forever's)
-Enum.BagIndex = { Keyring = -1, Backpack = 0, ReagentBag = 5, CharacterBankTab_1 = 6, CharacterBankTab_2 = 7, AccountBankTab_1 = 15 }
 
 -- the items
 local ITEMS = {
@@ -62,8 +60,8 @@ C_TradeSkillUI = {
 }
 -- the account: an alt that knows Leatherworking (one of its recipes kept), with Rugged Hide
 ClaraCraftDB = {
-  chars = { ["Alt Ash-Forever"] = { bags = { [109] = 6 }, bank = {}, mail = {}, sent = {}, at = 1, class = "DRUID" } },
-  recipes = { [4] = { o = 101, m = 1, r = { 109, 1, 110, 1 }, p = "Leatherworking", w = { ["Alt Ash-Forever"] = true } } },
+  chars = { ["Alt Ash-"] = { bags = { [109] = 6 }, bank = {}, mail = {}, sent = {}, at = 1, class = "DRUID" } },
+  recipes = { [4] = { o = 101, m = 1, r = { 109, 1, 110, 1 }, p = "Leatherworking", w = { ["Alt Ash-"] = true } } },
 }
 -- the mail
 local inbox, outgoing = {}, {}
@@ -87,7 +85,7 @@ local C = ns.Craft
 local db = ClaraCraftDB
 
 out("== the account's characters")
-check(C and db.chars["Lola Moon-Forever"] and db.chars["Lola Moon-Forever"].bags[107] == 55, "this character's bags read at login")
+check(C and db.chars["Lola Moon-"] and db.chars["Lola Moon-"].bags[107] == 55, "this character's bags read at login")
 check(C.IsMine("Alt Ash") and C.IsMine("alt ash-forever") and not C.IsMine("Stranger Sun"), "a character met here is one of the account's; a stranger is not")
 S.container[6] = { { 110, 3 } }
 S.container[15] = { { 108, 40 } }
@@ -101,27 +99,27 @@ outgoing = { { 106, 2 } }
 SendMail("Alt Ash", "gold", "")
 M.Fire("MAIL_SEND_SUCCESS")
 local function SentTo(key, id) local n = 0 for _, s in pairs(db.sends) do if s.to == key then n = n + (s.items[id] or 0) end end return n end
-check(SentTo("Alt Ash-Forever", 106) == 2 and C.Mailed("Alt Ash-Forever", 106) == 2, "gold mailed to an alt: counted on it")
+check(SentTo("Alt Ash-", 106) == 2 and C.Mailed("Alt Ash-", 106) == 2, "gold mailed to an alt: counted on it")
 outgoing = { { 108, 5 } }
 SendMail("Stranger Sun", "cloth", "")
 M.Fire("MAIL_SEND_SUCCESS")
-check(db.chars["Stranger Sun-Forever"] == nil and SentTo("Stranger Sun-Forever", 108) == 0, "to another player: nothing kept")
+check(db.chars["Stranger Sun-"] == nil and SentTo("Stranger Sun-", 108) == 0, "to another player: nothing kept")
 ns.Mail = { db = { own = {} }, HasCategory = function(name, cat) return name == "Bankie Box" and cat == "bankalt" end }
 outgoing = { { 107, 20 } }
 SendMail("Bankie Box", "bars", "")
 M.Fire("MAIL_SEND_SUCCESS")
-check(db.chars["Bankie Box-Forever"] and SentTo("Bankie Box-Forever", 107) == 20 and db.chars["Bankie Box-Forever"].remote,
+check(db.chars["Bankie Box-"] and SentTo("Bankie Box-", 107) == 20 and db.chars["Bankie Box-"].remote,
   "to a Bank alt of the mail module (another account's, never met): kept on it")
 inbox = { { { 110, 1 } } }
 M.Fire("MAIL_INBOX_UPDATE"); Run()
-check(db.chars["Lola Moon-Forever"].mail[110] == 1, "this character's mailbox read")
+check(db.chars["Lola Moon-"].mail[110] == 1, "this character's mailbox read")
 M.Fire("MAIL_CLOSED")
 local others = C.Others(106)
 check(#others == 1 and others[1].name == "Alt Ash" and others[1].mail == 2, "who else has some: the alt, by mail")
 
 out("== the recipes")
 M.Fire("TRADE_SKILL_SHOW"); Run()
-check(db.recipes[1] and db.recipes[2].p == "Engineering" and db.recipes[2].w["Lola Moon-Forever"], "the window's recipes kept, with their profession and who knows them")
+check(db.recipes[1] and db.recipes[2].p == "Engineering" and db.recipes[2].w["Lola Moon-"], "the window's recipes kept, with their profession and who knows them")
 check(C.RecipeFor(105) == 2 and C.RecipeFor(101) == 4, "an item's recipe: this window's, or another character's kept")
 check(C.Craftable(2) == 4 and C.Craftable(3) == 18, "how many the bags make (4 Gold Power Cores, 18 Thorium Widgets)")
 
@@ -177,7 +175,9 @@ local tip = table.concat(GameTooltip._lines, " | ")
 check(tip:find("In your bank\t3", 1, true) and tip:find("In your bags\t0", 1, true), "its tooltip: the bank and the bags")
 hide.claraChest:GetScript("OnEnter")(hide.claraChest)
 tip = table.concat(GameTooltip._lines, " | ")
-check(tip:find("Your other characters", 1, true) and tip:find("Alt Ash\t6", 1, true) and tip:find("bags 6", 1, true), "and the account's other characters")
+local plain = tip:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") -- (each name in its class's color)
+check(tip:find("Your other characters", 1, true) and plain:find("Alt Ash\t6", 1, true) and tip:find("|cffff7c0aAlt Ash|r", 1, true)
+  and tip:find("bags 6", 1, true), "and the account's other characters, in their class's color")
 C.SetOption("chest", false)
 panel:Update(1, 300)
 check(not salt.claraChest:IsShown(), "chests unticked: none")
@@ -256,7 +256,7 @@ function form:GetRecipeInfo() return self.info end
 local list = CreateFrame("Frame", nil, page)
 page.RecipeList = list
 list.SearchBox = CreateFrame("EditBox", nil, list)
-list.ScrollBox = CreateFrame("Frame", nil, list)
+list.ScrollBox = CreateFrame("Frame", nil, list, "WowScrollBoxList") -- (the game's list: a WowScrollBoxList, its callbacks the game's)
 function list.ScrollBox:SetDataProvider(p) self.provider = p end
 list.NoResultsText = list:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 list:SetSize(274, 484)
@@ -265,14 +265,14 @@ form:SetPoint("TOPLEFT", list, "TOPRIGHT", 2, 0) -- (the game's: beside the list
 local maximized = 0
 function page:SetMaximized() maximized = maximized + 1; form:ClearAllPoints(); form:SetPoint("TOPLEFT", list, "TOPRIGHT", 2, 0) end
 -- (the game's scroll list callbacks and event registry, as the list's watch for the mouse report uses them)
-local initCallbacks, events = {}, {}
-ScrollUtil = { AddInitializedFrameCallback = function(sb, cb, owner) table.insert(initCallbacks, cb) end }
-EventRegistry = EventRegistry or {}
-EventRegistry.RegisterCallback = EventRegistry.RegisterCallback or function(_, event, fn, owner) events[event] = events[event] or {}; table.insert(events[event], { fn, owner }) end
-local function Trigger(event, ...) for _, e in ipairs(events[event] or {}) do e[1](e[2], ...) end end
+local initCallbacks = {}
+local addInit = ScrollUtil.AddInitializedFrameCallback -- (the game's, kept: the test only notes what it was given)
+ScrollUtil.AddInitializedFrameCallback = function(sb, cb, owner, ...) table.insert(initCallbacks, cb) return addInit(sb, cb, owner, ...) end
+-- (the game's EventRegistry: what the game's recipe list sends, sent the way it sends it)
+local function Trigger(event, ...) EventRegistry:TriggerEvent(event, ...) end
 M.Fire("ADDON_LOADED", "Blizzard_Professions")
 ProfessionsFrame:Show(); page:Show(); form:Show()
-db.chars["Alt Ash-Forever"].bank[103] = 2
+db.chars["Alt Ash-"].bank[103] = 2
 form:Init({ recipeID = 1, name = "Tranquil Mechanical Yeti" })
 Run()
 check(slots[5].Button.claraChest == nil or not slots[5].Button.claraChest:IsShown(), "a reagent nowhere else (Gold Power Core): no chest")

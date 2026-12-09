@@ -5,7 +5,6 @@ local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
-GetBuildInfo = function() return "1.60.1", "70938", "Nov 13 2026", 16001 end
 GetCurrentRegionName = GetCurrentRegionName or function() return "EU" end
 -- (every module off: only the core runs)
 ClaraComboPointsDB = { qol = setmetatable({}, { __index = function() return false end }) }
@@ -17,7 +16,7 @@ local ns = {}
 S.class = "PRIEST"; S.locale = "enUS"
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints")
-ns.sv.altFriends = {}
+ns.sv.altFriendsBy = { PvE = { gone = {}, list = {} } } -- (Clara's list of this world's: PvE, the game's rules)
 local A = ns.AltFriends
 function ns:FullName(u) return u == "player" and "Lola Brume" or nil end
 
@@ -54,7 +53,7 @@ check(entry and entry.enabled ~= false, "enabled: not in the list yet")
 local said = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, t) table.insert(said, t) end }
 if entry then entry.callback() end
-check(ns.sv.altFriends["charlotte elle"] and ns.sv.altFriends["charlotte elle"].name == "Charlotte Elle",
+check(ns.sv.altFriendsBy.PvE.list["charlotte elle"] and ns.sv.altFriendsBy.PvE.list["charlotte elle"].name == "Charlotte Elle",
   "clicked: the whole name added (Charlotte Elle)")
 check(said[#said] and said[#said]:find("Charlotte Elle", 1, true), "said in the chat: " .. tostring(said[#said]))
 
@@ -66,12 +65,12 @@ root, sub = Open({ unit = "party1" })
 entry = Entry(sub)
 check(entry and entry.enabled ~= false, "Charlotte Moon, same first name: her own entry, enabled")
 if entry then entry.callback() end
-check(ns.sv.altFriends["charlotte moon"] ~= nil, "Charlotte Moon added by her whole name")
+check(ns.sv.altFriendsBy.PvE.list["charlotte moon"] ~= nil, "Charlotte Moon added by her whole name")
 
 root, sub = Open({ name = "elle-Realm", surname = "woods" })
 entry = Entry(sub)
 if entry then entry.callback() end
-check(ns.sv.altFriends["elle woods"] and ns.sv.altFriends["elle woods"].name == "Elle Woods",
+check(ns.sv.altFriendsBy.PvE.list["elle woods"] and ns.sv.altFriendsBy.PvE.list["elle woods"].name == "Elle Woods",
   "no unit (a name in the chat): its name and surname, written as the game writes it")
 
 root, sub = Open({ unit = "target" }, true)

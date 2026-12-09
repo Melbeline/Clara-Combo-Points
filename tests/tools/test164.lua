@@ -40,8 +40,11 @@ function IsShiftKeyDown() return shift end
 function IsControlKeyDown() return false end
 function IsAltKeyDown() return false end
 local targetName, targetSurname = "Hatefury Felsworn", nil
-local oldName = UnitName
-function UnitName(u) if u == "target" then return targetName, targetSurname end return oldName(u) end
+-- (WoW Forever: a player's first name by UnitName, its surname by UnitNameUnmodified; a creature has no surname)
+local oldName, oldUnmodified, oldIsPlayer = UnitName, UnitNameUnmodified, UnitIsPlayer
+function UnitName(u) if u == "target" then return targetName end return oldName(u) end
+function UnitNameUnmodified(u) if u == "target" then return targetName, targetSurname end return oldUnmodified(u) end
+function UnitIsPlayer(u) if u == "target" then return targetSurname ~= nil end return oldIsPlayer(u) end
 Constants = Constants or {}
 Constants.CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " ", CHARACTERNAME_REALMNAME_SEPARATOR = "-" }
 
@@ -100,7 +103,8 @@ targetName, targetSurname = "Xxjeanne", "Darkxx"
 Rel("RightButton"); now = now + 0.2; Rel("RightButton"); now = now + 2
 check(Body() == "/focus\n/follow Xxjeanne Darkxx\n/script print('hi')", "the /f line taken, /focus left: " .. Body():gsub("\n", " | "))
 Rel("LeftButton"); now = now + 0.2; Rel("LeftButton"); now = now + 2
-check(Body() == "/focus\n/follow Xxjeanne\n/script print('hi')", "Shift + double left: the first name: " .. Body():gsub("\n", " | "))
+check(Body() == "/focus\n/follow Xxjeanne Darkxx\n/script print('hi')",
+  "Shift + double left: a player's whole name all the same (a first name alone could be anyone): " .. Body():gsub("\n", " | "))
 shift = false
 targetName, targetSurname = "Hatefury Felsworn", nil
 out("== a plain double right click, a middle one: nothing")

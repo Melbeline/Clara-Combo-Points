@@ -16,7 +16,21 @@ function LibStub:NewLibrary(major, minor)
   return self.libs[major], old and self.minors[major]
 end
 function LibStub:GetLibrary(major, silent) return self.libs[major] end
+-- (the frames Clara's modules make, Modules\: each its own feature, listening to its own events; seen apart below. And
+-- the target's and focus's threat box, UnitBoxes.lua, for every class: the threat events its own, with the game's
+-- target frame)
+local moduleFrames, madeIn = {}, {}
+local createFrame = CreateFrame
+CreateFrame = function(...)
+  local f = createFrame(...)
+  local src = debug.getinfo(2, "S").source
+  madeIn[f] = src:gsub("^[@=]", "")
+  if src:find("Modules\\", 1, true) then moduleFrames[f] = src:match("Modules\\([^\\]+)") end
+  return f
+end
+local FEATURE_HOT = { ["UnitBoxes.lua"] = { UNIT_THREAT_LIST_UPDATE = true, UNIT_THREAT_SITUATION_UPDATE = true } }
 M.LoadAddon(ADDON_DIR, ns)
+CreateFrame = createFrame
 ClaraComboPointsDB = { scale = "bad", colors = { cp1 = { r = "x" } }, outline = "WHAT", fontSize = 500 }
 M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
 local fails = 0
@@ -39,11 +53,20 @@ local HOT = { COMBAT_LOG_EVENT_UNFILTERED = true, UNIT_POWER_UPDATE = true, UNIT
   UNIT_AURA = true, UNIT_HEALTH = true, UNIT_POWER_POINT_CHARGE = true, UPDATE_SHAPESHIFT_FORM = true, SPELL_UPDATE_COOLDOWN = true,
   SPELL_UPDATE_USABLE = true, ACTIONBAR_UPDATE_STATE = true, ACTIONBAR_UPDATE_COOLDOWN = true, ACTIONBAR_UPDATE_USABLE = true,
   UNIT_ATTACK_SPEED = true, UNIT_SPELLCAST_START = true, UNIT_SPELLCAST_STOP = true, UNIT_THREAT_LIST_UPDATE = true }
-local hot = {}
+local hot, moduleHot = {}, {}
 for f in pairs(M.eventFrames) do
-  for e in pairs(f._events or {}) do if HOT[e] then hot[#hot + 1] = e end end
+  for e in pairs(f._events or {}) do
+    local feature = FEATURE_HOT[madeIn[f] or ""]
+    if HOT[e] and moduleFrames[f] then moduleHot[moduleFrames[f] .. " " .. e] = true
+    elseif HOT[e] and feature and feature[e] then moduleHot[madeIn[f] .. " " .. e] = true
+    elseif HOT[e] then hot[#hot + 1] = e end
+  end
 end
 table.sort(hot)
+local listed = {}
+for k in pairs(moduleHot) do listed[#listed + 1] = k end
+table.sort(listed)
+out("  (Clara's modules and features listening to a fight for this class: " .. (#listed > 0 and table.concat(listed, ", ") or "none") .. ")")
 check(#hot == 0 and not M.eventFrames[ns.hud], "the HUD idle once in the world, no event of a fight listened to (" .. table.concat(hot, ", ") .. ")")
 check(ns.db.scale == 1 and ns.db.colors.cp1.r == 1 and ns.db.outline == "OUTLINE" and ns.db.fontSize == 17, "corrupt saved values repaired")
 SlashCmdList.CLARACOMBOPOINTS("")

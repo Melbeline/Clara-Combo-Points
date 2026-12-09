@@ -35,9 +35,9 @@ ClaraSyncIncoming = { ["WANJ"] = {
       ["erin eff"] = { name = "Erin Eff", last = 60, cats = { customer = true } } },
     own = { ["frank bold"] = true },
     st = { r = { ["carol cee"] = 2000, ["frank bold"] = 2500, ["erin eff"] = 2900 }, o = { ["frank bold"] = 2500 } } },
-  ClaraCraftDB = { chars = { ["Frank Bold-Forever"] = { bags = { [106] = 7 }, bank = {}, mail = {}, at = 2600, class = "MAGE" } },
-    sends = { ["Frank Bold-Forever-2700-1"] = { to = "Lola Moon-Forever", at = 2700, items = { [106] = 3 } } } },
-  ClaraSyncDB = { key = "0000aaaa0000aaaa", trusted = { ["Frank Bold-Forever"] = true }, mine = { ["Frank Bold-Forever"] = true } },
+  ClaraCraftDB = { chars = { ["Frank Bold-"] = { bags = { [106] = 7 }, bank = {}, mail = {}, at = 2600, class = "MAGE" } },
+    sends = { ["Frank Bold--2700-1"] = { to = "Lola Moon-", at = 2700, items = { [106] = 3 } } } },
+  ClaraSyncDB = { key = "0000aaaa0000aaaa", trusted = { ["Frank Bold-"] = true }, mine = { ["Frank Bold-"] = true } },
 } }
 
 local ns = {}
@@ -58,11 +58,11 @@ check(mdb.recipients["carol cee"] == nil, "removed there after it changed here: 
 check(mdb.recipients["erin eff"] and mdb.recipients["erin eff"].last == 30 and not mdb.recipients["erin eff"].cats.customer, "changed here later: this account's kept")
 check(mdb.recipients["dave dee"].cats.friend and mdb.recipients["dave dee"].cats.bankalt and mdb.recipients["dave dee"].last == 40,
   "from before the sync on both sides: the two put together")
-check(Craft.db.chars["Frank Bold-Forever"] and Craft.db.chars["Frank Bold-Forever"].bags[106] == 7, "the other account's stock")
-check(Craft.Mailed("Lola Moon-Forever", 106) == 3, "and the mail it sent here")
+check(Craft.db.chars["Frank Bold-"] and Craft.db.chars["Frank Bold-"].bags[106] == 7, "the other account's stock")
+check(Craft.Mailed("Lola Moon-", 106) == 3, "and the mail it sent here")
 check(ClaraSyncDB.gen == 1 and ClaraSyncDB.key ~= "0000aaaa0000aaaa" and next(ClaraSyncDB.trusted) == nil,
   "a file's key of an older generation: this account's own new one kept (made again once), no trusted list of before")
-check(Sync.Trusted("Frank Bold-Forever") and ClaraSyncDB.ownChars["Frank Bold-Forever"], "the characters played there: the player's")
+check(Sync.Trusted("Frank Bold-") and ClaraSyncDB.ownChars["Frank Bold-"], "the characters played there: the player's")
 -- (WANJ's file has no gold: an account without gold, the script copies only what exists)
 for _ = 1, 30 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end
 local warned = false
@@ -184,7 +184,7 @@ Deliver({ t = "H", d = {} }, "Frank", "PARTY", "frankkey00000000")
 Run()
 local key
 for _, m in ipairs(Sent(mark)) do if m.msg.t == "K" and m.chatType == "WHISPER" then key = m end end
-check(key and (key.target == "Frank Bold" or key.target == "Frank Bold-Forever") and key.tag == "------", "our key whispered to it")
+check(key and (key.target == "Frank Bold" or key.target == "Frank Bold-") and key.tag == "------", "our key whispered to it")
 Deliver({ t = "K", k = "00000000zzzzzzzz" }, "Frank", "WHISPER", false)
 Run()
 check(ClaraSyncDB.key == "00000000zzzzzzzz", "its key smaller: taken")
@@ -199,12 +199,12 @@ out("== the stock")
 mark = #M.addonSent + 1
 S.bags = { [106] = 1 }
 S.container = nil
-Craft.db.chars["Lola Moon-Forever"].at = 0
+Craft.db.chars["Lola Moon-"].at = 0
 Craft.ScanBags()
 Run()
 check(#Sent(mark) > 0, "a character's stock: sent")
-Deliver({ t = "B", k = "h", e = { { "Lola Moon-Forever", 99999, { bags = { [106] = 999 }, bank = {}, mail = {}, at = 99999 } } } }, "Zed", "CHANNEL")
-check(Craft.db.chars["Lola Moon-Forever"].bags[106] ~= 999, "this character's own stock: never taken from another")
+Deliver({ t = "B", k = "h", e = { { "Lola Moon-", 99999, { bags = { [106] = 999 }, bank = {}, mail = {}, at = 99999 } } } }, "Zed", "CHANNEL")
+check(Craft.db.chars["Lola Moon-"].bags[106] ~= 999, "this character's own stock: never taken from another")
 
 out("== off")
 Sync.SetOn(false)

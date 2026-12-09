@@ -25,7 +25,7 @@ list:SetSize(300, 500); list:SetPoint("TOPLEFT", page, "TOPLEFT", 5, -70)
 page.RecipeList = list
 list.SearchBox = CreateFrame("EditBox", nil, list)
 list.SearchBox:SetSize(200, 20); list.SearchBox:SetPoint("TOPLEFT", list, "TOPLEFT", 10, -5)
-list.ScrollBox = CreateFrame("Frame", nil, list)
+list.ScrollBox = CreateFrame("Frame", nil, list, "WowScrollBoxList") -- (the game's list: a WowScrollBoxList, its callbacks the game's)
 list.ScrollBox:SetSize(280, 440); list.ScrollBox:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -40)
 list.ScrollBox.ScrollToElementData = function(_, data) list.scrolledTo = data.recipeID end
 -- an addon's own list over the game's rows (ForeverRecipes)

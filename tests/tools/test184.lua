@@ -1,5 +1,6 @@
 -- Profession cooldowns: when each is ready again. Under the professions window's "Cooldown remaining: ..." (the recipe
--- shown), a gold line "Ready again: Thu 22:13"; in the Professions micro button's tooltip, after each time left, grey.
+-- shown), a gold line "Ready again: Thu 22:13"; in the Professions micro button's tooltip, after each time left, grey,
+-- orange under 6 hours left, yellow at 2 hours or less.
 -- On this computer's clock: today the hour alone, "tomorrow", a weekday within the week, else the date. The box off:
 -- nothing added.
 local M, S = MOCK, MOCK.state
@@ -52,6 +53,7 @@ M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN"); M.Fire("PLAY
 for _ = 1, 60 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end
 
 out("== when: on this computer's clock")
+M.cvars.timeMgrUseMilitaryTime = "1" -- (the game's clock in 24 hours; its default is 12)
 local function hm(e) local t = date("*t", e) return ("%02d:%02d"):format(t.hour, t.min) end
 local n = date("*t", now)
 local midnight = now - (n.hour * 3600 + n.min * 60 + n.sec)
@@ -66,9 +68,9 @@ local far = midnight + 9 * 86400 + 60
 local ft = date("*t", far)
 check(P.ReadyAt(far) == ("%d/%d 00:01"):format(ft.month, ft.day), "later: its date, " .. tostring(P.ReadyAt(far)))
 check(P.ReadyAt(now - 5) == nil and P.ReadyAt(nil) == nil, "ready already: nothing")
-GetCVar = function(k) if k == "timeMgrUseMilitaryTime" then return "0" end end
+M.cvars.timeMgrUseMilitaryTime = "0"
 check(P.ReadyAt(tomorrow) == "tomorrow 3:12 AM", "the game's clock in 12 hours: " .. tostring(P.ReadyAt(tomorrow)))
-GetCVar = nil
+M.cvars.timeMgrUseMilitaryTime = "1"
 
 out("== the Professions micro button's tooltip")
 local tip = Tip()
@@ -79,6 +81,32 @@ for _, l in ipairs(tip.lines) do if l.l == "Mooncloth" then line = l end end
 local want = P.ReadyAt(now + LEFT)
 check(line and line.r and line.r:find(P.Format(LEFT), 1, true) == 1, "the time left first: " .. tostring(line and line.r))
 check(line and want and line.r:find("|cff9d9d9d" .. want .. "|r", 1, true), "then when it is ready again, grey: " .. tostring(want))
+-- under 6 hours left: orange; 2 hours or less: yellow (the game's colors)
+ORANGE_FONT_COLOR = CreateColor(1, .5, .25)
+YELLOW_FONT_COLOR = CreateColor(1, 1, 0)
+local function Shown(left)
+  spellCd[18560] = { M.now - (4 * 86400 - left), 4 * 86400 }
+  P.Scan()
+  local t = Tip()
+  t:SetOwner(ProfessionMicroButton)
+  P.AddTo(t)
+  for _, l in ipairs(t.lines) do if l.l == "Mooncloth" then return l.r, P.ReadyAt(now + left) end end
+end
+local r, w = Shown(6 * 3600 + 60)
+check(r and w and r:find("|cff9d9d9d" .. w .. "|r", 1, true), "6 hours and 1 minute left: still grey: " .. tostring(r))
+r, w = Shown(5 * 3600 + 9 * 60)
+check(r and w and r:find("|cffff8040" .. w .. "|r", 1, true), "under 6 hours: orange: " .. tostring(r))
+r, w = Shown(6 * 3600 - 1)
+check(r and w and r:find("|cffff8040" .. w .. "|r", 1, true), "6 hours less a second: orange")
+r, w = Shown(2 * 3600 + 60)
+check(r and w and r:find("|cffff8040" .. w .. "|r", 1, true), "2 hours and 1 minute: still orange")
+r, w = Shown(2 * 3600)
+check(r and w and r:find("|cffffff00" .. w .. "|r", 1, true), "2 hours exactly: yellow: " .. tostring(r))
+r, w = Shown(1 * 3600 + 50 * 60)
+check(r and w and r:find("|cffffff00" .. w .. "|r", 1, true), "1 hour 50: yellow: " .. tostring(r))
+check(P.AtColor(10 * 3600) == "ff9d9d9d" and P.AtColor(3 * 3600) == "ffff8040" and P.AtColor(600) == "ffffff00", "the colors by the time left")
+spellCd[18560] = { M.now - (4 * 86400 - LEFT), 4 * 86400 }
+P.Scan()
 
 out("== the professions window: under the game's cooldown line")
 local form = CreateFrame("Frame")

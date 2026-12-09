@@ -14,8 +14,9 @@ FRIENDS_LEVEL_TEMPLATE = "Niveau %d %s"
 local sexOf = { player = 3 }
 function UnitSex(u) return sexOf[u] end
 local unitNames = {}
-local realUnitName, realIsPlayer = UnitName, UnitIsPlayer
+local realUnitName, realUnmodified, realIsPlayer = UnitName, UnitNameUnmodified, UnitIsPlayer
 function UnitName(u) if unitNames[u] then return unitNames[u][1], unitNames[u][2] end return realUnitName(u) end
+function UnitNameUnmodified(u) if unitNames[u] then return unitNames[u][1], unitNames[u][2] end return realUnmodified(u) end
 function UnitIsPlayer(u) if unitNames[u] then return true end return realIsPlayer and realIsPlayer(u) end
 local guids = {}
 function GetPlayerInfoByGUID(g) local x = guids[g] if x then return "Chasseur", "HUNTER", "Elfe", "NightElf", x end end
@@ -26,8 +27,8 @@ S.class = "PRIEST"; S.locale = "frFR"
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints")
 local A = ns.AltFriends
-ns.sv.altFriends = { ["charlotte moon"] = { name = "Charlotte Moon" }, ["bob twink"] = { name = "Bob Twink" },
-  ["lune belle"] = { name = "Lune Belle" } }
+ns.sv.altFriendsBy = { PvE = { gone = {}, list = { ["charlotte moon"] = { name = "Charlotte Moon" }, ["bob twink"] = { name = "Bob Twink" },
+  ["lune belle"] = { name = "Lune Belle" } } } } -- (Clara's list of this world's: PvE, the game's rules)
 local DB = ns.sv
 M.Fire("PLAYER_LOGIN")
 check(type(DB.sexes) == "table" and next(DB.sexes) ~= nil, "this character's sex kept for the account")
@@ -42,14 +43,14 @@ local button = CreateFrame("Button", nil, UIParent)
 button.name = button:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 button.info = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 button.status = button:CreateTexture(nil, "ARTWORK")
-A.DrawRow(button, { buttonType = "claraAlt", alt = ns.sv.altFriends["charlotte moon"] })
+A.DrawRow(button, { buttonType = "claraAlt", alt = ns.sv.altFriendsBy.PvE.list["charlotte moon"] })
 check(button.name._text and button.name._text:find("Niveau 26 Prêtresse", 1, true) ~= nil, "her row: Prêtresse (" .. tostring(button.name._text) .. ")")
 
 out("== our answer to a hello: ours after it")
 M.addonSent = {}
 M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Bob Twink~", "WHISPER", "Bob Twink")
 local sent = Ours()
-check(#sent == 2 and sent[1][2]:find("^I|") and sent[2][2] == "S|3~Lola~Player-1", "I|... then S|3, saying who sends them (" .. #sent .. ")")
+check(#sent == 2 and sent[1][2]:find("^I|") and sent[2][2] == "S|3~Lola Rose~Player-1", "I|... then S|3, saying who sends them (" .. #sent .. ": " .. tostring(sent[2] and sent[2][2]) .. ")")
 
 out("== heard in the chat: the game's word on its sender")
 guids["Player-1-ABC"] = 2

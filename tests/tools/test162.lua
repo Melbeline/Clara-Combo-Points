@@ -6,16 +6,16 @@
 -- talent), else a grey hint; the game's lines after them, kept; not twice; nobody heard: nothing; a member gone from
 -- the group: forgotten. Members by their whole name and GUID: each message says who sends it ("~First Surname~GUID"
 -- at its end), taken only from the group's member of that name and GUID; an older Clara's (without them): not taken.
+-- Shared with every Clara player of the group, not only the player's own accounts (the user: "tous les personnages
+-- avec Clara envoie les données liées à ce module"; with the auction house prices, the exceptions to the own-accounts
+-- rule): Xxjeanne Darkxx, a stranger (no gold tracker, no sync of hers), sends and gets them as Lia Moon does.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
 GetBuildInfo = function() return "1.60.1", "70938", "Nov 13 2026", 16001 end
-RAID_CLASS_COLORS = RAID_CLASS_COLORS or {}
-RAID_CLASS_COLORS.HUNTER = { r = 0.67, g = 0.83, b = 0.45 }
-RAID_CLASS_COLORS.WARLOCK = { r = 0.53, g = 0.53, b = 0.93 }
-RAID_CLASS_COLORS.PRIEST = { r = 1, g = 1, b = 1 }
+-- (the classes' colors: the client's, C_ClassColor)
 function BreakUpLargeNumbers(n)
   local s = tostring(math.floor(n))
   local r = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
@@ -89,6 +89,11 @@ for _ in pairs(F.members) do count = count + 1 end
 check(count == 2, "two members heard (a whisper, ours, an older Clara's, another's name: left out)")
 check(F.members["Player-1-0012"] and F.members["Player-1-0012"].name == "Lia Moon" and F.members["Player-1-0012"].level == 39,
   "a member kept by GUID, under her whole name")
+check(not (ns.Sync and ns.Sync.Trusted and ns.Sync.Trusted("Xxjeanne Darkxx-", "Player-1-0011")) and F.members["Player-1-0011"]
+  and F.members["Player-1-0011"].level == 41, "a stranger's (not one of the player's accounts): heard, as any Clara player's")
+local toGroup = true
+for _, m in ipairs(sent) do if m.channel ~= "PARTY" then toGroup = false end end
+check(toGroup and #sent >= 2, "ours to the whole group, the stranger in it too (never anywhere else)")
 before = #sent
 x, from = From("H", "party2")
 F.Heard(x, "PARTY", from)
@@ -153,7 +158,7 @@ check(l2:find("Elle Woods", 1, true) and l2:find("|cffaad372", 1, true) and l2:f
 local l3, r3 = L_(3)
 check(l3:find("Rested", 1, true) and r3 == "30,806 (34%)", "your rested: " .. tostring(r3))
 local l4, r4 = L_(4)
-check(l4:find("Xxjeanne Darkxx", 1, true) and l4:find("|cff8787ed", 1, true) and r4 == "50,000 / 94,300 (54%)", "Xxjeanne: the warlock's purple: " .. tostring(l4) .. " | " .. tostring(r4))
+check(l4:find("Xxjeanne Darkxx", 1, true) and l4:find("|cff8788ee", 1, true) and r4 == "50,000 / 94,300 (54%)", "Xxjeanne: the warlock's purple: " .. tostring(l4) .. " | " .. tostring(r4))
 local _, r5 = L_(5)
 check(r5 == "24,000 (25%)", "her rested: " .. tostring(r5))
 local l6, r6 = L_(6)

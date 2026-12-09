@@ -30,7 +30,10 @@ function tip:AddLine(t)
   Cell("Left", #self._lines):SetText(tostring(t))
 end
 local postCalls = {}
-TooltipDataProcessor = { AllTypes = "ALL", AddTooltipPostCall = function(kind, fn) table.insert(postCalls, fn) end }
+local allTypeCalls = 0 -- (idTip's: one for every kind; the other modules' are for one kind each)
+TooltipDataProcessor = { AllTypes = "ALL", AddTooltipPostCall = function(kind, fn)
+  table.insert(postCalls, fn); if kind == "ALL" then allTypeCalls = allTypeCalls + 1 end
+end }
 local dataId -- (the id the game's aura tooltip data carries: nil as WoW Forever's)
 local function Process(data)
   for i = 1, #tip._lines do Cell("Left", i):SetText(nil); Cell("Right", i):SetText(nil) end
@@ -71,7 +74,7 @@ local function Has(line) for _, l in ipairs(tip._lines) do if l == line then ret
 local function Count(prefix) local n = 0 for _, l in ipairs(tip._lines) do if l:find(prefix, 1, true) == 1 then n = n + 1 end end return n end
 
 out("== a buff on the buff bar: its SpellID, though the aura tooltip data carries none (as WoW Forever's)")
-check(ns:QolRuns("idtip") and #postCalls == 1, "idTip runs, its post call registered (ProcessInfo)")
+check(ns:QolRuns("idtip") and allTypeCalls == 1, "idTip runs, its post call registered (ProcessInfo)")
 tip:SetUnitAuraByAuraInstanceID("player", 41)
 check(Has("SpellID\t9885") and Has("IconID\t136078"), "Mark of the Wild: SpellID 9885, IconID (" .. table.concat(tip._lines, " | ") .. ")")
 tip:SetUnitBuffByAuraInstanceID("player", 41, "HELPFUL")

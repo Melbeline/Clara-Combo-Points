@@ -20,6 +20,8 @@ ChatFrameChannelButton = CreateFrame("Button", "ChatFrameChannelButton", UIParen
 ChatFrameChannelButton:SetSize(27, 26)
 local ns = {}
 S.class = "PRIEST"; S.locale = "enUS"
+-- (not in a voice channel: the game hides its voice buttons beside the chat, its mixin's code, which the mock does not run)
+ChatFrameToggleVoiceDeafenButton:Hide(); ChatFrameToggleVoiceMuteButton:Hide()
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
 if not ns.ChatFilterFilter then out("(no chat blacklist in this version)"); out(""); out("0 failure(s)"); return end

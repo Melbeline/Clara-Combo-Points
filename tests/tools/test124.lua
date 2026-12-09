@@ -36,6 +36,7 @@ local function Run(LC, saved, setup)
   env.GetServerTime = function() return 1000 end
   env.FCF_IsChatWindowIndexActive = function(i) return i <= 2 end
   env.ChatFrame1, env.ChatFrame2, env.NUM_CHAT_WINDOWS = Window(), Window(500), 2
+  env.ScrollingMessageFrameMixin = { AddMessage = env.ChatFrame1.AddMessage } -- (the game's: what a window's AddMessage is)
   env.CreateFrame = function() return { RegisterEvent = function() end, SetScript = function(_, _, fn) handlers[#handlers + 1] = fn end } end
   env.hooksecurefunc = function() end
   env.FCF_OpenTemporaryWindow = function() end

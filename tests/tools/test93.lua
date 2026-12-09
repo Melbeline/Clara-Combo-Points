@@ -95,7 +95,7 @@ M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
 local A = ns.AltFriends
 local page, charBox, charAccept = A.addPage, A.charBox, A.charAccept
 local function Point(r) return r._points and r._points[1] or {} end
-local function Listed(name) return (ns.sv.altFriends or {})[name:lower()] ~= nil end
+local function Listed(name) return ns.AltFriends.List()[name:lower()] ~= nil end -- (this world's list: altFriendsBy)
 local function Said(pat) local n = 0 for _, l in ipairs(M.chat) do if l:find(pat, 1, true) then n = n + 1 end end return n end
 local function Type(e, text) M.Type(e, text) end
 local function Press(e, script) local fn = e:GetScript(script) if fn then fn(e) end end

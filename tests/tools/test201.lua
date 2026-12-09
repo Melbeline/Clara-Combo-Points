@@ -110,7 +110,6 @@ Drain()
 check(C.db.chars["Elle Woods-Forever"].view.s[5] == "item:2589::::::::40;9", "read")
 M.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 67)
 out("== an account banker, this character's bank not viewable there: what was kept stays")
-Enum.BankType = Enum.BankType or { Character = 0, Account = 2 }
 C_Bank = C_Bank or {}
 local oldCan = C_Bank.CanViewBank
 C_Bank.CanViewBank = function(kind) return kind ~= Enum.BankType.Character end

@@ -8,7 +8,6 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
-GetBuildInfo = function() return "1.60.1", "70959", "Nov 17 2026", 16001 end
 ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesitdie = false, enhancedraidframes = false, buyemall = false,
   leatrix = false, nodesight = false, wst = false, dynamiccam = false, dialogkey = false, xtolevel = false, minimapdrawer = false,
   mail = false, classicui = false, tullarange = false, names = false, tooltipanchor = false, idtip = false, soloraidframe = false,
@@ -36,7 +35,6 @@ UnitNameUnmodified = function(u) local r = Resolve(u) local x = r and units[r] i
 UnitIsPlayer = function(u) local r = Resolve(u) return r and units[r] and units[r].player or false end
 UnitClassBase = function(u) local r = Resolve(u) return r and units[r] and units[r].class end
 UnitReaction = function(u) local r = Resolve(u) return r and units[r] and units[r].reaction or 4 end
-RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 }, PRIEST = { r = 1, g = 1, b = 1 }, ROGUE = { r = 1, g = 0.96, b = 0.41 } }
 FACTION_BAR_COLORS = { [2] = { r = 1, g = 0, b = 0 }, [4] = { r = 1, g = 1, b = 0 } }
 local inGroup = 3
 GetNumGroupMembers = function() return inGroup end
@@ -56,7 +54,6 @@ function GameTooltip:SetOwner() end
 function GameTooltip:SetText() end
 function GameTooltip:Hide() shownTip = false end
 local postCalls = {}
-Enum.TooltipDataType = Enum.TooltipDataType or { Unit = 2 }
 TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) postCalls[#postCalls + 1] = fn end }
 
 local ns = {}
@@ -77,7 +74,7 @@ local text = Plain(Texts())
 check(text:find("Targeting: <<YOU>>", 1, true) ~= nil, "Targeting: <<YOU>> (" .. text .. ")")
 check(Texts():find("|cffff4400<<YOU>>", 1, true) ~= nil, "<<YOU>> stands out (red)")
 check(text:find("Targeted by (1): Elle Durand", 1, true) ~= nil, "Targeted by (1): Elle Durand (her surname too)")
-check(Texts():find("|cff40c7ebElle", 1, true) ~= nil, "Elle in her class color")
+check(Texts():find("|cff3fc7ebElle", 1, true) ~= nil, "Elle in her class color")
 check(not text:find("Piou", 1, true) and not text:find("Lola", 1, true), "Piou (on nothing) and you left out")
 
 out("== kept up to date while it shows: the boar turns to Elle, Piou takes it")

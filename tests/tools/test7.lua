@@ -66,7 +66,14 @@ check(near(c[1], .663) and c[2] == 0 and c[3] == 0, "rage bar color sampled from
 S.rage = 64; M.Fire("UNIT_POWER_FREQUENT", "player", "RAGE")
 check(M.reveal(power._value) == 64 and power._max == 100, "rage 64 / 100")
 local registered = {}
-for f in pairs(M.eventFrames) do for e in pairs(f._events or {}) do registered[e] = true end end
+-- (the HUD's own: the frames of Clara's core files; a module's, ClassicUI's unit frames in the edition with it, have
+-- their own reasons for UNIT_HEALTH)
+local function core(f)
+  local fn = f._scripts and f._scripts.OnEvent
+  local src = type(fn) == "function" and debug.getinfo(fn, "S").source or ""
+  return not src:find("Modules\\", 1, true)
+end
+for f in pairs(M.eventFrames) do for e in pairs(f._events or {}) do if e ~= "UNIT_HEALTH" or core(f) then registered[e] = true end end end
 check(registered.UNIT_AURA and registered.CURRENT_SPELL_CAST_CHANGED and registered.UNIT_SPELLCAST_START and not registered.UNIT_HEALTH,
   "warrior events: auras, queued attacks, casts; no combo point events")
 check(ns:GetProfileName() == "Guerrier" and ns.db == ClaraComboPointsDB.profiles.WARRIOR, "warrior profile in use")

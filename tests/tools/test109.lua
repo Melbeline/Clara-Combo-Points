@@ -9,11 +9,10 @@ do local f = io.open(ADDON_DIR .. "/Modules/LeatrixPlus/Leatrix_Plus.lua", "rb")
   f:close() end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
-GetBuildInfo = function() return "1.60.1", "70938", "Nov 13 2026", 16001 end
+-- (Clara's list of this world's, the game's rules telling it: PvE)
 ClaraComboPointsDB = { qol = setmetatable({}, { __index = function() return false end }),
-  altFriends = { ["charlotte moon"] = { name = "Charlotte Moon" }, ["lune stone"] = { name = "Lune Stone" } } }
-Constants = Constants or {}
-Constants.CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " ", CHARACTERNAME_REALMNAME_SEPARATOR = "-" }
+  altFriendsBy = { PvE = { list = { ["charlotte moon"] = { name = "Charlotte Moon" }, ["lune stone"] = { name = "Lune Stone" } },
+    gone = {} } } }
 function UnitNameUnmodified(u) if u == "player" then return "Clara", "Moon" end end
 S.class = "ROGUE"; S.locale = "enUS"
 local ns = {}
@@ -21,8 +20,8 @@ M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN"); M.Fire("PLAYER_ENTERING_WORLD")
 -- the gold tracker: this account's characters and another account's (the sync), first name and surname apart
 ns.Money = ns.Money or {}
-ns.Money.db = { chars = { ["Melbeline-Forever"] = { n = "Melbeline", s = "Moon" },
-  ["Elle-Forever"] = { n = "Elle Woods", s = "Woods" }, ["Solo-Forever"] = { n = "Solo" } } }
+ns.Money.db = { chars = { ["Melbeline Moon-"] = { n = "Melbeline", s = "Moon" },
+  ["Elle Woods-"] = { n = "Elle Woods", s = "Woods" }, ["Solo-"] = { n = "Solo" } } }
 local IsAlt = ns.AltFriends.IsAlt
 out("== by first name and surname")
 check(IsAlt("Charlotte Moon"), "in Clara's list: Charlotte Moon")

@@ -126,6 +126,8 @@ GetComboPoints = gcp
 print("== options")
 SlashCmdList.CLARACOMBOPOINTS("")
 local panel = ClaraComboPointsOptions
+-- (a frame of Clara's options window: the other modules' option pages, made with the game's, are shown too)
+local function inPanel(f) local p = f:GetParent() while p do if p == panel then return true end p = p:GetParent() end return false end
 check(panel and panel:IsShown(), "/cl opens the options")
 check(ns.preview == true and cells()[5] == 5, "preview shows 5 points while options are open")
 -- click every button once (except reset-all which needs two clicks)
@@ -137,7 +139,7 @@ local okAll, errAll = pcall(function()
   for _, tab in ipairs(pageButtons) do
     tab:Click()
     for _, f in ipairs(M.frames) do
-      if f._kind == "Button" and f:IsVisible() and f ~= panel and f._scripts and f._scripts.OnClick then
+      if f._kind == "Button" and f:IsVisible() and inPanel(f) and f._scripts and f._scripts.OnClick then
         local skip = f == panel.CloseButton or f.page
         if not skip then f:Click(); clicked = clicked + 1 end
         if ColorPickerFrame:IsShown() then M.PickerCancel() end
@@ -146,7 +148,7 @@ local okAll, errAll = pcall(function()
   end
 end)
 pageButtons[1]:Click()
-for _, f in ipairs(M.frames) do if f.class == "ROGUE" then f:Click() end end -- back on the rogue tab
+for _, f in ipairs(M.frames) do if f.class == "ROGUE" and f._kind == "Button" and inPanel(f) then f:Click() end end -- back on the rogue tab
 check(ns.profileClass == "ROGUE", "rogue tab selected again")
 check(okAll, "clicked " .. clicked .. " buttons without error " .. tostring(errAll))
 -- reset to known state
@@ -164,7 +166,7 @@ ns:SetScalePercent(100)
 M.SetStaleAlpha(0.1)
 local function visibleSwatches()
   local t = {}
-  for _, f in ipairs(M.frames) do if f._kind == "Button" and f._w == 34 and f:IsVisible() then t[#t + 1] = f end end
+  for _, f in ipairs(M.frames) do if f._kind == "Button" and f._w == 34 and f:IsVisible() and inPanel(f) then t[#t + 1] = f end end
   return t
 end
 local function barRow(key) -- a bar in the Bars page's list
@@ -201,7 +203,7 @@ check(ns.db.colors.energy.g == 1 and ns.db.colors.energy.r == 0 and energyBar._b
 -- sliders
 pageButtons[1]:Click()
 local sliders = {}
-for _, f in ipairs(M.frames) do if f._kind == "Slider" and f:IsVisible() and f:GetParent() ~= ClaraComboPointsOptions then sliders[#sliders + 1] = f end end
+for _, f in ipairs(M.frames) do if f._kind == "Slider" and f:IsVisible() and inPanel(f) and f:GetParent() ~= ClaraComboPointsOptions then sliders[#sliders + 1] = f end end
 check(#sliders == 7, "general page: 7 sliders (scale, global, 2 out of combat, text size, value text and background opacities): " .. #sliders)
 sliders[1]:SetValue(150); check(ns.db.scale == 1.5, "scale slider 150 %")
 sliders[1].box:SetText("450"); sliders[1].box._scripts.OnEnterPressed(sliders[1].box)
@@ -214,7 +216,7 @@ check(cp2Slider:IsVisible(), "cell 2's opacity slider shown with the combo point
 cp2Slider:SetValue(25); check(ns.db.colors.cp2.a == 0.25 and bars[2]._barcolor[4] == 0.25, "cell 2 opacity 25 % on its own")
 -- default colours: those of the bar picked only; all the bars: their sizes and every colour
 local function visibleButton(text)
-  for _, f in ipairs(M.frames) do if f._kind == "Button" and f:IsVisible() and f:GetText() == text then return f end end
+  for _, f in ipairs(M.frames) do if f._kind == "Button" and f:IsVisible() and inPanel(f) and f:GetText() == text then return f end end
 end
 local energyDefault = ns.defaults.colors.energy
 barRow("power"):Click()
@@ -228,13 +230,13 @@ check(ns.db.colors.cp2.a == 1 and bars[2]._barcolor[4] == 1 and ns.db.bars.power
   and ns.db.bars.combo.height == ns.defaults.bars.combo.height, "all bars to default: sizes and every colour")
 pageButtons[1]:Click()
 local sizeSlider
-for _, f in ipairs(M.frames) do if f._kind == "Slider" and f:IsVisible() and f._min == 6 and f._max == 40 then sizeSlider = f end end
+for _, f in ipairs(M.frames) do if f._kind == "Slider" and f:IsVisible() and inPanel(f) and f._min == 6 and f._max == 40 then sizeSlider = f end end
 sizeSlider:SetValue(30); check(ns.db.fontSize == 30 and select(2, energyText:GetFont()) == 30, "font size 30")
 
 -- fonts: a dropdown, the game's menu listing every font, each name drawn in its own font
 local fontButton
 for _, f in ipairs(M.frames) do
-  if f._kind == "Button" and f:IsVisible() and f.text and f.Refresh and f.text._text == ns.db.font then fontButton = f end
+  if f._kind == "Button" and f:IsVisible() and inPanel(f) and f.text and f.Refresh and f.text._text == ns.db.font then fontButton = f end
 end
 check(fontButton ~= nil, "font dropdown shows the font in use")
 M.Press(fontButton)

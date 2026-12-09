@@ -10,7 +10,6 @@ C_Club = { AddClubStreamChatChannel = function() end,
   SetClubPresenceSubscription = function(id) subscribed[#subscribed + 1] = id end,
   GetClubInfo = function(id) if id == "77" then return { name = "Les Lunes", clubType = 1 } end return { name = "Guilde", clubType = 2 } end }
 Enum = Enum or {}
-Enum.ClubType = { BattleNet = 0, Character = 1, Guild = 2, Other = 3 }
 CommunitiesFrame = CreateFrame("Frame", "CommunitiesFrame", UIParent)
 function CommunitiesFrame:OnClubSelected(clubId) self.selectedClubId = clubId end
 S.class = "ROGUE"; S.locale = "enUS"

@@ -7,15 +7,14 @@ local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c th
 HUD_EDIT_MODE_MENU = "Edit Mode"
 local callbacks = {}
 local lists = {}
-Menu = { ModifyMenu = function(tag, fn)
+-- the game's Menu and MenuUtil, with the calls the test watches made its own
+Menu.ModifyMenu = function(tag, fn)
   lists[tag] = lists[tag] or {}
   table.insert(lists[tag], fn)
   callbacks[tag] = function(...) for _, f in ipairs(lists[tag]) do f(...) end end
-end }
-MenuUtil = {
-  GetElementText = function(d) return d.text end,
-  CreateButton = function(text, fn) return { text = text, fn = fn } end,
-}
+end
+MenuUtil.GetElementText = function(d) return d.text end
+MenuUtil.CreateButton = function(text, fn) return { text = text, fn = fn } end
 local reloads = 0
 C_UI = { Reload = function() reloads = reloads + 1 end }
 local function Root(texts)

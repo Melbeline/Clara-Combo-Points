@@ -4,7 +4,10 @@
 -- screen: "You have invited Hope Lazarus", "Looting set to Free for All", then "Hope Lazarus joins the party" and Group
 -- Loot again). A player not known yet joins while Free for All is on: it stays on while they are asked (no run to the
 -- loot for a Clara player); no answer in their few seconds: Group Loot. Each Clara says "here" to the group as it joins, and answers another's once. A loot method the leader
--- chose (Master Looter) is never changed; not the leader: nothing done.
+-- chose (Master Looter) is never changed; not the leader: nothing done. A loot method changed by hand after that (the
+-- user: "si je décide de changer manuellement les règles de butin après que l'addon ait auto pass en ffa, cela doit
+-- respecter mon changement"): Clara changes it no more in this group, whoever comes or goes, kept through a reload;
+-- only once out of any group, a new group is Clara's again. Another Clara's change (its word heard): not by hand.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -40,10 +43,11 @@ function GetUnitName(u) return UnitName(u) end
 function IsInGroup(category) if category == 2 then return false end return S.group == "party" or S.group == "raid" end
 local method = 3
 Enum = Enum or {}
-Enum.LootMethod = { Freeforall = 0, Roundrobin = 1, Masterlooter = 2, Group = 3, Needbeforegreed = 4, Personal = 5 }
 C_PartyInfo = C_PartyInfo or {}
 C_PartyInfo.GetLootMethod = function() return method end
-C_PartyInfo.SetLootMethod = function(m) method = m end
+-- (the game tells the group each change: PARTY_LOOT_METHOD_CHANGED)
+local function Change(m) method = m; M.Fire("PARTY_LOOT_METHOD_CHANGED") end
+C_PartyInfo.SetLootMethod = function(m) Change(m) end
 -- this account's gold tracker: Lola's alt Kim
 ClaraMoneyDB = { me = "acc1", accounts = { acc1 = { n = "ICKSTU", at = 1 } }, chars = {
   ["Kim Rose-Forever"] = { n = "Kim", s = "Rose", r = "Forever", c = "MAGE", l = 20, m = 1, a = "acc1", at = 1, g = "Player-1-00000K1M" } } }
@@ -166,6 +170,62 @@ Hear("Ana-Forever", "C"); Run() -- (Ana, back in the group, heard again)
 check(method == 3, "a Clara heard, not the leader: still nothing")
 check(ns:LootFFAReport():find("Ana Belle", 1, true) ~= nil and ns:LootFFAReport():find("Bob Stone has no Clara", 1, true) ~= nil,
   "/cl souris: who was heard, what was done and why: " .. ns:LootFFAReport())
+
+out("== Free for All set by Clara, then changed by hand: left as the player chose until a new group")
+S.group = nil; members = {}; leader = true; method = 3
+M.Fire("GROUP_ROSTER_UPDATE")
+check(not F.manual, "out of any group: nothing changed by hand")
+S.group = "party"; members = { "Kim", "Ana" }
+M.Fire("GROUP_ROSTER_UPDATE"); Run()
+Change(4); Change(3) -- (the game setting the new group up: not by hand)
+Hear("Ana-Forever", "H"); Wait(4)
+check(method == 0 and F.set and not F.manual, "a new group, Kim and Ana (the game's own changes as it sets it up): Free for All by Clara")
+local told = false
+for _, m in ipairs(M.addonSent) do if m[1] == "ClaraLoot" and m[2]:match("^S0~Lola Elle~") then told = true end end
+check(told, "Clara told the group it set it (an unseen word)")
+Wait(3)
+check(not F.manual, "Clara's own change: not by hand")
+Change(3) -- (the player: Group Loot, through the game's menu)
+Wait(3)
+check(F.manual and method == 3, "changed by hand to Group Loot: kept")
+Wait(10)
+check(method == 3, "ten seconds on: still Group Loot")
+members = { "Kim", "Ana", "Zed" }
+M.Fire("GROUP_ROSTER_UPDATE"); Hear("Zed-Forever", "H"); Wait(6)
+members = { "Kim", "Ana" }
+M.Fire("GROUP_ROSTER_UPDATE"); Wait(6)
+check(method == 3, "a Clara player came and left: still Group Loot")
+local key = UnitGUID("player")
+check(type(ClaraComboPointsDB.lootManual) == "table" and ClaraComboPointsDB.lootManual[key] == true, "kept for this character through a reload or relog")
+Change(0) -- (the player again: Free for All)
+members = { "Kim", "Ana", "Bob" }
+M.Fire("GROUP_ROSTER_UPDATE"); Wait(8)
+check(method == 0, "Free for All by hand, Bob without Clara joins: Free for All kept (the player's choice)")
+check(ns:LootFFAReport():find("changed by hand true", 1, true) ~= nil, "/cl souris says it")
+
+out("== out of any group, then a new group: Clara's again")
+S.group = nil; members = {}; method = 3
+M.Fire("GROUP_ROSTER_UPDATE")
+check(not F.manual and ClaraComboPointsDB.lootManual == nil, "ungrouped: the change by hand forgotten")
+S.group = "party"; members = { "Kim", "Ana" }
+M.Fire("GROUP_ROSTER_UPDATE"); Run()
+Hear("Ana-Forever", "H"); Wait(4)
+check(method == 0 and not F.manual, "the new group: Free for All by Clara again")
+
+out("== another Clara (the leader) changes it: not by hand")
+leader = false
+Hear("Ana-Forever", "S3"); Change(3); Wait(3)
+check(not F.manual, "her word first, then the change: hers")
+Change(0); Hear("Ana-Forever", "S0"); Wait(3)
+check(not F.manual, "the change first, her word a moment after: hers")
+Change(3); Wait(3)
+check(F.manual, "a change no Clara spoke of: by hand")
+leader = true
+members = { "Kim", "Ana" }
+M.Fire("GROUP_ROSTER_UPDATE"); Wait(6)
+check(method == 3, "the lead back: the change by hand kept")
+S.group = nil; members = {}
+M.Fire("GROUP_ROSTER_UPDATE")
 
 out("")
 out(fails .. " failure(s)")

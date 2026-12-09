@@ -127,13 +127,13 @@ local waypoint, tracked
 C_Map = { CanSetUserWaypointOnMap = function(id) return id == 1429 end, SetUserWaypoint = function(p) waypoint = p end,
   ClearUserWaypoint = function() waypoint = nil end }
 C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) tracked = on end }
-UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
+-- (UiMapPoint: the client's, { uiMapID, position = a Vector2D })
 M.Fire("ADDON_LOADED", "Blizzard_WorldMap")
 local up = WorldMapFrame.ScrollContainer:GetScript("OnMouseUp")
 up(WorldMapFrame.ScrollContainer, "LeftButton")
 check(waypoint == nil, "a left click: the game's own")
 up(WorldMapFrame.ScrollContainer, "MiddleButton")
-check(waypoint and waypoint.map == 1429 and waypoint.x == .4 and waypoint.y == .6 and tracked == true, "a middle click: the game's pin there, tracked")
+check(waypoint and waypoint.uiMapID == 1429 and waypoint.position.x == .4 and waypoint.position.y == .6 and tracked == true, "a middle click: the game's pin there, tracked")
 pins[1] = { IsMouseOver = function() return true end }
 check(pinHandler and pinHandler(WorldMapFrame, 1, "MiddleButton") == true, "a middle click on a pin: ours")
 check(waypoint == nil and tracked == false, "on the map pin itself: taken off")
@@ -147,7 +147,7 @@ up(WorldMapFrame.ScrollContainer, "MiddleButton")
 check(waypoint == nil and (said[#said] or ""):find("once the fight is over", 1, true), "in a fight: no pin yet (the game refuses it), said")
 S.inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED")
-check(waypoint and waypoint.map == 1429 and tracked == true, "the fight over: the pin put there")
+check(waypoint and waypoint.uiMapID == 1429 and tracked == true, "the fight over: the pin put there")
 C_Map.ClearUserWaypoint(); tracked = false
 M.Fire("PLAYER_REGEN_ENABLED")
 check(waypoint == nil, "once")

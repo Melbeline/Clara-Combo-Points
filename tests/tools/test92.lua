@@ -6,9 +6,8 @@ local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
 local registered
-local button = CreateFrame("Button", "TestTrackingButton", UIParent)
+local button = MinimapCluster.Tracking.Button -- the game's tracking button
 function button:RegisterForMouse(...) registered = { ... } end
-MinimapCluster = { Tracking = { Button = button } }
 local tracking = {
   { name = "Find Herbs", type = "spell", active = false },
   { name = "Track Beasts", type = "spell", active = true },

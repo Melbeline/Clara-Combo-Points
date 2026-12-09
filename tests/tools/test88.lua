@@ -7,7 +7,6 @@ local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
 Enum = Enum or {}
-Enum.LFGRole = { Tank = 0, Healer = 1, Damage = 2 }
 local role, sets, canPick, available = "NONE", {}, true, { true, true, true }
 function UnitGroupRolesAssigned(unit) return unit == "player" and role or "NONE" end
 function UnitSetRole(unit, r) sets[#sets + 1] = r if unit == "player" then role = r or "NONE" end return true end

@@ -40,11 +40,6 @@ local function Names(p)
   end
   return table.concat(t, ", ")
 end
-ScrollBoxListMixin = { Event = { OnInitializedFrame = "OnInitializedFrame", OnReleasedFrame = "OnReleasedFrame" } }
-Enum.BattleNetFriendLevel = { Title = 2 }
-Enum.RafLinkType = { None = 0 }
-BNET_CLIENT_WOW = "WoW"; WOW_PROJECT_CAMELOT = 18; WOW_PROJECT_ID = WOW_PROJECT_CAMELOT -- (WoW Forever's project: Blizzard_ProjectConstants/Camelot)
-RAID_CLASS_COLORS.MAGE = { r = 0.25, g = 0.78, b = 0.92 }
 
 -- The game's friends page: it builds its list (its Battle.net friends) and lays it out
 local bnet = { { "Ekiss", true }, { "Nadkov", true }, { "Akabounet", false }, { "Rorg", false } }
@@ -82,9 +77,14 @@ end
 local provider = nil
 local registered = 0
 function box:RegisterCallback() registered = registered + 1 end
+-- (the game's card drawing: FriendsListSocialCardMixin:RefreshFriendNameDisplayText, FriendsListUtil.BuildFriendNameDisplayText:
+-- the name in the color of its friend's kind, a title friend's white, a Battle.net friend's blue, an offline one's grey)
 FriendsListSocialCardMixin = { Initialize = function(f, n)
-  f.drawn = n:GetData().accountInfo
-  f.FriendName:SetText(f.drawn.accountName)
+  local info = n:GetData().accountInfo
+  f.drawn = info
+  local color = info.gameAccountInfo.isOnline and (info.friendLevel == Enum.BattleNetFriendLevel.Title and HIGHLIGHT_FONT_COLOR
+    or FRIENDS_BNET_NAME_COLOR) or FRIENDS_GRAY_COLOR
+  f.FriendName:SetText(color:WrapTextInColorCode(info.accountName))
 end }
 function box:GetDataProvider() return provider end
 function view:Refresh()
@@ -111,7 +111,7 @@ S.class = "PRIEST"; S.locale = "enUS"
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints")
 local A = ns.AltFriends
-ns.sv.altFriends = { ["elle woods"] = { name = "Elle Woods" }, ["rose thorn"] = { name = "Rose Thorn", seen = 1000 } }
+ns.sv.altFriendsBy = { PvE = { gone = {}, list = { ["elle woods"] = { name = "Elle Woods" }, ["rose thorn"] = { name = "Rose Thorn", seen = 1000 } } } } -- (Clara's list of this world's: PvE, the game's rules)
 M.Fire("PLAYER_LOGIN")
 check(registered == 0, "nothing registered on the game's list (its card drawing hooked instead)")
 check(A.panel == nil and _G.ClaraFriendsPanel == nil, "no window of ours")
@@ -126,7 +126,7 @@ for _, n in ipairs(Flat(provider)) do if n.data.claraAlt and n.data.claraAlt.nam
 local info = elle.data.accountInfo
 check(info.gameAccountInfo.isOnline and info.gameAccountInfo.characterLevel == 42 and info.gameAccountInfo.areaName == "Stranglethorn Vale",
   "Elle's card: online, level 42, her zone")
-check(info.accountName == "|cff40c7ebElle Woods|r, Level 42 MAGE", "all on the top line, her name in her class's color (" .. tostring(info.accountName) .. ")")
+check(info.accountName == "|cff3fc7ebElle Woods|r, Level 42 MAGE", "all on the top line, her name in her class's color (" .. tostring(info.accountName) .. ")")
 check(info.gameAccountInfo.characterName == nil, "no character line (the name not twice)")
 local rose
 for _, n in ipairs(Flat(provider)) do if n.data.claraAlt and n.data.claraAlt.name == "Rose Thorn" then rose = n end end
@@ -189,7 +189,7 @@ first = FirstButton()
 check(first and first.text == (PARTY_INVITE or INVITE or "Invite"), "the leader: Invite")
 M.menu:Close()
 S.group = nil
-check(frame.FriendName._text == "|cff40c7ebElle Woods|r, Level 42 MAGE", "online: one line, her name in her class's color (" .. tostring(frame.FriendName._text) .. ")")
+check(frame.FriendName._text == "|cffffffff|cff3fc7ebElle Woods|r, Level 42 MAGE|r", "online: one line, her name in her class's color (" .. tostring(frame.FriendName._text) .. ")")
 local akabounet
 for _, n in ipairs(Flat(provider)) do if n.data.accountInfo and n.data.accountInfo.accountName == "Akabounet" then akabounet = n end end
 local other = Card(akabounet, CreateFrame("Button", nil, box))
@@ -203,7 +203,7 @@ local before = provider
 M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|43|MAGE|Duskwood~Elle Woods~", "WHISPER", "Elle Woods")
 A.SocialRefresh()
 check(provider == before and Names(provider) == "[Characters online (1)], *Elle Woods, [Friends List], Ekiss, Nadkov, Akabounet, Rorg, [Characters offline (1)], *Rose Thorn", "the same list (in place)")
-check(frame.FriendName._text == "|cff40c7ebElle Woods|r, Level 43 MAGE", "her card's text drawn again in place (" .. tostring(frame.FriendName._text) .. ")")
+check(frame.FriendName._text == "|cffffffff|cff3fc7ebElle Woods|r, Level 43 MAGE|r", "her card's text drawn again in place (" .. tostring(frame.FriendName._text) .. ")")
 M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!~Elle Woods~", "WHISPER", "Elle Woods")
 A.SocialRefresh()
 check(Names(provider) == "[Friends List], Ekiss, Nadkov, Akabounet, Rorg, [Characters offline (2)], *Elle Woods, *Rose Thorn", "gone offline: in the offline section at once (" .. Names(provider) .. ")")

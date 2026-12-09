@@ -7,11 +7,10 @@ local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
-GetBuildInfo = function() return "1.60.1", "70000", "Oct 1 2026", 16001 end
 ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesitdie = false, enhancedraidframes = false, buyemall = false, leatrix = false, nodesight = false, wst = false, dynamiccam = false,
   dialogkey = false, xtolevel = false, minimapdrawer = false, classicui = false, tullarange = false, names = false,
   tooltipanchor = false, mail = false, reverseengineering = false } }
-local info = { ["Player-1-0001"] = { "Druid", "DRUID", "Night Elf", "NightElf", 3, "Lia", "Forever", 40 } }
+local info = { ["Player-1-0001"] = { "Druid", "DRUID", "Night Elf", "NightElf", 3, "Lia", "", 40 } }
 function GetPlayerInfoByGUID(guid) local t = info[guid] if t then return unpack(t, 1, 8) end end
 local ns = {}
 S.class = "DRUID"; S.locale = "enUS"
@@ -23,7 +22,7 @@ local entry
 local win = { GetFont = function() return "font", 14 end, dirty = 0 }
 function win:MarkDisplayDirty() self.dirty = self.dirty + 1 end
 win.historyBuffer = { GetEntryAtIndex = function(_, i) return i == 1 and entry or nil end }
-local args = { "lf tank", "Lia-Forever", "", "", "", "", 0, 4, "", 0, 12, "Player-1-0001" }
+local args = { "lf tank", "Lia", "", "", "", "", 0, 4, "", 0, 12, "Player-1-0001" }
 local function Show(line, event, a)
   entry = { message = line, extraData = { 1, 2, 3, event, a or args } }
   ns.ChatLookAfter(win, line, 1, 1, 1, 1, 2, 3, event, a or args)
@@ -34,16 +33,16 @@ out("== by default: the number alone")
 local sw
 for _, x in ipairs(ns.qolSwitches.chatlook) do if x.label == "CL_CHANNEL" then sw = x end end
 check(sw and sw.get(), "its box, on by default")
-local TRADE = "|Hchannel:channel:4|h[4. Trade - French 43]|h |Hplayer:Lia-Forever:12:CHANNEL:4|h[Lia Moon]|h: lf tank"
+local TRADE = "|Hchannel:channel:4|h[4. Trade - French 43]|h |Hplayer:Lia:12:CHANNEL:4|h[Lia Moon]|h: lf tank"
 local o = Show(TRADE, "CHAT_MSG_CHANNEL")
 check(o:find("|Hchannel:channel:4|h[4]|h ", 1, true) == 1 and not o:find("Trade", 1, true), "[4]: " .. o)
-check(o:find("|Hplayer:Lia-Forever:12:CHANNEL:4|h[Lia Moon]|h", 1, true) ~= nil, "the rest of the line kept")
-local GEN = "[19:46:37] |Hchannel:channel:1|h[1. General - Elwynn Forest]|h |Hplayer:Bob-Forever:13:CHANNEL:1|h[Bob]|h: hi"
-local o2 = Show(GEN, "CHAT_MSG_CHANNEL", { "hi", "Bob-Forever", "", "", "", "", 0, 1, "", 0, 13, "nope" })
-check(o2 == "[19:46:37] |Hchannel:channel:1|h[1]|h |Hplayer:Bob-Forever:13:CHANNEL:1|h[Bob]|h: hi", "no player known (no head, no level): still [1]: " .. o2)
-local COM = "|Hchannel:channel:5|h[5. Community: L2P]|h |Hplayer:Lia-Forever:14:COMMUNITIES_CHANNEL|h[Lia Moon]|h: yo"
+check(o:find("|Hplayer:Lia:12:CHANNEL:4|h[Lia Moon]|h", 1, true) ~= nil, "the rest of the line kept")
+local GEN = "[19:46:37] |Hchannel:channel:1|h[1. General - Elwynn Forest]|h |Hplayer:Bob:13:CHANNEL:1|h[Bob]|h: hi"
+local o2 = Show(GEN, "CHAT_MSG_CHANNEL", { "hi", "Bob", "", "", "", "", 0, 1, "", 0, 13, "nope" })
+check(o2 == "[19:46:37] |Hchannel:channel:1|h[1]|h |Hplayer:Bob:13:CHANNEL:1|h[Bob]|h: hi", "no player known (no head, no level): still [1]: " .. o2)
+local COM = "|Hchannel:channel:5|h[5. Community: L2P]|h |Hplayer:Lia:14:COMMUNITIES_CHANNEL|h[Lia Moon]|h: yo"
 check(Show(COM, "CHAT_MSG_COMMUNITIES_CHANNEL"):find("|h[5]|h", 1, true) ~= nil, "a community's channel: [5]")
-local PARTY = "|Hchannel:PARTY|h[Party]|h |Hplayer:Lia-Forever:15:PARTY|h[Lia Moon]|h: re"
+local PARTY = "|Hchannel:PARTY|h[Party]|h |Hplayer:Lia:15:PARTY|h[Lia Moon]|h: re"
 check(Show(PARTY, "CHAT_MSG_PARTY"):find("[Party]", 1, true) ~= nil, "the party's: untouched")
 check(ns.ChatLookShort("|Hchannel:channel:12|h[12. LookingForGroup]|h x") == "|Hchannel:channel:12|h[12]|h x", "two digits: [12]")
 local secret = M.Secret(TRADE)

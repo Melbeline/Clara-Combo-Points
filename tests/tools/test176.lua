@@ -7,13 +7,12 @@ local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
-GetBuildInfo = function() return "1.60.1", "70000", "Oct 1 2026", 16001 end
 ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesitdie = false, enhancedraidframes = false, buyemall = false, leatrix = false, nodesight = false, wst = false, dynamiccam = false,
   dialogkey = false, xtolevel = false, minimapdrawer = false, classicui = false, tullarange = false, names = false,
   tooltipanchor = false, mail = false, reverseengineering = false } }
 -- the game's helpers the module reads
-local info = { ["Player-1-0001"] = { "Druid", "DRUID", "Night Elf", "NightElf", 3, "Lia", "Forever", 40 },
-  ["Player-1-0002"] = { "Warrior", "WARRIOR", "Dwarf", "Dwarf", 2, "Brom", "Forever", nil } }
+local info = { ["Player-1-0001"] = { "Druid", "DRUID", "Night Elf", "NightElf", 3, "Lia", "", 40 },
+  ["Player-1-0002"] = { "Warrior", "WARRIOR", "Dwarf", "Dwarf", 2, "Brom", "", nil } }
 function GetPlayerInfoByGUID(guid) local t = info[guid] if t then return unpack(t, 1, 8) end end
 function GetRaceAtlas(race, gender) return ("raceicon-%s-%s"):format(race, gender) end
 C_Texture = C_Texture or {}
@@ -30,8 +29,8 @@ M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
 if not ns.ChatLookBuild then out("(no chat look in this version)"); out(""); out("0 failure(s)"); return end
 ns.ShowCopyBox = function(text) copied = text end
 
-local LINE = "[19:46:37] |Hchannel:PARTY|h[Party]|h |Hplayer:Lia-Forever:12:PARTY|h[Lia Moon]|h: re"
-local args = { "re", "Lia-Forever", "", "", "", "", 0, 0, "", 0, 12, "Player-1-0001" }
+local LINE = "[19:46:37] |Hchannel:PARTY|h[Party]|h |Hplayer:Lia:12:PARTY|h[Lia Moon]|h: re"
+local args = { "re", "Lia", "", "", "", "", 0, 0, "", 0, 12, "Player-1-0001" }
 local frame = { GetFont = function() return "font", 14 end }
 
 out("== by default: the level and the copy, no head")
@@ -69,13 +68,13 @@ check(key and o:find("|H" .. key .. "|h|A:raceicon-nightelf-female:14:14:0:-4|a|
 check(ns.ChatLookPlain(o) == "[19:46:37] [Party] [40] [Lia Moon]: re", "the line as copied: " .. ns.ChatLookPlain(o))
 
 out("== a dwarf man's: his head, in his sex; no level known: none")
-local o2 = ns.ChatLookBuild("[19:47:00] |Hplayer:Brom-Forever:13:SAY|h[Brom]|h says: hi", { "hi", "Brom-Forever", [12] = "Player-1-0002" }, frame)
+local o2 = ns.ChatLookBuild("[19:47:00] |Hplayer:Brom:13:SAY|h[Brom]|h says: hi", { "hi", "Brom", [12] = "Player-1-0002" }, frame)
 check(o2:find("raceicon-dwarf-male", 1, true) and not o2:find("%[%d+%]"), "his head, no level: " .. o2)
 out("== his level seen (his target): shown")
 S.target = { guid = "Player-1-0002", level = 22, name = "Brom", player = true }
 UnitGUID = function(u) return u == "target" and "Player-1-0002" or nil end
 UnitLevel = function(u) return u == "target" and 22 or 0 end
-local o3 = ns.ChatLookBuild("[19:47:00] |Hplayer:Brom-Forever:14:SAY|h[Brom]|h says: hi", { "hi", "Brom-Forever", [12] = "Player-1-0002" }, frame)
+local o3 = ns.ChatLookBuild("[19:47:00] |Hplayer:Brom:14:SAY|h[Brom]|h says: hi", { "hi", "Brom", [12] = "Player-1-0002" }, frame)
 check(o3:find("[22]", 1, true) ~= nil, "his level from the unit around")
 
 out("== each part's box")
@@ -123,7 +122,7 @@ copied = nil
 ns.ChatLookClicked(nil, k2, "", "LeftButton", cf)
 check(copied == "[19:46:37] [Party] [40] [Lia Moon]: re", "a click on the head (the same link): the same line")
 out("== a community's channel: its level and head, no copy (its messages protected by the game)")
-local COMM = "[12:39:07] |Hchannel:channel:1|h[1. L2P]|h |HplayerCommunity:Lia-Forever:42:1:1700:55|h[Lia Moon]|h: |Km12|k"
+local COMM = "[12:39:07] |Hchannel:channel:1|h[1. L2P]|h |HplayerCommunity:Lia:42:1:1700:55|h[Lia Moon]|h: |Km12|k"
 local oc = ns.ChatLookBuild(COMM, args, frame, "CHAT_MSG_COMMUNITIES_CHANNEL")
 check(oc and oc:find("[40]", 1, true) and oc:find("|A:raceicon", 1, true) and not oc:find("|Haddon:", 1, true), "the level and the head, nothing clickable: " .. tostring(oc))
 shown = { ns.ChatLookBuild(LINE, args, frame) }
@@ -137,7 +136,7 @@ local pratMods = {}
 local function PratMod(profile) return { db = { profile = profile }, IsEnabled = function() return true end } end
 Prat = { Addon = { GetModule = function(_, name) return pratMods[name] end } }
 pratMods.PlayerNames = PratMod({ on = true, level = true })
-local PRAT = "|cff999999[20:55:24]|r |Hchannel:channel:8|h[8. L2P]|h |cffaaaaaa[|r|Hplayer:Lia-Forever:20:CHANNEL:8|h|cffffff0040|r:|cff0070ddLia Moon|r|h|cffaaaaaa]|r: ouf"
+local PRAT = "|cff999999[20:55:24]|r |Hchannel:channel:8|h[8. L2P]|h |cffaaaaaa[|r|Hplayer:Lia:20:CHANNEL:8|h|cffffff0040|r:|cff0070ddLia Moon|r|h|cffaaaaaa]|r: ouf"
 local p1 = ns.ChatLookBuild(PRAT, args, frame)
 check(not p1:find("[40]", 1, true), "Prat's level shown: Clara's not added: " .. p1)
 check(p1:find("|cffaaaaaa]|r |Haddon:ClaraComboPoints:line:[%x]+%-%d+|h|A:raceicon%-nightelf%-female") ~= nil, "the head after Prat's closing bracket, not inside it")
@@ -145,20 +144,20 @@ check(p1:find("^|Haddon:ClaraComboPoints:line:[%x]+%-%d+|h|cff999999%[20:55:24%]
 check(ns.ChatLookPlain(p1) == "[20:55:24] [8. L2P] [40:Lia Moon]: ouf", "copied as shown: " .. ns.ChatLookPlain(p1))
 out("== Prat's level off: Clara's, before Prat's brackets")
 pratMods.PlayerNames = PratMod({ on = true, level = false })
-local PRAT2 = "|cff999999[20:55:24]|r |cffaaaaaa[|r|Hplayer:Lia-Forever:21:SAY|h|cff0070ddLia Moon|r|h|cffaaaaaa]|r says: ouf"
+local PRAT2 = "|cff999999[20:55:24]|r |cffaaaaaa[|r|Hplayer:Lia:21:SAY|h|cff0070ddLia Moon|r|h|cffaaaaaa]|r says: ouf"
 local p2 = ns.ChatLookBuild(PRAT2, args, frame)
 check(p2:find("[40]|r|h |cffaaaaaa[|r|Hplayer:", 1, true) ~= nil, "[40] before the bracket: " .. p2)
 out("== a level another addon put in the name: not twice, Prat or not")
 Prat = nil
-local p3 = ns.ChatLookBuild("[19:46:37] |Hplayer:Lia-Forever:22:SAY|h[40:Lia Moon]|h says: x", args, frame)
+local p3 = ns.ChatLookBuild("[19:46:37] |Hplayer:Lia:22:SAY|h[40:Lia Moon]|h says: x", args, frame)
 check(not p3:find("[40]", 1, true), "no second level: " .. p3)
-local p4 = ns.ChatLookBuild("[19:46:37] |Hplayer:Lia-Forever:23:SAY|h[Lia Moon]|h |A:raceicon128-nightelf-female:14:14|a says: x", args, frame)
+local p4 = ns.ChatLookBuild("[19:46:37] |Hplayer:Lia:23:SAY|h[Lia Moon]|h |A:raceicon128-nightelf-female:14:14|a says: x", args, frame)
 check(select(2, p4:gsub("raceicon", "")) == 1, "a race's head already there: not twice")
 out("== Prat's time put after Clara's hook: Clara's change made next, Prat's time kept")
 Prat = { Addon = { GetModule = function(_, name) return pratMods[name] end } }
 pratMods.Timestamps = PratMod({ on = true })
 pratMods.PlayerNames = PratMod({ on = true, level = true })
-local RAWP = "|Hchannel:channel:8|h[8. L2P]|h |cffaaaaaa[|r|Hplayer:Lia-Forever:24:CHANNEL:8|h|cffffff0040|r:Lia Moon|h|cffaaaaaa]|r: ouf"
+local RAWP = "|Hchannel:channel:8|h[8. L2P]|h |cffaaaaaa[|r|Hplayer:Lia:24:CHANNEL:8|h|cffffff0040|r:Lia Moon|h|cffaaaaaa]|r: ouf"
 entry = { message = RAWP, extraData = { 1, 2, 3, "CHAT_MSG_CHANNEL", args } }
 ns.ChatLookAfter(win, RAWP, 1, 1, 1, 1, 2, 3, "CHAT_MSG_CHANNEL", args)
 check(entry.message == RAWP, "not changed yet: Prat's hook sees the line as made")

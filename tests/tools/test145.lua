@@ -10,8 +10,6 @@ local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c th
 local function near(a, b) return math.abs((a or -9) - b) < 0.01 end
 
 Enum = Enum or {}
-Enum.TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 }
-Enum.CraftingReagentType = Enum.CraftingReagentType or { Basic = 0, Modifying = 1 }
 ORANGE_FONT_COLOR = { GetRGB = function() return 1, 0.5, 0.25 end }
 YELLOW_FONT_COLOR = { GetRGB = function() return 1, 1, 0 end }
 GREEN_FONT_COLOR = { GetRGB = function() return 0.25, 0.75, 0.25 end }

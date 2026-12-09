@@ -132,6 +132,8 @@ local over, visible = false, true
 TargetFrame = { IsVisible = function() return visible end,
   TargetFrameContent = { TargetFrameContentMain = { Name = { IsMouseOver = function() return over end } } } }
 targetName = "Event Mob"
+-- (the cursor off Clara's own catchers laid over the game's unit frames: only this name's IsMouseOver tells where it is)
+M.cursorX, M.cursorY = -1000, -1000
 local function Up(button) M.Fire("GLOBAL_MOUSE_UP", button) end
 Up("MiddleButton"); now = now + 0.2; Up("MiddleButton"); now = now + 2
 check(Body() == "/tm 8\n/tar x", "the mouse elsewhere: nothing")

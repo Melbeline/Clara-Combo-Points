@@ -112,7 +112,9 @@ check(Chat(mine), "not heard from meanwhile: the line shown then")
 out("== heard in the chat: online at once")
 M.chat = {}
 M.Fire("CHAT_MSG_SYSTEM", ERR_CHAT_PLAYER_NOT_FOUND_S:format("Piou Piou"))
-M.Fire("CHAT_MSG_CHANNEL", "salut", "Piou Piou-Realm")
+-- (WoW Forever: a chat line's sender is a first name alone; its GUID tells who it is, once Clara has seen that character)
+ns.Id.Learn("Piou Piou-", "Player-1-00000P01")
+M.Fire("CHAT_MSG_CHANNEL", "salut", "Piou", "", "", "", "", 0, 0, "", 0, 0, "Player-1-00000P01")
 check(A.Online("Piou Piou") and Chat("[Piou Piou]|h has come online"), "Piou online, announced")
 
 out("== two Clara: a hello at its login, its answer, its goodbye, at once")
@@ -121,25 +123,25 @@ local held = 0 while M.timers and #M.timers > 0 and held < 10 do M.RunTimer() he
 check(not A.Online("Elle Woods"), "Elle offline")
 M.chat = {}
 M.addonSent = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle")
 check(A.Online("Elle Woods") and Chat("[Elle Woods]|h has come online"), "its hello: online and announced at once")
 local reply = LastTo()
-check(reply and (reply[4] == "Elle Woods" or reply[4] == "Elle Woods-Realm") and reply[2]:find("^I|%d+|PRIEST|") ~= nil, "answered with level, class, zone")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods-Realm")
+check(reply and reply[4] == "Elle Woods" and reply[2]:find("^I|%d+|PRIEST|") ~= nil, "answered with level, class, zone")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle")
 check(Sent() == 1, "not answered twice at once")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Stranger~", "WHISPER", "Stranger-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Jean Valjean~", "WHISPER", "Jean")
 local toStranger = LastTo()
-check(Sent() == 2 and toStranger and (toStranger[4] == "Stranger" or toStranger[4] == "Stranger-Realm") and toStranger[2]:find("^I|%d+|PRIEST|") ~= nil,
+check(Sent() == 2 and toStranger and toStranger[4] == "Jean Valjean" and toStranger[2]:find("^I|%d+|PRIEST|") ~= nil,
   "one not in the list asking: answered all the same (what /who tells anyone)")
-check(not A.Online("Stranger"), "and not taken into the list")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Stranger~", "WHISPER", "Stranger-Realm")
+check(not A.Online("Jean Valjean") and A.List()["jean valjean"] == nil, "and not taken into the list")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Jean Valjean~", "WHISPER", "Jean")
 check(Sent() == 2, "the stranger not answered twice at once")
 M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale~Elle Woods~", "WHISPER", "Elle Woods")
 local facts = A.Facts("Elle Woods")
 check(facts.level == 42 and facts.class == "MAGE" and facts.zone == "Stranglethorn Vale", "its level, class and zone shown")
 check(type(facts.at) == "number", "last seen kept")
 M.chat = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!~Elle Woods~", "WHISPER", "Elle Woods-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!~Elle Woods~", "WHISPER", "Elle")
 check(not A.Online("Elle Woods") and Chat("Elle Woods has gone offline"), "its goodbye: offline and announced at once")
 
 out("== the game says at once the target is offline (the send's own answer)")
@@ -157,8 +159,9 @@ check(A.Known("Lulu Bleue") and not A.Online("Lulu Bleue"), "Lulu: offline at on
 out("== a first name heard alone: not taken (another player may have it)")
 M.Fire("CHAT_MSG_SAY", "coucou", "Lulu")
 check(not A.Online("Lulu Bleue"), "Lulu heard by its first name only: still offline")
-M.Fire("CHAT_MSG_SAY", "coucou", "Lulu Bleue-Realm")
-check(A.Online("Lulu Bleue"), "heard by its whole name: online")
+ns.Id.Learn("Lulu Bleue-", "Player-1-00000L01") -- (seen once: Clara knows her GUID)
+M.Fire("CHAT_MSG_SAY", "coucou", "Lulu", "", "", "", "", 0, 0, "", 0, 0, "Player-1-00000L01")
+check(A.Online("Lulu Bleue"), "heard with the GUID known as hers: online")
 
 out("== one of the player's other accounts: the sync's word and the server's, the newer counts")
 ns.Sync = ns.Sync or { seen = {} }
@@ -181,7 +184,7 @@ ns.Sync.seen["Bob Twink-" .. realm] = GetTime() -- (by its whole name)
 check(A.Online("Bob Twink"), "the sync heard it again since: online")
 
 out("== logout: a goodbye to the ones online; none at a reload")
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods-Realm") -- (Elle, who has Clara, back online)
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle") -- (Elle, who has Clara, back online)
 M.addonSent = {}
 M.Fire("PLAYER_LOGOUT")
 local byes = {}
@@ -218,9 +221,9 @@ local hello = {}
 for _, m in ipairs(Ours()) do if Body(m[2]) == "?" then hello[m[4]] = true end end
 check(hello["Elle Woods"] and not hello["Piou Piou"], "Elle (Clara) greeted at once; the others a moment later")
 M.addonSent = {}
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle")
 M.now = M.now + 3
-M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle Woods-Realm")
+M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "?~Elle Woods~", "WHISPER", "Elle")
 local answers = 0
 for _, m in ipairs(Ours()) do if m[2]:find("^I|") then answers = answers + 1 end end
 check(answers == 2, "each hello answered (3 s apart): the one who reloaded sees this one at once")
@@ -230,10 +233,10 @@ M.chat = {}
 check(A.Add("Melbeline moon"), "added")
 check(Chat("Melbeline Moon added to friends."), "\"Melbeline moon\" typed: \"Melbeline Moon added to friends.\" (each word its capital)")
 check(not A.Add("melbeline Moon") and Chat("Melbeline Moon is already your friend."), "twice: already a friend")
-M.Fire("CHAT_MSG_SAY", "coucou", "Melbeline Moon-Realm")
+M.Fire("CHAT_MSG_SAY", "coucou", "Melbeline")
 check(A.List()["melbeline moon"].name == "Melbeline Moon", "the name as the game writes it, once heard whole")
 M.chat = {}
-check(A.Remove("Melbeline Moon") and Chat("Melbeline Moon removed from friends."), "removed, said")
+check(A.Remove("Melbeline Moon") and Chat("Melbeline Moon removed from friends list."), "removed, said")
 
 out("== Add Character: its button opens the dialog (the server's questions running)")
 FriendsFrameAddFriendButton = FriendsFrameAddFriendButton or CreateFrame("Button", "FriendsFrameAddFriendButton", FriendsFrame)

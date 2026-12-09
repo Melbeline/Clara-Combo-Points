@@ -28,7 +28,7 @@ end
 local made = 0
 function CreateMacro() made = made + 1 end
 local said = {}
-UIErrorsFrame = { AddMessage = function(_, text) said[#said + 1] = text end }
+UIErrorsFrame.AddMessage = function(_, text) said[#said + 1] = text end -- the game's frame, its message heard
 -- the first version's macros, among others: the account's 1-120, the character's 121-150
 local macros = {
   account = { { body = "/say hello" }, { body = "/run if ClaraCraft then ClaraCraft(3275) end" } },

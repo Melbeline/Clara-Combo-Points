@@ -136,13 +136,15 @@ for _, f in ipairs(M.frames) do
   if f._kind == "CheckButton" and f:IsVisible() and f.Text and f.Text._text == "Bear Form: icons stay above the combo points" then bearShown = true end
 end
 check(druidTab and bearShown, "druid tab: its bear option shown on the icons page")
+-- (the options window's own: the game's windows have theirs)
+local function inPanel(f) local p = f:GetParent() while p do if p == ClaraComboPointsOptions then return true end p = p:GetParent() end return false end
 for _, lang in ipairs({ "enUS", "frFR", "deDE" }) do
   ns:SetLanguage(lang)
   ClaraComboPointsOptions:Refresh()
   local pageLeft = rect(ClaraComboPointsOptions) + NAV_W
   local worst, what, n = -1e9, "", 0
   for _, f in ipairs(M.frames) do
-    if f._kind == "CheckButton" and f:IsVisible() and f.Text and f.Text._text then
+    if f._kind == "CheckButton" and f:IsVisible() and f.Text and f.Text._text and inPanel(f) then
       local l, _, w = rect(f)
       if l < pageLeft + COL_END then -- (not the class spells panel beside the window)
         n = n + 1

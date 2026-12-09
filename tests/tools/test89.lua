@@ -31,7 +31,7 @@ local blockedSaid = 0
 function ShowUIPanel(frame) if not InCombatLockdown() then frame.shown = true end end
 function DisplayInterfaceActionBlockedMessage() blockedSaid = blockedSaid + 1 end
 ERR_NOT_IN_COMBAT = "You can't do that while in combat"
-UIErrorsFrame = { AddMessage = function() end }
+UIErrorsFrame.AddMessage = function() end -- the game's frame
 
 local ns = {}
 S.class = "PRIEST"; S.locale = "enUS"

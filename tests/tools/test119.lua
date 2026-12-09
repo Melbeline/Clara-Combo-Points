@@ -94,7 +94,7 @@ check(Marks() == 0, "marks gone with the mouse")
 
 out("== a click: the map pin there, tracked; a right-click: that rare hidden")
 egg:Click("LeftButton")
-check(M.waypoint and M.waypoint.uiMapID == 1411 and math.abs(M.waypoint.x - 0.514) < 1e-6 and tracked == true, "the game's map pin on its spot, tracked")
+check(M.waypoint and M.waypoint.uiMapID == 1411 and math.abs(M.waypoint.position.x - 0.514) < 1e-6 and tracked == true, "the game's map pin on its spot, tracked")
 egg:Click("RightButton")
 check(PinOf(276194) == nil and #Pins() == durotar - 1, "hidden")
 check(ns.sv.rareMap.hidden[276194] == true, "kept")

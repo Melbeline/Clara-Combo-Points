@@ -22,11 +22,7 @@ local oldName = UnitName
 function UnitName(u) if u == "player" then return "Elle" end return oldName(u) end
 function UnitNameUnmodified(u) if u == "player" then return "Elle", "Woods" end end
 -- WoW Forever's bag numbers (BagIndexConstantsDocumentation)
-Enum.BagIndex = { Accountbanktab = -3, Characterbanktab = -2, Keyring = -1, Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3,
-  Bag_4 = 4, ReagentBag = 5 }
 for i = 1, 9 do Enum.BagIndex["CharacterBankTab_" .. i] = 5 + i; Enum.BagIndex["AccountBankTab_" .. i] = 14 + i end
-Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
-Enum.PlayerInteractionType = Enum.PlayerInteractionType or {}
 Enum.PlayerInteractionType.Banker = 8
 -- the bank: two tabs bought (its own 28 slots, a bag of 16)
 local tabsBought = { { ID = 6, name = "", icon = 1 }, { ID = 7, name = "", icon = 2 } }

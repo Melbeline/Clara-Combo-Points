@@ -39,6 +39,8 @@ M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
 local opened = 0
 ns.ToggleOptions = function() opened = opened + 1 end
+-- (the Bank view, on by default, takes the micro button: Clara's own button first, the Bank view off; not in Light)
+if ns.SetBankView then ns:SetBankView(false) end
 
 out("== the micro menu's Shop button")
 check(ns.ShopMicroButton() == StoreMicroButton, "taken")
@@ -52,12 +54,34 @@ StoreMicroButton:UpdateMicroButton()
 check(StoreMicroButton:IsEnabled() and StoreMicroButton.tooltipText == "Clara" and not StoreMicroButton.NotificationOverlay:IsShown(),
   "the game setting its state again: still Clara, enabled, no mark")
 
+if not ns.SetBankView then
+  out("  ok   the Bank view: not in this version (Light)")
+  StoreMicroButton:GetScript("OnClick")(StoreMicroButton, "LeftButton")
+  check(opened == 2, "a second click: Clara's options again")
+  opened = 3
+else
+out("== the Bank view on (its default): the micro button opens it, a right click Clara's options")
+local toggled = 0
+local ownToggle = ns.BankViewToggle
+ns.BankViewToggle = function() toggled = toggled + 1 end
+ns:SetBankView(true)
+check(StoreMicroButton.tooltipText == ns.L.BV_BUTTON and ns.L.BV_BUTTON == "Bank", "its tooltip: Bank")
+StoreMicroButton:GetScript("OnClick")(StoreMicroButton, "LeftButton")
+check(toggled == 1 and opened == 1 and storeOpened == 0, "a click: the Bank view, not the store")
+StoreMicroButton:GetScript("OnClick")(StoreMicroButton, "RightButton")
+check(toggled == 1 and opened == 2 and storeOpened == 0, "a right click: Clara's options")
+ns:SetBankView(false)
+ns.BankViewToggle = ownToggle
+StoreMicroButton:GetScript("OnClick")(StoreMicroButton, "LeftButton")
+check(StoreMicroButton.tooltipText == "Clara" and opened == 3 and toggled == 1, "the Bank view off: Clara's options again")
+end
+
 out("== the Escape menu's Shop button")
 GameMenuFrame:InitButtons()
 local shop = GameMenuFrame.buttons[2]
 check(shop:GetText() == "Clara", "named Clara")
 shop:GetScript("OnClick")(shop)
-check(opened == 2 and hidden == 1 and storeOpened == 0, "a click: the menu hidden, Clara's options, not the store")
+check(opened == 4 and hidden == 1 and storeOpened == 0, "a click: the menu hidden, Clara's options, not the store")
 GameMenuFrame.buttons[4]:GetScript("OnClick")(GameMenuFrame.buttons[4])
 check(GameMenuFrame.clicked == "Log Out" and GameMenuFrame.buttons[1]:GetText() == "Options" and GameMenuFrame.buttons[4]:GetText() == "Log Out",
   "the other buttons untouched")

@@ -27,7 +27,7 @@ local filters = {}
 ChatFrameUtil = ChatFrameUtil or {}
 ChatFrameUtil.AddMessageEventFilter = function(event, fn) filters[event] = filters[event] or {}; table.insert(filters[event], fn) end
 local said = {}
-UIErrorsFrame = { AddMessage = function(_, t) said[#said + 1] = t end }
+UIErrorsFrame.AddMessage = function(_, t) said[#said + 1] = t end -- the game's frame, its message heard
 
 local ns = {}
 S.class = "ROGUE"; S.locale = "enUS"

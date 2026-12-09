@@ -264,7 +264,8 @@ local function onPage(f) while f do if f == iconsPage then return true end f = f
 for _, lang in ipairs({ "enUS", "frFR", "deDE" }) do
   ns:SetLanguage(lang)
   for _, f in ipairs(M.frames) do
-    if (f._kind == "CheckButton" or (f._kind == "Button" and f._template == "UIPanelButtonTemplate")) and f:IsVisible() then
+    if (f._kind == "CheckButton" or (f._kind == "Button" and f._template == "UIPanelButtonTemplate")) and f:IsVisible()
+      and onPage(f) then -- (Clara's page only: the game's own windows have boxes and buttons too)
       local l, b, w, h = rect(f)
       local right = l + w + (f._kind == "CheckButton" and f.Text:GetStringWidth() + 1 or 0)
       local inAny = false

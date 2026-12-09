@@ -306,7 +306,7 @@ local mass = ns:CatalogRecord(25895)
 check(mass and mass.names[1] == "Mass Salvation" and ns:CatalogMatches(mass, ns:SearchKey("greater blessing")), "Mass Salvation")
 
 out("== profiles loaded by specialisation")
-local function flush() for _ = 1, 20 do if #M.timers == 0 then return end M.RunTimer() end end
+local function flush() for _ = 1, 300 do if #M.timers == 0 then return end M.RunTimer() end end
 goPage(5)
 local specBox
 for _, f in ipairs(M.frames) do

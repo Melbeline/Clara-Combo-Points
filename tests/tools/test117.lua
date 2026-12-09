@@ -7,7 +7,6 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
-GetBuildInfo = function() return "1.60.1", "70938", "Nov 13 2026", 16001 end
 function UnitNameUnmodified(u) if u == "player" then return "Lola", "Moon" end end
 ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesitdie = false, enhancedraidframes = false, buyemall = false,
   leatrix = false, nodesight = false, wst = false, dynamiccam = false, dialogkey = false, xtolevel = false, minimapdrawer = false,
@@ -40,7 +39,8 @@ S.class = "ROGUE"; S.locale = "frFR"
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints")
 local A = ns.AltFriends
-ns.sv.altFriends = {
+-- (Clara's list of this world's, the game's rules telling it: PvE)
+ns.sv.altFriendsBy = { PvE = { gone = {}, list = {
   ["éclair chazal"] = { name = BAD .. "\137clair Chazal" },            -- its key whole
   [BAD .. "\169mile zola"] = { name = BAD .. "\169mile Zola" },        -- key broken too: a character seen
   ["\137lodie dupré"] = { name = "\137lodie Dupré" },                  -- a byte left alone: heard in a whisper
@@ -49,7 +49,7 @@ ns.sv.altFriends = {
   ["eclair chazal"] = { name = "Eclair Chazal" },                      -- whole: never changed
   ["miss milia"] = { name = "Miss Milia" },                            -- its accented letter lost: heard by its whole name
   ["ren laval"] = { name = "Ren Laval" },                              -- its accented letter lost: a character seen
-}
+} } }
 ns.sv.sexes = { ["émile zola"] = 2, ["rené laval"] = 1 }
 local function Named(name)
   for key, alt in pairs(A.List()) do if alt.name == name then return key end end
@@ -72,7 +72,7 @@ check(Named("\137lodie Dupré") ~= nil, "still broken before")
 M.Fire("CHAT_MSG_WHISPER", "coucou", "Élodie Dupré-Realm", "", "", "Élodie Dupré", "", 0, 0, "", 0, 1, "Player-1-0001")
 check(Named("Élodie Dupré") ~= nil, "\"Élodie Dupré\"")
 check(Named("Miss Milia") == "miss milia", "\"Miss Milia\" before")
-A.Mend("Miss Émilia-Forever")
+A.Mend("Miss Émilia")
 check(Named("Miss Émilia") ~= nil and Named("Miss Milia") == nil, "\"Miss Milia\" (its É lost): \"Miss Émilia\" once heard whole")
 A.Mend("Éclair Chazal")
 check(Named("Eclair Chazal") == "eclair chazal", "\"Eclair Chazal\" (an E of its own, not a lost É): left as it is")

@@ -7,7 +7,6 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
-GetBuildInfo = function() return "1.60.1", "70938", "Nov 13 2026", 16001 end
 ClaraComboPointsDB = { qol = setmetatable({ reportmute = true }, { __index = function() return false end }),
   -- (an earlier version's: by a first name alone, without a GUID)
   reportMute = { ["name:grumpy"] = { name = "Grumpy", when = 1 }, ["name:elle"] = { name = "Elle", when = 1 } } }
@@ -21,9 +20,6 @@ local filters = {}
 ChatFrameUtil = { AddMessageEventFilter = function(event, fn) filters[event] = filters[event] or {}; table.insert(filters[event], fn) end }
 local said = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) said[#said + 1] = text end }
-Enum.ReportType = { Chat = 0, InWorld = 1, ClubFinderPosting = 2, ClubFinderApplicant = 3, GroupFinderPosting = 4,
-  GroupFinderApplicant = 5, ClubMember = 6, GroupMember = 7, Friend = 8, Pet = 9, BattlePet = 10, Calendar = 11, Mail = 12,
-  PvP = 13, PvPScoreboard = 14, PvPGroupMember = 15, CraftingOrder = 16, RecentAlly = 17 }
 local LINES = { [501] = { "Player-1-00000ABC", "Grumpy Troll" } }
 C_ChatInfo.GetChatLineSenderGUID = function(id) return LINES[id] and LINES[id][1] end
 C_ChatInfo.GetChatLineSenderName = function(id) return LINES[id] and LINES[id][2] end
@@ -64,34 +60,34 @@ end
 out("== an earlier version's entries by a first name alone")
 check(ns.sv.reportMute["name:grumpy"] == nil, "one that cannot be told (a first name alone): let go")
 check(ns.Id.Report():find("Grumpy", 1, true) ~= nil, "and listed in /cl souris")
-local mine = ns.sv.reportMute["name:elle woods-forever"]
+local mine = ns.sv.reportMute["name:elle woods-"]
 check(mine and mine.name == "Elle Woods", "one that can (this character's first name): its whole name")
-ns.ReportMuteRemove("name:elle woods-forever")
+ns.ReportMuteRemove("name:elle woods-")
 said = {}
 
 out("== reported from a chat line: muted for good")
 check(ns:QolRuns("reportmute"), "on by default")
 check(filters.CHAT_MSG_SAY and filters.CHAT_MSG_WHISPER and filters.CHAT_MSG_CHANNEL and filters.CHAT_MSG_GUILD, "its filter on every chat")
 check(not Hidden("CHAT_MSG_SAY", "Grumpy Troll", "Player-1-00000ABC"), "before: shown")
-Report(Enum.ReportType.Chat, "Grumpy Troll-Forever", Location("line", 501))
+Report(Enum.ReportType.Chat, "Grumpy Troll", Location("line", 501))
 check(sent == 1, "the game's own report sent (its click untouched)")
 local saved = ns.sv.reportMute and ns.sv.reportMute["Player-1-00000ABC"]
-check(saved and saved.name == "Grumpy Troll-Forever" and saved.guid == "Player-1-00000ABC" and type(saved.when) == "number",
+check(saved and saved.name == "Grumpy Troll" and saved.guid == "Player-1-00000ABC" and type(saved.when) == "number",
   "saved for the account, by its GUID, with its name")
-check(said[#said]:find("Grumpy Troll%-Forever muted for good") ~= nil, "a line in the chat says so")
+check(said[#said]:find("Grumpy Troll muted for good") ~= nil, "a line in the chat says so")
 for _, event in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "CHAT_MSG_CHANNEL", "CHAT_MSG_PARTY",
   "CHAT_MSG_RAID", "CHAT_MSG_GUILD", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE", "CHAT_MSG_INSTANCE_CHAT" }) do
   if not Hidden(event, "Grumpy Troll", "Player-1-00000ABC") then check(false, event .. " hidden") end
 end
 check(true, "hidden in say, yell, whispers, channels, party, raid, guild, emotes, instance")
-check(Hidden("CHAT_MSG_SAY", "Grumpy Troll-Forever", nil), "by name too (no GUID given)")
+check(Hidden("CHAT_MSG_SAY", "Grumpy Troll", nil), "by name too (no GUID given)")
 check(Hidden("CHAT_MSG_SAY", "grumpy troll", nil), "whatever the case, without the realm")
-check(not Hidden("CHAT_MSG_SAY", "Grumpy-Forever", nil), "by a first name alone (the game's sender), no GUID: not (it could be anyone)")
-check(Hidden("CHAT_MSG_SAY", "Grumpy-Forever", "Player-1-00000ABC"), "the same with its GUID: hidden")
+check(not Hidden("CHAT_MSG_SAY", "Grumpy", nil), "by a first name alone (the game's sender), no GUID: not (it could be anyone)")
+check(Hidden("CHAT_MSG_SAY", "Grumpy", "Player-1-00000ABC"), "the same with its GUID: hidden")
 check(not Hidden("CHAT_MSG_SAY", "Kind Gnome", "Player-1-00000999"), "another player: shown")
 local ok = pcall(Hidden, "CHAT_MSG_SAY", MOCK.Secret("Grumpy Troll"), MOCK.Secret("Player-1-00000ABC"))
 check(ok, "a secret author: no error")
-Report(Enum.ReportType.Chat, "Grumpy Troll-Forever", Location("line", 501))
+Report(Enum.ReportType.Chat, "Grumpy Troll", Location("line", 501))
 local n = 0 for _ in pairs(ns.sv.reportMute) do n = n + 1 end
 check(n == 1, "reported again: once")
 
@@ -111,16 +107,16 @@ check(page.count._text == "Muted for good: 2", "its count: " .. tostring(page.co
 said = {}
 page.box:SetText("Loud")
 page.add:Click()
-check(not ns.sv.reportMute["name:loud-forever"] and said[1] == "|cff33ff99Clara|r: " .. ns.L.RM_WHOLE, "a first name alone typed: not taken, said why")
+check(not ns.sv.reportMute["name:loud-"] and said[1] == "|cff33ff99Clara|r: " .. ns.L.RM_WHOLE, "a first name alone typed: not taken, said why")
 page.box:SetText("Loud Human")
 page.add:Click()
-check(Hidden("CHAT_MSG_SAY", "Loud Human-Forever", nil) and ns.sv.reportMute["name:loud human-forever"], "a name added by hand: hidden")
+check(Hidden("CHAT_MSG_SAY", "Loud Human", nil) and ns.sv.reportMute["name:loud human-"], "a name added by hand: hidden")
 GetPlayerInfoByGUID = function(g) if g == "Player-1-00000BBB" then return "Mage", "MAGE", "Human", "Human", 2, "Loud Human", "" end end
-check(Hidden("CHAT_MSG_SAY", "Loud-Forever", "Player-1-00000BBB"), "its sender by a first name alone, its GUID telling its whole name: hidden")
-check(not Hidden("CHAT_MSG_SAY", "Loud-Forever", "Player-1-00000CCC"), "another Loud (another GUID): shown")
+check(Hidden("CHAT_MSG_SAY", "Loud", "Player-1-00000BBB"), "its sender by a first name alone, its GUID telling its whole name: hidden")
+check(not Hidden("CHAT_MSG_SAY", "Loud", "Player-1-00000CCC"), "another Loud (another GUID): shown")
 check(page.count._text == "Muted for good: 3", "listed")
 Report(Enum.ReportType.Chat, "Loud Human", Location("guid", "Player-1-00000AAA"))
-check(ns.sv.reportMute["Player-1-00000AAA"] and not ns.sv.reportMute["name:loud human-forever"], "reported later: its GUID learned, once")
+check(ns.sv.reportMute["Player-1-00000AAA"] and not ns.sv.reportMute["name:loud human-"], "reported later: its GUID learned, once")
 ns.ReportMuteRemove("Player-1-00000ABC")
 check(not Hidden("CHAT_MSG_SAY", "Grumpy Troll", "Player-1-00000ABC") and ns.sv.reportMute["Player-1-00000ABC"] == nil,
   "Remove: shown again, out of the list")

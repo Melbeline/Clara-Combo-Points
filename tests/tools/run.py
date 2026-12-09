@@ -21,10 +21,49 @@ def measure(path, size, text):
     if key not in _FONT_CACHE:
         _FONT_CACHE[key] = _IF.truetype(file, size)
     return _FONT_CACHE[key].getlength(str(text)) * squeeze
+import xml.etree.ElementTree as _ET
+def _xconv(e):
+    t = L.table_from({"tag": e.tag.split("}", 1)[-1], "text": e.text or ""})
+    t["attr"] = L.table_from({k.split("}", 1)[-1]: v for k, v in e.attrib.items()})
+    for i, c in enumerate(e, 1):
+        t[i] = _xconv(c)
+    return t
+def xmltree(path):
+    """an XML file of the addon as the game reads it (None: no such file)"""
+    if not _os.path.isfile(str(path)):
+        return None
+    return _xconv(_ET.parse(str(path)).getroot())
 g = L.globals()
+g.XMLTREE = xmltree
 g.MEASURE = measure
 g.ADDON_DIR = addon
 g.TOOLS_DIR = tools
 L.execute(open(f"{tools}/wowmock.lua").read())
 res = L.execute(open(f"{tools}/{script}").read())
+# the errors the game's error handler got (as BugSack shows them in game): one line each, so runerr.sh sees them
+_seen = {}
+for _e in (g.MOCK.luaErrors or {}).values():
+    _seen[str(_e)] = _seen.get(str(_e), 0) + 1
+for _e, _n in _seen.items():
+    print("ERR error handler%s: %s" % (" (x%d)" % _n if _n > 1 else "", _e.splitlines()[0][:300]))
+# the client's own functions this mock only stands in for (they did nothing): one line, so a test leaning on one shows
+_nat = g.MOCK.nativeCalls
+if _nat is not None:
+    _names = sorted(str(k) for k in _nat.keys())
+    if _names:
+        print("NATIVE stubs called: " + ", ".join("%s x%d" % (n, _nat[n]) for n in _names))
+# the game's global strings this mock gave as their own name, not knowing their text (forever_globalstrings.lua):
+# a text Clara formats or compares shows wrong, so a test leaning on one shows it
+_ns = g.MOCK.namedStrings
+if _ns is not None:
+    _names = sorted(str(k) for k in _ns.keys())
+    if _names:
+        print("STRING names given as their text: " + ", ".join("%s (%s)" % (n, _ns[n]) for n in _names))
+# the colors of the client's database read (C_UIColor.GetColors: values not in its files), white here: a test leaning
+# on one's value shows it
+_dc = g.MOCK.dbColorsRead
+if _dc is not None:
+    _names = sorted(str(k) for k in _dc.keys())
+    if _names:
+        print("DBCOLOR read, white here (its value in the client's database): " + ", ".join("%s (%s)" % (n, _dc[n]) for n in _names))
 sys.exit(0 if not res else 1)

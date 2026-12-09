@@ -105,7 +105,7 @@ Channel("GRUFF SWIFTBITE|1417|900|100|0")
 check(M.flashed == 4 and Logged("Gruff Swiftbite seen by another player: Arathi Highlands 90.0, 10.0"), "further away: a line in the chat")
 check(Logged("|Haddon:ClaraComboPoints:pin:1417:900:100|h"), "with a map pin to click")
 for _, fn in ipairs(itemRefs) do fn(nil, "addon:ClaraComboPoints:pin:1417:900:100") end
-check(M.waypoint and M.waypoint.uiMapID == 1417 and math.abs(M.waypoint.x - .9) < 1e-6, "the pin clicked: the game's map pin there")
+check(M.waypoint and M.waypoint.uiMapID == 1417 and math.abs(M.waypoint.position.x - .9) < 1e-6, "the pin clicked: the game's map pin there")
 S.map.x, S.map.y = .88, .12
 M.Tick()
 check(M.flashed == 5 and secure.title:GetText() == "Gruff Swiftbite", "come close to it: the alert")
