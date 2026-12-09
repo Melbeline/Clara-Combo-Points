@@ -89,7 +89,7 @@ check(ns:SitKey() and ns:SitKeyBound(), "changed with the key bindings shut: sti
 Player("SHIFT-SPACE", "TOGGLERUN")
 check(not ns:SitKey() and not ns:SitKeyBound(), "changed by the player in the key bindings: unticked")
 out("== once only: unticked by the player, kept so at the next login")
-M.Fire("PLAYER_LOGIN")
+ns = M.NewSession(ADDON_DIR, false)
 check(not ns:SitKey(), "still unticked")
 out("")
 out(fails .. " failure(s)")

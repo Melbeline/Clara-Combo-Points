@@ -282,7 +282,7 @@ knownBox.check:Click(); knownBox.check:Click()
 check(unfolded() == "PRIEST,GENERAL,SKYBORNE_ALLIANCE", "an Alliance Skyborne: the High Order list unfolded: " .. unfolded())
 knownBox.check:Click()
 S.knownSpells[1259705] = nil; S.knownSpells[1259416] = nil
-SlashCmdList.CLARARELOAD("")
+M.Hardware(SlashCmdList.CLARARELOAD, "") -- (typed, sent by Enter: a key)
 check(M.reloaded == 1, "/rl reloads the interface")
 local walk = 0
 for _, g in ipairs(catalog.groups) do

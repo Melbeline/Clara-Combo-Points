@@ -230,10 +230,6 @@ check(M.popup and M.popup.info.showAlert and M.popup.text:find("NO character", 1
 M.PopupClick(1)
 check(not Mail.HasCategory("Chloe Moon", "bankalt") and not Mail.HasCategory("Lola Elle", "mainalt") and ClaraMailDB.items[2447]
   and next(ClaraMailDB.recipients) ~= nil, "no character in any category; names and items kept")
-M.Fire("PLAYER_LOGIN")
--- (this character again at the next login)
-Mail.AddOwn()
-check(Mail.HasCategory("Lola Elle", "mainalt"), "this character Main/alt again")
 
 -- export / import
 local line = Mail.Export()
@@ -287,5 +283,13 @@ MailFrame:ClearAllPoints()
 MailFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -60)
 toggle:Click()
 check(math.abs(panel:GetLeft() - (MailFrame:GetRight() + 4)) < 1 and math.abs(panel:GetTop() - MailFrame:GetTop()) < 1, "no room above: beside it")
+
+out("== the next login: this character in Main/alt again (in none of the categories since a reset)")
+Pick(manage, "Reset categories...")
+M.PopupClick(1)
+check(not Mail.HasCategory("Lola Elle", "mainalt"), "(reset: in none)")
+ns = M.NewSession(ADDON_DIR, false)
+Mail = ns.Mail
+check(Mail.HasCategory("Lola Elle", "mainalt"), "this character Main/alt again")
 out("")
 out(fails .. " failure(s)")

@@ -46,6 +46,14 @@ for _e in (g.MOCK.luaErrors or {}).values():
     _seen[str(_e)] = _seen.get(str(_e), 0) + 1
 for _e, _n in _seen.items():
     print("ERR error handler%s: %s" % (" (x%d)" % _n if _n > 1 else "", _e.splitlines()[0][:300]))
+# the actions the game blocked (ADDON_ACTION_BLOCKED: a protected call in a fight, a reload without a click or a key) or
+# forbids (ADDON_ACTION_FORBIDDEN: a macro run within a macro): BugSack shows each in game, so one line each here
+for _kind, _list in (("blocked", g.MOCK.blockedAll), ("forbidden", g.MOCK.forbidden), ("not the game's", g.MOCK.oddEvents)):
+    _seen = {}
+    for _e in (_list or {}).values():
+        _seen[str(_e)] = _seen.get(str(_e), 0) + 1
+    for _e, _n in _seen.items():
+        print("ERR %s%s: %s" % (_kind, " (x%d)" % _n if _n > 1 else "", _e[:300]))
 # the client's own functions this mock only stands in for (they did nothing): one line, so a test leaning on one shows
 _nat = g.MOCK.nativeCalls
 if _nat is not None:

@@ -1,6 +1,7 @@
 -- The friends list's characters shared by the player's WoW accounts (AltFriends.lua, Modules/Sync): each one keeps
 -- when it was added or renamed, a removal when; the newer word wins, live (the sync's messages) and between sessions
 -- (the Windows script carries ClaraSyncDB, where the list is copied at logout). Two lists from before: put together.
+-- WoW Forever tells this character's world (its game rules: PvE here): the lists are by world, keys "PvE|name".
 -- Nothing said in the chat; /cl sync counts them. The character played is never shown in its own list.
 -- And the player's own characters on their other accounts (the gold tracker's), checked by the friends list without
 -- being in it (never shown, never announced, after the list's own and less often): the ones found online and not
@@ -20,7 +21,7 @@ Constants.CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " "
 function UnitNameUnmodified(u) if u == "player" then return "Lola", "Moon" end end
 M.now = 1000
 ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesitdie = false, enhancedraidframes = false, buyemall = false, leatrix = false, nodesight = false, wst = false, dynamiccam = false,
-  dialogkey = false, xtolevel = false, minimapdrawer = false, classicui = false, tullarange = false, names = false, tooltipanchor = false }, altFriends = { ["ana bell"] = { name = "Ana Bell" }, ["bob ray"] = { name = "Bob Ray" } } }
+  dialogkey = false, xtolevel = false, minimapdrawer = false, classicui = false, tullarange = false, names = false, tooltipanchor = false }, altFriendsBy = { PvE = { list = { ["ana bell"] = { name = "Ana Bell" }, ["bob ray"] = { name = "Bob Ray" } }, gone = {} } } }
 ClaraMoneyDB = { me = "acc1", accounts = { acc1 = { n = "ICKSTU", at = 1 }, acc2 = { n = "WANJ", at = 1 }, fr1 = { n = "FRIEND", at = 1 } },
   chars = {
     ["Frank Bold-Forever"] = { n = "Frank", s = "Bold", r = "Forever", c = "MAGE", l = 20, m = 5, a = "acc2", at = 300 },
@@ -34,8 +35,8 @@ local T0 = time()
 ClaraSyncIncoming = { WANJ = {
   ClaraMoneyDB = { me = "acc2", accounts = {}, chars = {} },
   ClaraSyncDB = { key = "keykeykeykeykeyk", gen = 1, friends = {
-    list = { ["dee fox"] = { n = "Dee Fox", t = T0 - 100 }, ["bob ray"] = { n = "Bob Ray", t = 0 }, ["lola moon"] = { n = "Lola Moon", t = T0 - 90 } },
-    gone = { ["ana bell"] = T0 - 50 } } },
+    list = { ["PvE|dee fox"] = { n = "Dee Fox", t = T0 - 100 }, ["PvE|bob ray"] = { n = "Bob Ray", t = 0 }, ["PvE|lola moon"] = { n = "Lola Moon", t = T0 - 90 } },
+    gone = { ["PvE|ana bell"] = T0 - 50 } } },
 } }
 local ns = {}
 S.class = "ROGUE"; S.locale = "enUS"
@@ -72,12 +73,12 @@ A.Rename("Zed Quill", "Zed Quilt")
 check(list["zed quilt"] and list["zed quilt"].t == time() and gone["zed quill"] == time(), "renamed: the new name added, the old one removed")
 
 out("== from another account, live: the newer word wins")
-check(Sy.Apply("f", "kim lee", { n = "Kim Lee" }, time() + 5) and list["kim lee"] ~= nil, "Kim, added there: here too")
-check(not Sy.Apply("f", "zed quilt", nil, time() - 100) and list["zed quilt"] ~= nil, "a removal older than Zed's renaming: Zed kept")
-check(Sy.Apply("f", "kim lee", nil, time() + 10) and list["kim lee"] == nil, "Kim removed there later: removed here")
-check(not Sy.Apply("f", "kim lee", { n = "Kim Lee" }, time() + 6) and list["kim lee"] == nil, "an older add: not taken back")
-check(Sy.Apply("f", "cid moon", { n = "Cid Moon" }, 0) and list["cid moon"] ~= nil, "one from before the sync (no time): put together")
-check(not Sy.Apply("f", "dee fox", { n = "dee fox" }, list["dee fox"].t) or list["dee fox"].name == "Dee Fox", "the same time, another spelling: the game's kept")
+check(Sy.Apply("f", "PvE|kim lee", { n = "Kim Lee" }, time() + 5) and list["kim lee"] ~= nil, "Kim, added there: here too")
+check(not Sy.Apply("f", "PvE|zed quilt", nil, time() - 100) and list["zed quilt"] ~= nil, "a removal older than Zed's renaming: Zed kept")
+check(Sy.Apply("f", "PvE|kim lee", nil, time() + 10) and list["kim lee"] == nil, "Kim removed there later: removed here")
+check(not Sy.Apply("f", "PvE|kim lee", { n = "Kim Lee" }, time() + 6) and list["kim lee"] == nil, "an older add: not taken back")
+check(Sy.Apply("f", "PvE|cid moon", { n = "Cid Moon" }, 0) and list["cid moon"] ~= nil, "one from before the sync (no time): put together")
+check(not Sy.Apply("f", "PvE|dee fox", { n = "dee fox" }, list["dee fox"].t) or list["dee fox"].name == "Dee Fox", "the same time, another spelling: the game's kept")
 local said = false
 for _, line in ipairs(M.chat or {}) do if line:find("Kim Lee", 1, true) or line:find("Cid Moon", 1, true) then said = true end end
 check(not said, "nothing said in the chat")
@@ -85,8 +86,8 @@ check(not said, "nothing said in the chat")
 out("== copied into ClaraSyncDB at logout, for the Windows script")
 M.Fire("PLAYER_LOGOUT")
 local f = ClaraSyncDB.friends
-check(f and f.list["zed quilt"] and f.list["zed quilt"].n == "Zed Quilt" and f.list["zed quilt"].t == list["zed quilt"].t, "Zed Quilt there, with when")
-check(f.gone["kim lee"] and f.gone["ana bell"] == T0 - 50 and f.list["kim lee"] == nil, "the removed ones too")
+check(f and f.list["PvE|zed quilt"] and f.list["PvE|zed quilt"].n == "Zed Quilt" and f.list["PvE|zed quilt"].t == list["zed quilt"].t, "Zed Quilt there, with when")
+check(f.gone["PvE|kim lee"] and f.gone["PvE|ana bell"] == T0 - 50 and f.list["PvE|kim lee"] == nil, "the removed ones too")
 
 out("== the player's own characters on their other accounts: checked, not shown")
 local extras = Sy.OwnElsewhere()

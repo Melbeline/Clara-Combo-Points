@@ -97,12 +97,17 @@ check(not ns.PerfLoader:IsShown(), "the next loading screen: not measured")
 out("== armed, then a reload: the login measured, from where things stood at the logout")
 SlashCmdList.CLARACOMBOPOINTS("perf load")
 metric[4].Questie = 420; metric[9].Questie = 4
-M.Fire("PLAYER_LOGOUT")
-check(type(ClaraComboPointsDB.perfLoadBase) == "table" and ClaraComboPointsDB.perfLoadBase.Questie.peak == 420, "where things stood kept for the reload")
 now = 299
-M.Fire("PLAYER_LOGIN")
+local mark = #said
+ns = M.NewSession(ADDON_DIR, true, function(saved)
+  local base = saved.ClaraComboPointsDB.perfLoadBase
+  check(type(base) == "table" and base.Questie.peak == 420, "where things stood kept for the reload")
+end)
+load = ns.PerfLoader:GetScript("OnUpdate") -- (this session's)
 check(ns.PerfLoader:IsShown(), "the login watched")
-check(said[#said] == "|cffffd200Clara|r: " .. ns.L.PERF_LOAD_LOGIN_START, "said as it starts: " .. tostring(said[#said]))
+local started = false
+for i = mark + 1, #said do if said[i] == "|cffffd200Clara|r: " .. ns.L.PERF_LOAD_LOGIN_START then started = true end end
+check(started, "said as it starts")
 metric[3] = { Questie = 30 }; now = 300; load(ns.PerfLoader)
 metric[1] = { Questie = 0.5 }
 M.Fire("LOADING_SCREEN_DISABLED")
@@ -111,8 +116,8 @@ all2 = table.concat(said, "\n")
 out("== the loading screen's end not seen (gone before Clara was there): over a few seconds after the world entered")
 SlashCmdList.CLARACOMBOPOINTS("perf load")
 now = 400
-M.Fire("PLAYER_LOGIN")
-M.Fire("PLAYER_ENTERING_WORLD", false, true)
+ns = M.NewSession(ADDON_DIR, true)
+load = ns.PerfLoader:GetScript("OnUpdate")
 now = 401; load(ns.PerfLoader)
 check(ns.PerfLoader:IsShown(), "still watched just after")
 for _ = 1, #(M.timers or {}) do M.RunTimer() end -- (the world's few seconds)

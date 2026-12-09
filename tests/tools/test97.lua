@@ -61,7 +61,7 @@ check(Plain(Text(second)) == Plain(Text(main)), "the second bar place's experien
 out("== the player's choice kept: the setting put on once only")
 cvars.xpBarText = "0"
 local sets = cvarSets
-M.Fire("PLAYER_LOGIN")
+ns = M.NewSession(ADDON_DIR, false) -- (the next login)
 check(cvarSets == sets and cvars.xpBarText == "0", "turned off by the player: left off")
 cvars.xpBarText = "1"
 

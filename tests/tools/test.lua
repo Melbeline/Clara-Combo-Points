@@ -118,7 +118,12 @@ check(cells()[1] == 2, "PLAYER source reads UnitPower")
 ns:SetComboSource("TARGET")
 check(cells()[1] == 0, "back to TARGET source")
 local gcp = GetComboPoints
-GetComboPoints = function() error("restricted") end
+-- (Clara's own read fails here, a fiction of the test's: the game's GetComboPoints does not; another module reading it,
+-- ClassicUI's combo points in that edition, gets the real answer)
+GetComboPoints = function(...)
+  if debug.traceback():find("%sCore%.lua:") then error("restricted") end
+  return gcp(...)
+end
 M.Fire("PLAYER_TARGET_CHANGED")
 check(cells()[1] == 2, "GetComboPoints error -> UnitPower fallback")
 GetComboPoints = gcp

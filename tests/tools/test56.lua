@@ -239,7 +239,23 @@ C_Item.EquipItemByName = function(item, slot) equipped[#equipped + 1] = { item, 
 S.inventory = { [16] = 2131, [17] = 2132 }
 M.Fire("SPELLS_CHANGED")
 local fish = ClaraFishingButton
-check(fish:GetAttribute("type") == "macro" and fish:GetAttribute("macrotext") == "/equip item:6256", "no pole in hand: the key equips the one in the bags")
+check(fish:GetAttribute("type") == "item" and fish:GetAttribute("item") == "item:6256",
+  "no pole in hand: the key puts on the one in the bags (the game's item action, no macro)")
+S.equipSlots = { [6256] = 16 }
+M.casts = {}
+fish:Click("LeftButton")
+check(M.casts[1] == "equip:item:6256" and S.inventory[16] == 6256, "a press: the pole in hand")
+S.inventory = { [16] = 2131, [17] = 2132 }
+M.casts = {}
+M.UserMacro("/click ClaraFishingButton")
+check(M.casts[1] == "equip:item:6256" and #M.forbidden == 0,
+  "a macro of the player's that /clicks it: the same (no macro run within a macro, which the game forbids)")
+-- (that rule, as this mock keeps it: a macro /clicking a button whose action is a macro is forbidden)
+local nested = CreateFrame("Button", "TestNestedMacro", UIParent, "SecureActionButtonTemplate")
+nested:SetAttribute("type", "macro"); nested:SetAttribute("macrotext", "/sit")
+M.UserMacro("/click TestNestedMacro")
+check(#M.forbidden == 1 and M.forbidden[1]:find("RunMacroText", 1, true), "(the mock: a macro within a macro is forbidden)")
+M.forbidden = {}
 S.inventory = { [16] = 6256 }
 M.Fire("PLAYER_EQUIPMENT_CHANGED", 16)
 check(fish:GetAttribute("type") == "spell", "the pole in hand: the key fishes")

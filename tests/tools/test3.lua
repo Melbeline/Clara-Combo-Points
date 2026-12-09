@@ -109,8 +109,10 @@ check(casterOnly(), "ticked again: only the mana bar in caster form")
 out("== hidden HUD does no work")
 local calls = 0
 local gcp, up = GetComboPoints, UnitPower
-GetComboPoints = function(...) calls = calls + 1; return gcp(...) end
-UnitPower = function(u, p, ...) if p ~= 0 then calls = calls + 1 end; return up(u, p, ...) end -- (mana is read in every form)
+-- (Clara's HUD's reads, Core.lua's: another module's, ClassicUI's combo points in that edition, are its own)
+local function hud() return debug.traceback():find("%sCore%.lua:") ~= nil end
+GetComboPoints = function(...) if hud() then calls = calls + 1 end; return gcp(...) end
+UnitPower = function(u, p, ...) if p ~= 0 and hud() then calls = calls + 1 end; return up(u, p, ...) end -- (mana is read in every form)
 for _ = 1, 20 do M.Fire("UNIT_HEALTH", "target") end
 M.Fire("PLAYER_TARGET_CHANGED"); M.Fire("UNIT_POWER_FREQUENT", "player", "ENERGY"); M.Fire("UNIT_MAXPOWER", "player", "ENERGY")
 M.Frame(0.5)

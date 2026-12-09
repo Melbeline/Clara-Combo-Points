@@ -2,7 +2,7 @@
 starts (not the load-on-demand addons', which come with their addon), from its Interface/AddOns as the client loads
 them for WoW Forever: game type "camelot" (and "mainline", whose client it is), [Family] = Mainline, [Game] = Camelot,
 the game (not the login screen), English texts, the global environment.
-Each: name = { widget type, parent's global name or "", hidden (the XML's hidden="true"), the type it is made of (an
+Each: name = { widget type, parent's global name or "", hidden (the XML's hidden="true", its own or its templates'), the type it is made of (an
 intrinsic type of the client's: the built-in type under it), its templates (inherits), its parentKey (when its parent
 is the named frame given) }.
 Usage: make_forever_frames.py <Interface/AddOns> <forever_frames.lua>"""
@@ -85,6 +85,7 @@ def read_toc(path):
 
 frames = {}  # name -> (type, parent, hidden)
 array_n = {}  # (a parent's path, its parentArray) -> how many it holds so far
+rel_names = {}  # (a template's child named "$parent...": its path -> its name, "$" for the frame made from it)
 base_addons, lod_addons = [], []  # the client's addons it loads as it starts; those it loads on demand
 
 
@@ -204,6 +205,23 @@ def inherit(tag, inherits, me_name, me_global, depth, path, mixins, props=None):
         children(tel, me_name, me_global, depth + 1, path)
 
 
+def hidden_of(el, depth=0):
+    """Whether a frame starts hidden, as the game reads its XML: its own hidden="..." if it has one, else its templates'
+    (in the order inherits names them, each one's own templates first: the last that says wins), else not said (None)."""
+    own = el.attrib.get("hidden")
+    if own is not None:
+        return own == "true"
+    hidden = None
+    if depth < 40:
+        for t in [t.strip() for t in el.attrib.get("inherits", "").split(",") if t.strip()]:
+            tel = TEMPLATES.get(t)
+            if tel is not None:
+                h = hidden_of(tel, depth + 1)
+                if h is not None:
+                    hidden = h
+    return hidden
+
+
 def widget(el, tag, parent_name, parent_global, depth=0, parent_path=""):
     """A frame or region. $parent in its name: its nearest named ancestor's name (as the game reads it). Its path: its
     global name, else (a child its parent keys) its parent's path and its parentKey ("QuestMapFrame.DetailsFrame"), else
@@ -213,8 +231,12 @@ def widget(el, tag, parent_name, parent_global, depth=0, parent_path=""):
     if a.get("virtual") == "true" or a.get("intrinsic") == "true" or depth > 40:
         return
     name = a.get("name", "")
+    rel = ""  # (in a template: its name, "$" for its nearest named ancestor's, as a frame made from it names it)
     if name.lower().startswith("$parent"):
-        name = (parent_name + name[7:]) if parent_name else ""
+        if parent_name.startswith("$"):
+            rel, name = parent_name + name[7:], ""
+        else:
+            name = (parent_name + name[7:]) if parent_name else ""
     # (a button's or a slider's own region, NormalTexture, ButtonText...: its tag kept as its type, a region as its
     # built-in type; one without a name or a key gets "#" and its tag as its key: the frame sets it, no field holds it)
     special = tag in TEXTURE_TAGS or tag in FONT_TAGS
@@ -232,12 +254,14 @@ def widget(el, tag, parent_name, parent_global, depth=0, parent_path=""):
         if not key and not name:
             key = "@%s%d" % (arr, place)
     path = name or (parent_path + "." + key if key else "")
-    me_name = name or parent_name
+    me_name = name or rel or parent_name
     me_global = name or parent_global
     mixins = []
     props = {}
+    if path and rel:
+        rel_names[path] = rel
     if path:
-        frames[path] = [kind, parent_path or parent_global, a.get("hidden") == "true", base, a.get("inherits", ""), key,
+        frames[path] = [kind, parent_path or parent_global, hidden_of(el) is True, base, a.get("inherits", ""), key,
                         mixins, props]
     if base not in ("Texture", "FontString"):
         inherit(tag, a.get("inherits", ""), me_name, me_global, depth, path, mixins, props)
@@ -460,14 +484,18 @@ def onloads_of(tel, depth=0):
 # every template of the files the client loads (its virtual frames, its intrinsic types): what a frame made from it has,
 # as the game makes it: its kind, its mixins (its templates', then its own), and its children that keys reach, their
 # paths under it ("@.TitleContainer.TitleText"), each as a frame's row
+# (a child its XML names "$parent...": its name past its nearest named ancestor's, "$" standing for that one's, the
+# frame made from the template if no child between them has a name: "$ScrollBarScrollUpButton")
 tpl_out = {}
 real_frames = frames
 for tname, tel in TEMPLATES.items():
     frames = {}
+    rel_names.clear()
     array_n.clear()
     mx, props = [], {}
-    inherit("", tname, "", "", 0, "@", mx, props)
-    rows = sorted(((p, r) for p, r in frames.items() if p.startswith("@.")), key=lambda x: (x[0].count("."), x[0]))
+    inherit("", tname, "$", "", 0, "@", mx, props)
+    rows = sorted(((p, r + [rel_names.get(p, "")]) for p, r in frames.items() if p.startswith("@.")),
+                  key=lambda x: (x[0].count("."), x[0]))
     tpl_out[tname] = (local(tel.tag), [m for m in mx], rows, props, onloads_of(tel))
 frames = real_frames
 
@@ -571,9 +599,10 @@ for tname in sorted(tpl_out):
     kind, mx, rows, tprops, onl = tpl_out[tname]
     used |= set(mx)
     cells = []
-    for p, (k, par, h, b, inh, pk, cmx, cpr) in rows:
-        cells.append('{ "%s", "%s", %s, "%s", "%s", "%s", %s }' % (p[2:], k, "true" if h else "false", inh, pk,
-                                                                 ",".join(cmx), lua_props(cpr)))
+    for p, (k, par, h, b, inh, pk, cmx, cpr, rel) in rows:
+        cells.append('{ "%s", "%s", %s, "%s", "%s", "%s", %s%s }' % (p[2:], k, "true" if h else "false", inh, pk,
+                                                                   ",".join(cmx), lua_props(cpr),
+                                                                   (', "%s"' % rel) if rel else ""))
     out.append('  ["%s"] = { "%s", "%s", { %s }, %s, "%s" },' % (tname, kind, ",".join(mx), ", ".join(cells), lua_props(tprops),
                                                              ",".join(onl)))
 out.append("},")

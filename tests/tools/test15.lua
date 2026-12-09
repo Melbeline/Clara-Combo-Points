@@ -42,9 +42,9 @@ ClaraComboPointsDB = {
       ["  |cffff0000Bad|r  "] = { scale = 2 },
       Broken = "not a table",
     },
-    DEATHKNIGHT = { X = {} },
+    NOTACLASS = { X = {} }, -- (a corrupt entry: no such class in WoW Forever)
   },
-  active = { DRUID = "Raid", ROGUE = "Nope", DEATHKNIGHT = "X" },
+  active = { DRUID = "Raid", ROGUE = "Nope", NOTACLASS = "X" },
   window = { left = "x", top = 3, scale = 9, alpha = 0, extra = true },
 }
 
@@ -66,8 +66,8 @@ check(ns.Deserialize("N1e999;") == nil and ns.Deserialize("Nnan;") == nil and ns
   "infinite, not-a-number and hexadecimal numbers refused")
 check(ns.Deserialize("S5:abc") == nil and ns.Deserialize("{S1:aT") == nil and ns.Deserialize("{TT}") == nil and ns.Deserialize("") == nil
   and ns.Deserialize("X") == nil, "broken strings, tables and keys refused")
-check(ns.Deserialize(("{S1:a"):rep(9) .. "T" .. ("}"):rep(9)) == nil and ns.Deserialize(("{S1:a"):rep(8) .. "T" .. ("}"):rep(8)) ~= nil,
-  "no more than 8 tables within each other")
+check(ns.Deserialize(("{S1:a"):rep(13) .. "T" .. ("}"):rep(13)) == nil and ns.Deserialize(("{S1:a"):rep(12) .. "T" .. ("}"):rep(12)) ~= nil,
+  "no more than 12 tables within each other (a new character's setup with DynamicCam's settings: 9)")
 local bytes = {}
 for i = 0, 255 do bytes[#bytes + 1] = string.char(i) end
 local all = table.concat(bytes)
@@ -79,7 +79,7 @@ check(ns.Decode64("TWF") == nil and ns.Decode64("TW=u") == nil and ns.Decode64("
   "base64: wrong length, padding inside, foreign characters refused")
 
 out("== profiles kept in the saved variables")
-check(sv.saved.DEATHKNIGHT == nil and sv.active.DEATHKNIGHT == nil, "no profiles for a class the addon does not have")
+check(sv.saved.NOTACLASS == nil and sv.active.NOTACLASS == nil, "no profiles under a name that is no class of WoW Forever (a corrupt entry)")
 local raid = sv.saved.DRUID.Raid
 check(raid and raid.fontSize == 30 and raid.junk == nil and raid.locked == nil, "a profile keeps its settings, nothing unknown, no lock")
 check(raid.colors.cp1.r == 1 and raid.colors.cp2 and raid.icons and raid.icons.timerSize == 100, "colours checked, missing settings filled in")

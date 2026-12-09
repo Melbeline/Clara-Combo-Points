@@ -5,7 +5,7 @@ local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 local owner
-GameTooltip = { _shown = false }
+-- (the game's tooltip, its owner and unit watched: the other addons hook it as they load)
 function GameTooltip:SetOwner(o) owner = o end
 function GameTooltip:GetOwner() return owner end
 function GameTooltip:SetUnit(u) self.unit = u return true end

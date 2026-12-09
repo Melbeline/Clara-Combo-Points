@@ -191,7 +191,7 @@ local byes = {}
 for _, m in ipairs(Ours()) do if Body(m[2]) == "!" then byes[m[4]] = true end end
 check(byes["Elle Woods"] and not byes["Lulu Bleue"] and not byes["Piou Piou"], "said to Elle (Clara, online) only: the others have no Clara to hear it")
 M.addonSent = {}
-ReloadUI()
+M.Hardware(ReloadUI) -- (the player's /reload: Enter, a key)
 M.Fire("PLAYER_LOGOUT")
 check(Sent() == 0, "a reload: no goodbye")
 

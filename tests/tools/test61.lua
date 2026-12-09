@@ -121,8 +121,10 @@ local RESTRICTED = { PlayerInCombat = function() return S.inCombat == true end,
     local a, b = rule:match("^%[group%] (%S+); (%S+)$")
     return IsInGroup() and a or b
   end }
+-- (the game's own secure code sets the driver's attributes: never refused in a fight, as an addon's call would be)
+local function GameSet(k, v) rawset(D, "_attrs", rawget(D, "_attrs") or {}); D._attrs[k] = v end
 local function Snippet(newstate)
-  local handle = { GetAttribute = function(_, k) return D:GetAttribute(k) end, SetAttribute = function(_, k, v) D:SetAttribute(k, v) end,
+  local handle = { GetAttribute = function(_, k) return D:GetAttribute(k) end, SetAttribute = function(_, k, v) GameSet(k, v) end,
     GetFrameRef = function(_, name)
       local f = D:GetAttribute("frameref-" .. name)
       -- the handle on the frame: reaches an unprotected frame only out of combat; shows and places it from secure code
@@ -142,7 +144,7 @@ local function Snippet(newstate)
 end
 -- the game's manager at each pass: "go", not the value it holds: set, by the game
 local function Tick()
-  if D:GetAttribute("state-arm") ~= arm[2] then D:SetAttribute("state-arm", arm[2]) Snippet(arm[2]) end
+  if D:GetAttribute("state-arm") ~= arm[2] then GameSet("state-arm", arm[2]) Snippet(arm[2]) end
 end
 local function Run() local n = 0 while M.timers and #M.timers > 0 and n < 100 do M.RunTimer() n = n + 1 end end
 S.group = nil

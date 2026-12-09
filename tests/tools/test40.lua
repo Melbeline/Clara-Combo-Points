@@ -104,8 +104,8 @@ check(d.cvars.secureThing == nil and d.cvars.notInOptions == nil and d.cvars.som
 check(#d.bars == 7 and d.bars[1] and d.bars[2] and not d.bars[3], "the action bars shown")
 check(d.layout and d.layout.kind == 1 and d.layout.name == "Clara", "the Edit Mode layout")
 check(alts.done["Player-1"], "this character done")
-known(d.from == "Lola Moon - ", "where from (" .. tostring(d.from) .. "): none on WoW Forever, Id.AceKey nil with the realm empty"
-  .. " (AceDB's own character key stays \"Lola - \", Id.AceRekey never runs: two characters of one first name share it)")
+check(d.from == "Lola Rose", "where from: the whole name, as the newer AceDB keys a character on WoW Forever ("
+  .. tostring(d.from) .. ")")
 check(printed[#printed] and printed[#printed]:find("2 of 7 action bars shown, 3 game options", 1, true), "what it holds, in the chat: " .. tostring(printed[#printed]))
 ns:RefreshOptions()
 check(picker.text:GetText() == "Default", "the list shows it")
@@ -124,8 +124,8 @@ check(Items() == 'Profile for new characters | Default | None | <divider> | New 
 do -- (DynamicCam's settings with it: its situations, 5 levels deep)
   local full = ns:ExportAltProfile("Default")
   local okFull, fullName = ns:ImportAltProfile(full or "")
-  known(okFull, "a profile holding DynamicCam's settings imported back (AltSetup keeps an addon's settings 5 levels deep"
-    .. " under 4 of the export's own; Profiles.lua reads 8 at most)")
+  check(okFull, "a profile holding DynamicCam's settings imported back (an addon's settings 5 levels deep under 4 of the"
+    .. " export's own; an import reads 12)")
   if okFull then alts.profiles[fullName] = nil; alts.default = "Default" end
   d.ace.ClaraDynamicCamDB = nil -- (the round trip below without them)
 end
@@ -186,8 +186,12 @@ check(alts.profiles["Raid setup"] == nil and alts.default == "Default", "(delete
 
 -- a new character: its first login
 local reloads = 0
-C_UI = C_UI or {}
-C_UI.Reload = function() reloads = reloads + 1 end
+local mockReload = C_UI.Reload -- (the mock's: blocked without a click or a key, as in the game)
+C_UI.Reload = function()
+  local was = M.reloaded or 0
+  mockReload()
+  if (M.reloaded or 0) > was then reloads = reloads + 1 end
+end
 local function Said(pat) for _, line in ipairs(M.chat or {}) do if line:find(pat, 1, true) then return true end end return false end
 local function Fresh(guid, level)
   GUID, LEVEL = guid, level
@@ -210,9 +214,13 @@ check(CV.autoLootDefault.value == "0", "the account's own left as it is now")
 check(BARS[1] and BARS[2] and not BARS[3] and barCalls == 1, "its action bars")
 check(EditModeManagerFrame.layoutInfo.activeLayout == 3, "its Edit Mode layout")
 check(alts.done["Player-2"], "done")
-check(Said("the interface reloads to finish") and reloads == 0, "said in the chat")
+check(Said("reload the interface to finish") and reloads == 0, "said in the chat")
+M.blocked = {}
 M.RunTimer()
-check(reloads == 1 and M.popup == nil, "then the interface reloaded at once, no choice (the game's action bars need it)")
+check(reloads == 0 and #M.blocked == 0 and M.popup and M.popup.text:find('"Default" was put on this character', 1, true),
+  "then asked in the game's dialog box (a reload from a timer is blocked: it needs a click or a key)")
+M.PopupClick(1)
+check(reloads == 1 and #M.blocked == 0, "reload: reloaded (the click)")
 Fresh("Player-2", 1)
 ns:AltsAtLogin()
 check(#M.timers == 0, "its next login: nothing again")
@@ -232,10 +240,12 @@ M.Fire("PLAYER_REGEN_ENABLED"); RunUntil(function() return alts.done["Player-4"]
 check(CV.lockActionBars.value == "1" and alts.done["Player-4"], "out of combat: set")
 S.inCombat = true
 M.RunTimer()
-check(reloads == 0, "a fight begun meanwhile: no reload yet")
+check(reloads == 0 and M.popup == nil, "a fight begun meanwhile: not asked yet")
 S.inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED")
-check(reloads == 1, "the fight over: reloaded")
+check(reloads == 0 and M.popup and M.popup.text:find("put on this character", 1, true), "the fight over: asked")
+M.PopupClick(1)
+check(reloads == 1, "reload: reloaded")
 
 -- Edit Mode not ready yet: once it is
 Fresh("Player-5", 1)
@@ -261,9 +271,11 @@ M.Press(picker); M.Frame(0.016)
 M.MenuPick('Apply "Default" to this character')
 check(M.popup and M.popup.text:find("Apply the profile", 1, true), "applying asks first")
 M.PopupClick(1); M.RunTimer()
-check(CV.lockActionBars.value == "1" and alts.done["Player-7"] and Said("the interface reloads to finish"), "applied, said")
+check(CV.lockActionBars.value == "1" and alts.done["Player-7"] and Said("reload the interface to finish"), "applied, said")
 M.RunTimer()
-check(reloads == 1, "then reloaded")
+check(M.popup and M.popup.text:find("put on this character", 1, true), "then asked to reload")
+M.PopupClick(2)
+check(reloads == 0 and M.popup == nil, "later: not reloaded")
 
 -- a profile put on this session and its reload not done yet (the game's own reload starts a new session; here it does
 -- not): a new profile asks to reload first, and is saved once reloaded; not now: nothing saved
@@ -274,13 +286,13 @@ M.PopupClick(1); Timers()
 check(M.popup and M.popup.text:find("after a reload", 1, true) and M.popup.text:find('"After reload"', 1, true),
   "a reload waiting: asked to reload first")
 M.PopupClick(2)
-check(alts.profiles["After reload"] == nil and reloads == 1, "not now: nothing saved, no reload")
+check(alts.profiles["After reload"] == nil and reloads == 0, "not now: nothing saved, no reload")
 M.Press(picker); M.Frame(0.016)
 M.MenuPick("New profile from this character...")
 M.popup.editBox = { GetText = function() return "After reload" end }
 M.PopupClick(1); Timers()
 M.PopupClick(1)
-check(reloads == 2 and alts.after and alts.after.name == "After reload" and alts.profiles["After reload"] == nil,
+check(reloads == 1 and alts.after and alts.after.name == "After reload" and alts.profiles["After reload"] == nil,
   "reload and save: reloaded, to be saved once reloaded")
 ns:AltsAtLogin(); Timers()
 check(alts.profiles["After reload"] ~= nil and alts.after == nil, "once reloaded: saved")

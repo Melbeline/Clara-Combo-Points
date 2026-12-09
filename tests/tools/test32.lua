@@ -79,11 +79,21 @@ local p = byItem[13446]
 check(p and p:GetAttribute("type1") == "item" and p:GetAttribute("item") == "item:13446" and p:GetAttribute("type2") == "item",
   "the potion: used by a click (either button)")
 local oil = byItem[20749]
-check(oil and oil:GetAttribute("type1") == "macro" and oil:GetAttribute("macrotext") == "/use item:20749\n/use 16"
-  and oil:GetAttribute("type2") == "macro" and oil:GetAttribute("macrotext2") == "/use item:20749\n/use 17",
-  "the wizard oil (a weapon enhancement): left click on the main hand, right click on the off hand")
+check(oil and oil:GetAttribute("type1") == "item" and oil:GetAttribute("item") == "item:20749" and oil:GetAttribute("type2") == "item"
+  and oil:GetAttribute("target-slot1") == 16 and oil:GetAttribute("target-slot2") == 17 and not oil:GetAttribute("macrotext"),
+  "the wizard oil (a weapon enhancement): the game's item action, then the main hand (left) or the off hand (right)")
+S.targetingItems = { [20749] = true, [99001] = true } -- (used, they wait for the weapon to be picked)
+M.casts = {}
+oil:Click("LeftButton"); oil:Click("RightButton")
+check(M.casts[1] == "use:item:20749" and M.casts[2] == "slot 16" and M.casts[3] == "use:item:20749" and M.casts[4] == "slot 17",
+  "clicked: used on the main hand (left), on the off hand (right)")
+M.casts = {}
+M.UserMacro("/click " .. oil:GetName() .. " RightButton")
+check(M.casts[1] == "use:item:20749" and M.casts[2] == "slot 17" and #M.forbidden == 0,
+  "a macro of the player's that /clicks it: the same (no macro run within a macro, which the game forbids)")
 local ip = byItem[99001]
-check(ip and ip:GetAttribute("macrotext") == "/use item:99001\n/use 16", "the venom, learned: the same")
+check(ip and ip:GetAttribute("type1") == "item" and ip:GetAttribute("item") == "item:99001" and ip:GetAttribute("target-slot1") == 16,
+  "the venom, learned: the same")
 ip._scripts.OnEnter(ip)
 check(GameTooltip._lines and GameTooltip._lines[1] == "item:99001", "its tooltip: the item's")
 

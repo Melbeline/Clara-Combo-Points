@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 addon=${1:-/home/user/Clara-Combo-Points/ClaraComboPoints}
 out=${2:-/tmp/claude-0/-home-user/a40ebf08-b1d3-5823-a679-3c8357a6d5fa/scratchpad/suite_out}
 mkdir -p "$out"
-ls test.lua test[0-9]*.lua | sort -V | xargs -P 4 -I{} sh -c '../venv/bin/python -I run.py "$PWD" "$1" "$2" > "$3/$2.out" 2>&1' _ "$addon" {} "$out"
+ls test.lua test[0-9]*.lua | sort -V | xargs -P 4 -I{} sh -c 'timeout 600 ../venv/bin/python -I run.py "$PWD" "$1" "$2" > "$3/$2.out" 2>&1 || [ $? != 124 ] || echo "ERR TIMEOUT: still running after 600 s (a loop that never ends?)" >> "$3/$2.out"' _ "$addon" {} "$out"
 for t in test.lua $(ls test[0-9]*.lua | sort -V); do
   r="$out/$t.out"
   n=$(grep -c '  FAIL' "$r")

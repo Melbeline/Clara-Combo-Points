@@ -20,12 +20,14 @@ local bags = { [2672] = 13, [2678] = 7, [6889] = 97, [2678.5] = 0, [2318] = 18 }
 C_Item = C_Item or {}
 C_Item.GetItemCount = function(id) return bags[id] or 0 end
 local gameCount = {}
+-- (WoW Forever's numbers, Blizzard_APIDocumentationGenerated: Modifying 0, Basic 1, Finishing 2, Automatic 3)
+local BASIC, MODIFYING = Enum.CraftingReagentType.Basic, Enum.CraftingReagentType.Modifying
 local schematics = {
-  [2538] = { { quantityRequired = 2, reagentType = 0, reagents = { { itemID = 2672 } } }, { quantityRequired = 1, reagentType = 0, reagents = { { itemID = 2678 } } } }, -- 13/2, 7/1: 6
-  [8604] = { { quantityRequired = 1, reagentType = 0, reagents = { { itemID = 6889 } } }, { quantityRequired = 1, reagentType = 1, required = false, reagents = { { itemID = 1 } } } }, -- 97 (an optional slot aside)
+  [2538] = { { quantityRequired = 2, reagentType = BASIC, reagents = { { itemID = 2672 } } }, { quantityRequired = 1, reagentType = BASIC, reagents = { { itemID = 2678 } } } }, -- 13/2, 7/1: 6
+  [8604] = { { quantityRequired = 1, reagentType = BASIC, reagents = { { itemID = 6889 } } }, { quantityRequired = 1, reagentType = MODIFYING, required = false, reagents = { { itemID = 1 } } } }, -- 97 (an optional slot aside)
   [9999] = {},
   -- Camp Tent as WoW Forever gives it: its basic slot not marked required (the game counts it all the same)
-  [6704] = { { quantityRequired = 5, reagentType = 0, required = false, reagents = { { itemID = 2318 } } } },
+  [6704] = { { quantityRequired = 5, reagentType = BASIC, required = false, reagents = { { itemID = 2318 } } } },
 }
 C_TradeSkillUI = {
   GetCraftableCount = function(id) return gameCount[id] or 0 end, -- (WoW Forever: 0)

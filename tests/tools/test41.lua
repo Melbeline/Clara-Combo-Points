@@ -9,7 +9,7 @@ local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c th
 -- shown; none shown (the interface hidden): nonsense, as GetBounds gives then
 local CV = { EnableBlinkApplicationIcon = "1" }
 C_CVar = { GetCVar = function(n) return CV[n] end, SetCVar = function(n, v) CV[n] = tostring(v) end }
-local c = CreateFrame("Frame", "CompactRaidFrameContainer", UIParent)
+local c = CompactRaidFrameContainer -- (the game's: its own functions there, ApplyToFrames... that other modules call)
 local refreshes, stuck = 0, false
 function c:RefreshSize()
   refreshes = refreshes + 1

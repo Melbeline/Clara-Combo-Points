@@ -102,9 +102,34 @@ C_GameRules = { IsGameRuleActive = function(rule)
 end, GetActiveGameMode = function() return 0 end }
 function UnitRace(u) return "Human", "Human" end
 function GetCurrentRegion() return 3 end
-function ReloadUI() M.reloaded = (M.reloaded or 0) + 1 end
+-- Hardware events: a click, a key, a menu entry or a dialog's button the player uses (M.Press, M.Key, M.MenuPick,
+-- M.PopupClick, a Click() from the test's own code, M.Hardware). WoW Forever does some things only within one: a reload
+-- of the interface asked from a timer or an event is blocked (ADDON_ACTION_BLOCKED, as BugSack showed it from
+-- AltSetup.lua): nothing done, M.blocked records it. An event or a timer run meanwhile is no hardware event.
+M.hw = 0
+function M.Hardware(fn, ...)
+  local was, n, args = M.hw, select("#", ...), { ... }
+  M.hw = was + 1
+  local r = { xpcall(function() return fn(unpack(args, 1, n)) end, debug.traceback) }
+  M.hw = was
+  if not r[1] then error(r[2], 0) end
+  return unpack(r, 2, table.maxn(r))
+end
+-- (an event, a timer, a frame's update: the player's press is over. An error left through: M.Hardware above it, if
+-- any, puts its count back)
+local function Restore(was, ...) M.hw = was; return ... end
+function M.NoHardware(fn, ...)
+  local was = M.hw
+  M.hw = 0
+  return Restore(was, fn(...))
+end
+local function Reload(name)
+  if M.hw <= 0 then M.Block(name .. " (no click or key: a reload needs one)") return end
+  M.reloaded = (M.reloaded or 0) + 1
+end
+function ReloadUI() Reload("ReloadUI") end
 C_UI = C_UI or {}
-function C_UI.Reload() M.reloaded = (M.reloaded or 0) + 1 end -- (the same reload, as the game's /reload asks it)
+function C_UI.Reload() Reload("C_UI.Reload") end -- (the same reload, as the game's /reload asks it)
 -- spells the character knows (S.knownSpells[id] = true), shapeshift form index (S.form)
 function IsPlayerSpell(id) return (S.knownSpells or {})[id] == true end
 function GetShapeshiftForm() return S.form or 0 end
@@ -505,7 +530,8 @@ MenuUtil = { CreateContextMenu = function(owner, generator)
 end }
 -- A mouse press: open menus close unless the frame pressed handles it (as the game's
 -- GLOBAL_MOUSE_DOWN), then the click.
-function M.Press(frame, button)
+function M.Press(frame, button) return M.Hardware(M.PressRaw, frame, button) end
+function M.PressRaw(frame, button)
   button = button or "LeftButton"
   local handles = frame.HandlesGlobalMouseEvent and frame:HandlesGlobalMouseEvent(button, "GLOBAL_MOUSE_DOWN")
   if not handles and M.menu then M.menu:Close() end
@@ -517,7 +543,8 @@ function M.MenuItem(text)
   for _, item in ipairs(M.menu and M.menu.items or {}) do if item.text == text then return item end end
 end
 -- an entry of a submenu (parent: the entry that opens it)
-function M.MenuSubPick(parent, text)
+function M.MenuSubPick(parent, text) return M.Hardware(M.MenuSubPickRaw, parent, text) end
+function M.MenuSubPickRaw(parent, text)
   local p = assert(M.MenuItem(parent), "no menu entry " .. tostring(parent))
   for _, item in ipairs(p.items or {}) do
     if item.text == text then
@@ -529,7 +556,8 @@ function M.MenuSubPick(parent, text)
   end
   error("no submenu entry " .. tostring(text))
 end
-function M.MenuPick(text)
+function M.MenuPick(text) return M.Hardware(M.MenuPickRaw, text) end
+function M.MenuPickRaw(text)
   local item = assert(M.MenuItem(text), "no menu entry " .. tostring(text))
   if item.IsEnabled and not item:IsEnabled() then return end -- (a disabled entry: the game's does nothing on a click)
   if item.kind == "radio" or item.kind == "checkbox" then item.setSelected(item.data) else item.callback(item.data) end
@@ -573,6 +601,15 @@ function strsplit(sep, text, limit)
 end
 -- the items worn (S.inventory[slot] = item ID)
 function GetInventoryItemID(unit, slot) return unit == "player" and (S.inventory or {})[slot] or nil end
+-- items to be worn (S.equipSlots[id] = the slot it goes in: a fishing pole 16), and whether worn
+local function ItemID(item) return tonumber(tostring(item or ""):match("(%d+)")) end
+C_Item = C_Item or {}
+C_Item.IsEquippableItem = function(item) local id = ItemID(item); return id ~= nil and (S.equipSlots or {})[id] ~= nil end
+C_Item.IsEquippedItem = function(item)
+  local id = ItemID(item)
+  for _, worn in pairs(S.inventory or {}) do if worn == id then return true end end
+  return false
+end
 function GetInventoryItemLink(unit, slot)
   local id = GetInventoryItemID(unit, slot)
   return id and ("|cffffffff|Hitem:" .. id .. "|h[item " .. id .. "]|h|r") or nil
@@ -639,7 +676,7 @@ C_Item.GetWeaponEnchantInfo = function(slot)
   end
   return list
 end
-function M.RunTimer(i) local fn = table.remove(M.timers, i or 1); if fn then fn() end end
+function M.RunTimer(i) local fn = table.remove(M.timers, i or 1); if fn then M.NoHardware(fn) end end
 UISpecialFrames = {}
 tinsert = table.insert
 -- the game's global names for the Lua library (its trigonometry in degrees, as the client's)
@@ -1066,7 +1103,8 @@ function Frame:SetPropagateKeyboardInput(on)
   self._propagate = on
 end
 -- a key pressed while a frame takes the keyboard: OnKeyDown, then OnChar for a character
-function M.Key(frame, key, char)
+function M.Key(frame, key, char) return M.Hardware(M.KeyRaw, frame, key, char) end
+function M.KeyRaw(frame, key, char)
   if frame._scripts.OnKeyDown then frame._scripts.OnKeyDown(frame, key) end
   if char and frame._scripts.OnChar then frame._scripts.OnChar(frame, char) end
 end
@@ -1105,8 +1143,15 @@ function Frame:SetFixedFrameLevel(v) self._fixedLevel = v and true or false end
 function Frame:HasFixedFrameStrata() return self._fixedStrata == true end
 function Frame:HasFixedFrameLevel() return self._fixedLevel == true end
 local Button = class("Button", Frame)
+-- (a Click() from the test's own code is the player's click: a hardware event; one from an addon's code is not)
+local function FromTest(level)
+  local info = debug.getinfo(level + 1, "S")
+  local src = info and info.source or ""
+  return not src:find("%.lua$")
+end
 function Button:Click(button)
   if self._disabled then return end
+  if M.hw <= 0 and FromTest(2) then return M.Hardware(self.Click, self, button) end
   if self._kind == "CheckButton" then self._checked = not self._checked end
   local scripts = self._scripts
   if scripts and scripts.PreClick then scripts.PreClick(self, button or "LeftButton") end
@@ -1881,6 +1926,103 @@ M.TEMPLATES.UIPanelScrollFrameTemplate = function(f)
   f.ScrollBar:SetPoint("TOPLEFT", f, "TOPRIGHT", 6, -16); f.ScrollBar:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", 6, 16)
   f.ScrollBar:SetWidth(16); f.ScrollBar:SetMinMaxValues(0, 0)
 end
+-- the game's faux scroll frames (Blizzard_SharedXML/SecureScrollTemplates.lua, as it writes them): the offset a
+-- list reads (0 before any scroll), its scroll bar shown only when the items outnumber the rows
+function FauxScrollFrame_GetChildFrames(frame)
+	local frameName = frame:GetName();
+	if frameName then
+		return _G[ frameName.."ScrollBar" ], _G[ frameName.."ScrollChildFrame" ], _G[ frameName.."ScrollBarScrollUpButton" ], _G[ frameName.."ScrollBarScrollDownButton" ];
+	else
+		return frame.ScrollBar, frame.ScrollChildFrame, frame.ScrollBar.ScrollUpButton, frame.ScrollBar.ScrollDownButton;
+	end
+end
+
+function FauxScrollFrame_Update(frame, numItems, numToDisplay, buttonHeight, button, smallWidth, bigWidth, highlightFrame, smallHighlightWidth, bigHighlightWidth, alwaysShowScrollBar)
+	local scrollBar, scrollChildFrame, scrollUpButton, scrollDownButton = FauxScrollFrame_GetChildFrames(frame);
+	-- If more than one screen full of items then show the scrollbar
+	local showScrollBar;
+	if ( numItems > numToDisplay or alwaysShowScrollBar ) then
+		frame:Show();
+		showScrollBar = 1;
+	else
+		scrollBar:SetValue(0);
+		frame:Hide();
+	end
+	if ( frame:IsShown() ) then
+		local scrollFrameHeight = 0;
+		local scrollChildHeight = 0;
+
+		if ( numItems > 0 ) then
+			scrollFrameHeight = (numItems - numToDisplay) * buttonHeight;
+			scrollChildHeight = numItems * buttonHeight;
+			if ( scrollFrameHeight < 0 ) then
+				scrollFrameHeight = 0;
+			end
+			scrollChildFrame:Show();
+		else
+			scrollChildFrame:Hide();
+		end
+		local maxRange = (numItems - numToDisplay) * buttonHeight;
+		if (maxRange < 0) then
+			maxRange = 0;
+		end
+		scrollBar:SetMinMaxValues(0, maxRange);
+		scrollBar:SetValueStep(buttonHeight);
+		scrollBar:SetStepsPerPage(numToDisplay-1);
+		scrollChildFrame:SetHeight(scrollChildHeight);
+
+		-- Arrow button handling
+		if ( scrollBar:GetValue() == 0 ) then
+			scrollUpButton:Disable();
+		else
+			scrollUpButton:Enable();
+		end
+		if ((scrollBar:GetValue() - scrollFrameHeight) == 0) then
+			scrollDownButton:Disable();
+		else
+			scrollDownButton:Enable();
+		end
+
+		-- Shrink because scrollbar is shown
+		if ( highlightFrame ) then
+			highlightFrame:SetWidth(smallHighlightWidth);
+		end
+		if ( button ) then
+			for i=1, numToDisplay do
+				_G[button..i]:SetWidth(smallWidth);
+			end
+		end
+	else
+		-- Widen because scrollbar is hidden
+		if ( highlightFrame ) then
+			highlightFrame:SetWidth(bigHighlightWidth);
+		end
+		if ( button ) then
+			for i=1, numToDisplay do
+				_G[button..i]:SetWidth(bigWidth);
+			end
+		end
+	end
+	return showScrollBar;
+end
+
+function FauxScrollFrame_OnVerticalScroll(self, value, itemHeight, updateFunction)
+	local scrollbar = FauxScrollFrame_GetChildFrames(self);
+	scrollbar:SetValue(value);
+	self.offset = math.floor((value / itemHeight) + 0.5);
+	if ( updateFunction ) then
+		updateFunction(self);
+	end
+end
+
+function FauxScrollFrame_GetOffset(frame)
+	return frame.offset or 0;
+end
+
+function FauxScrollFrame_SetOffset(frame, offset)
+	frame.offset = offset;
+end
+
 M.TEMPLATES.UIPanelCloseButton = function(b)
   b:SetSize(24, 24)
   b:SetScript("OnClick", function(self) self:GetParent():Hide() end)
@@ -1952,10 +2094,69 @@ M.TEMPLATES.SecureActionButtonTemplate = function(b)
       end
     end
     local kind = Attr("type")
-    if kind == "spell" then M.casts = M.casts or {}; table.insert(M.casts, Attr("spell")) end
-    if kind == "macro" then M.casts = M.casts or {}; table.insert(M.casts, "macro:" .. tostring(Attr("macrotext"))) end
+    M.casts = M.casts or {}
+    if kind == "spell" then table.insert(M.casts, Attr("spell")) end
+    if kind == "macro" then
+      local text = Attr("macrotext")
+      if M.inMacro then -- (a macro of the player's /clicking this button: the game forbids a macro run within one)
+        M.Forbid("RunMacroText() from " .. tostring(self._name or "a button") .. " (a macro run within a macro: a /click on it)")
+        return
+      end
+      table.insert(M.casts, "macro:" .. tostring(text))
+      M.RunMacroLines(text)
+    end
+    if kind == "item" then -- (SECURE_ACTIONS.item: worn if it is to be and is not yet, else used)
+      local item = Attr("item")
+      if C_Item.IsEquippableItem(item) and not C_Item.IsEquippedItem(item) then
+        table.insert(M.casts, "equip:" .. tostring(item))
+        local id = tonumber(tostring(item):match("(%d+)"))
+        local slot = id and (S.equipSlots or {})[id]
+        if slot then S.inventory = S.inventory or {}; S.inventory[slot] = id end
+      else
+        table.insert(M.casts, "use:" .. tostring(item))
+        local id = tonumber(tostring(item):match("(%d+)"))
+        if id and (S.targetingItems or {})[id] then M.itemTargeting = true end
+      end
+    end
+    if kind == "click" then -- (its clickbutton clicked, the same mouse button)
+      local target = Attr("clickbutton")
+      if type(target) == "table" and target.Click then target:Click(button) end
+    end
+    -- (then, a spell waiting for an item to be picked: the one at target-slot, or target-bag + target-slot)
+    if SpellCanTargetItem() then
+      local bag, slot = Attr("target-bag"), Attr("target-slot")
+      if slot then
+        table.insert(M.casts, bag and ("bag " .. bag .. " slot " .. slot) or ("slot " .. slot))
+        M.itemTargeting = nil
+      end
+    end
   end)
 end
+-- a spell waiting for an item to be picked (a weapon oil used: S.targetingItems[id]), till one is
+function SpellCanTargetItem() return M.itemTargeting == true end
+function SpellIsTargeting() return M.itemTargeting == true end
+-- a macro's lines the mock runs: its /click ones ("/click [nomod] Name Button"), the rest only recorded
+function M.RunMacroLines(text)
+  local was = M.inMacro
+  M.inMacro = true
+  local ok, err = pcall(function()
+    for line in tostring(text or ""):gmatch("[^\n]+") do
+      local cond, rest = line:match("^/click%s+%[([^%]]*)%]%s*(.*)$")
+      if not cond then rest = line:match("^/click%s+(.*)$") end
+      if rest then
+        local mod = (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown())
+        local skip = (cond == "nomod" and mod) or (cond == "mod" and not mod)
+        local name, btn = rest:match("^(%S+)%s*(%S*)")
+        local b = not skip and name and _G[name]
+        if type(b) == "table" and b.Click then b:Click(btn ~= "" and btn or "LeftButton") end
+      end
+    end
+  end)
+  M.inMacro = was
+  if not ok then error(err, 0) end
+end
+-- a macro of the player's own (its /click lines), run by a key of theirs
+function M.UserMacro(text) return M.Hardware(M.RunMacroLines, text) end
 M.TEMPLATES.PanelTabButtonTemplate = function(t)
   t:SetSize(10, 32)
   for _, k in ipairs({ "Left", "Middle", "Right", "LeftActive", "MiddleActive", "RightActive" }) do t[k] = tex(t); t[k]:SetWidth(k:find("Middle") and 1 or 20) end
@@ -2136,7 +2337,8 @@ function StaticPopup_Show(which, a1, a2, data)
   M.popup = { which = which, info = info, data = data, text = info.text:format(a1, a2), buttons = buttons }
   return M.popup
 end
-function M.PopupClick(i)
+function M.PopupClick(i) return M.Hardware(M.PopupClickRaw, i) end
+function M.PopupClickRaw(i)
   local pop = assert(M.popup, "no dialog shown")
   assert(pop.buttons[i], "no button " .. i)
   M.popup = nil
@@ -2482,7 +2684,21 @@ function EventUtil.RegisterOnceFrameEventAndCallback(event, fn)
   M.eventWaits[event] = M.eventWaits[event] or {}
   table.insert(M.eventWaits[event], fn)
 end
-function M.Fire(event, ...)
+function M.Fire(...) return M.NoHardware(M.FireRaw, ...) end
+-- (the game sends PLAYER_LOGIN once per load of the interface: a second one in the same load is no game's; a new
+-- session is M.NewSession)
+M.oddEvents = {}
+function M.FireRaw(event, ...)
+  -- (the game lifts the fight's lockdown before it sends PLAYER_REGEN_ENABLED: its handlers may call protected
+  -- functions, as they do to catch up on what the fight held back)
+  if event == "PLAYER_REGEN_ENABLED" then M.state.inCombat = false end
+  if event == "PLAYER_LOGIN" then
+    local load = M.addonLoads or 0
+    if M.loginOf == load and load > 0 then
+      table.insert(M.oddEvents, "PLAYER_LOGIN twice in one load of the interface (the game: once; a new session: M.NewSession)")
+    end
+    M.loginOf = load
+  end
   if M.eventWaits[event] then
     local waits = M.eventWaits[event]
     M.eventWaits[event] = nil
@@ -2521,7 +2737,8 @@ function M.Fire(event, ...)
   end
   if lifted then M.regenDisabling = nil end
 end
-function M.Frame(dt)
+function M.Frame(dt) return M.NoHardware(M.FrameRaw, dt) end
+function M.FrameRaw(dt)
   M.now = (M.now or 0) + dt
   for _, f in ipairs(M.frames) do
     if f._scripts and f._scripts.OnUpdate and f:IsVisible() and not M.Stale(f) then f._scripts.OnUpdate(f, dt) end
@@ -3309,6 +3526,37 @@ function M.LoadAddonAs(dir, tocName, addonName, ns)
   end
   a.loading, a.loaded = nil, true
 end
+-- A new session of the game: a /reload (reload true) or the next login. The logout first (PLAYER_LOGOUT: the addon
+-- saves), its saved variables (its .toc's) written and read back as the game does (copies: no table kept), the last
+-- load's frames gone (M.Stale), its timers too; the addon loaded again, then ADDON_LOADED, PLAYER_LOGIN and
+-- PLAYER_ENTERING_WORLD (isInitialLogin, isReloadingUi). change(saved): edits the files in between. Returns its table.
+local function Copy(v, seen)
+  if type(v) ~= "table" then return v end
+  seen = seen or {}
+  if seen[v] then return seen[v] end
+  local t = {}
+  seen[v] = t
+  for k, x in pairs(v) do t[Copy(k, seen)] = Copy(x, seen) end
+  return t
+end
+function M.NewSession(dir, reload, change)
+  M.Fire("PLAYER_LOGOUT")
+  local toc = assert(io.open(dir .. "/ClaraComboPoints.toc", "rb")):read("*a")
+  local names = {}
+  for field in toc:gmatch("##%s*SavedVariables[%w]*:%s*([^\r\n]*)") do
+    for name in field:gmatch("[%w_]+") do names[#names + 1] = name end
+  end
+  local saved = {}
+  for _, name in ipairs(names) do saved[name] = Copy(rawget(_G, name)) end
+  if change then change(saved) end
+  M.timers = {}
+  for _, name in ipairs(names) do rawset(_G, name, saved[name]) end
+  local ns = {}
+  M.LoadAddon(dir, ns)
+  M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
+  M.Fire("PLAYER_ENTERING_WORLD", not reload, reload and true or false)
+  return ns
+end
 -- (the built-in Clique needs its libraries, loaded by XML, which this mock does not read: its files are left out unless
 -- a test asks for them, M.withClique, and loads those libraries itself)
 function M.LoadAddon(dir, ns)
@@ -3356,12 +3604,29 @@ function classes.Frame:GetAttribute(k) return self._attrs and self._attrs[k] end
 -- In combat the game blocks these on protected frames (secure ones and their parents): the call
 -- does nothing and M.blocked records it (a test can then fail on it).
 M.blocked = {}
+M.blockedAll = {} -- (every one, for the run's report: a test may empty M.blocked)
+-- (the run's report names the addon's line that made the call, as BugSack does: the first line of the stack not this
+-- mock's nor the client's)
+local function caller()
+  for line in debug.traceback("", 3):gmatch("[^\n]+") do
+    local at = line:match("^%s*([^%[%s][^:]*:%d+):")
+    if at then return at end
+  end
+end
+function M.Block(what)
+  table.insert(M.blocked, what)
+  local at = caller()
+  table.insert(M.blockedAll, at and (what .. " (" .. at .. ")") or what)
+end
+-- an action the game forbids an addon at any time (ADDON_ACTION_FORBIDDEN): nothing done, BugSack shows it
+M.forbidden = {}
+function M.Forbid(what) table.insert(M.forbidden, what) end
 local function Guarded(c, name)
   local fn = rawget(c, name)
   if not fn then return end
   c[name] = function(self, ...)
     if M.Locked() and (self._secure or self._protected) then
-      table.insert(M.blocked, name .. " on " .. tostring(self._name or self._kind))
+      M.Block(name .. " on " .. tostring(self._name or self._kind))
       return
     end
     return fn(self, ...)
@@ -3372,7 +3637,7 @@ for _, n in ipairs({ "Show", "Hide", "SetScale", "SetAttribute", "SetShown", "Se
 -- (SetPassThroughButtons: protected for every frame in a fight, as the game's documentation has it; the mouse buttons a
 -- frame lets through to the one under it, M.PassesThrough)
 function classes.Frame:SetPassThroughButtons(...)
-  if M.Locked() then table.insert(M.blocked, "SetPassThroughButtons on " .. tostring(self._name or self._kind)); return end
+  if M.Locked() then M.Block("SetPassThroughButtons on " .. tostring(self._name or self._kind)); return end
   self._passThrough = {}
   for i = 1, select("#", ...) do self._passThrough[(select(i, ...))] = true end
 end
@@ -3382,7 +3647,7 @@ function M.PassesThrough(f, button) return f._passThrough ~= nil and f._passThro
 -- action takes the key's off. In combat the game blocks them (as protected): nothing done, M.blocked records it.
 M.overrideBindings = {}
 local function Override(what, owner, key, action)
-  if M.Locked() then table.insert(M.blocked, what .. " " .. tostring(key)); return end
+  if M.Locked() then M.Block(what .. " " .. tostring(key)); return end
   local own = M.overrideBindings[owner] or {}
   M.overrideBindings[owner] = own
   own[key] = action
@@ -3396,7 +3661,7 @@ function SetOverrideBindingSpell(owner, _, key, spell) Override("SetOverrideBind
 function SetOverrideBindingItem(owner, _, key, item) Override("SetOverrideBindingItem", owner, key, item and ("ITEM " .. item)) end
 function SetOverrideBindingMacro(owner, _, key, macro) Override("SetOverrideBindingMacro", owner, key, macro and ("MACRO " .. macro)) end
 function ClearOverrideBindings(owner)
-  if M.Locked() then table.insert(M.blocked, "ClearOverrideBindings"); return end
+  if M.Locked() then M.Block("ClearOverrideBindings"); return end
   M.overrideBindings[owner] = nil
 end
 
@@ -3787,13 +4052,19 @@ do
     for _, t in ipairs(parts) do
       local T = M.gameTemplates[t]
       if T then
+        -- (a child its XML names "$parent...": named past the nearest named one of the frame and its ancestors, as the
+        -- game names it, "MyListScrollBar"; none named, it has no name)
+        local named = f
+        while named and not (named.GetName and named:GetName()) do named = named.GetParent and named:GetParent() end
+        local base = named and named:GetName()
         for _, row in ipairs(T[3]) do
           local rel, kind, hidden, inherits, key, mx, props = row[1], row[2], row[3], row[4], row[5], row[6], row[7]
+          local cname = base and row[8] and base .. row[8]:sub(2) or nil
           local parent = f
           local parentRel = rel:match("^(.+)%.[^.]+$")
           if parentRel then for k in parentRel:gmatch("[^.]+") do parent = type(parent) == "table" and kid(parent, k) or nil end end
           if type(parent) == "table" and parent.CreateTexture then
-            local c = xmlChild(parent, kind, nil, inherits, key, mx, props)
+            local c = xmlChild(parent, kind, cname, inherits, key, mx, props)
             if c then
               if hidden then c:Hide() end
               applyProps(c, props)
@@ -4085,6 +4356,46 @@ do
       return true
     end
     return loadAddOn(x)
+  end
+end
+
+-- WoW Forever's secret geometry ("SecretWhenAnchoringSecret" in its API documentation): a font string showing a secret
+-- text (a target's name in a fight) gives its place, its size and the mouse over it as secrets, and so does every
+-- region anchored to it, to an addon's code (the mock's own reads, and a test's, stay plain). A secret can be neither
+-- compared nor counted with: BugSack showed TargetMacro.lua's IsMouseOver on the target's name 11995 times.
+local GEOMETRY = { "IsMouseOver", "GetRect", "GetScaledRect", "GetLeft", "GetRight", "GetTop", "GetBottom", "GetCenter",
+  "GetWidth", "GetHeight", "GetSize", "GetPoint", "GetPointByName", "Intersects",
+  "GetStringWidth", "GetStringHeight", "GetUnboundedStringWidth", "GetNumLines", "IsTruncated", "GetWrappedWidth" }
+local function AnchorSecret(r, seen)
+  if type(r) ~= "table" or issecretvalue(r) then return false end
+  if rawget(r, "_kind") == "FontString" and issecretvalue(rawget(r, "_text")) then return true end
+  local points = rawget(r, "_points")
+  if not points or #points == 0 then return false end
+  seen = seen or {}
+  if seen[r] then return false end
+  seen[r] = true
+  for _, p in ipairs(points) do if AnchorSecret(p[2], seen) then return true end end
+  return false
+end
+M.AnchorSecret = AnchorSecret
+local function SecretAll(...)
+  local n, t = select("#", ...), { ... }
+  for i = 1, n do if t[i] ~= nil and not issecretvalue(t[i]) then t[i] = M.Secret(t[i]) end end
+  return unpack(t, 1, n)
+end
+for _, c in pairs(classes) do
+  for _, name in ipairs(GEOMETRY) do
+    local fn = rawget(c, name)
+    if fn then
+      c[name] = function(self, ...)
+        if AnchorSecret(self) then
+          local info = debug.getinfo(2, "S")
+          -- (an addon's file; or a tail call, its caller gone: never the mock's own, which makes none)
+          if info and (info.source:find("%.lua$") or info.what == "tail") then return SecretAll(fn(self, ...)) end
+        end
+        return fn(self, ...)
+      end
+    end
   end
 end
 

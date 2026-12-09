@@ -176,5 +176,32 @@ check(said[#said] and said[#said]:find(ns.L.TM_NOT_KEPT:format("ClaraTarget"), 1
 local r = ns:TargetMacroReport()
 check(r:find("not kept by the game: Lost Mob", 1, true) and r:find("ClaraTarget #1 /tm 8 | /tar Once Only", 1, true), r)
 EditMacro = oldEdit
+
+out("== WoW Forever: the target's name a secret (a fight): the place of the game's name and the mouse over it secrets too")
+-- (the game's target frame as its XML lays the name: 90 x 12, from its reputation bar's top right corner)
+local tf = CreateFrame("Frame", nil, UIParent)
+tf:SetSize(232, 100); tf:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 300, -300)
+local rep = tf:CreateTexture(nil, "ARTWORK")
+rep:SetSize(119, 19); rep:SetPoint("TOPRIGHT", tf, "TOPRIGHT", -26, -26)
+local nameFS = tf:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+nameFS:SetSize(90, 12); nameFS:SetPoint("TOPLEFT", rep, "TOPRIGHT", -106, -1)
+tf.TargetFrameContent = { TargetFrameContentMain = { Name = nameFS } }
+TargetFrame = tf
+local function OverFromAddon(r) return assert(loadstring("local r = ... return r:IsMouseOver()", "@Addon.lua"))(r) end
+targetName = "Plain Mob"; nameFS:SetText(targetName)
+M.CursorOn(nameFS)
+Up("LeftButton"); now = now + 0.2; Up("LeftButton"); now = now + 2
+check(Body() == "/tm 8\n/tar Plain Mob" and ns.TargetProbes.name ~= nil, "a plain name: written (its place kept, read while plain)")
+targetName = M.Secret("Fight Mob"); nameFS:SetText(targetName)
+check(issecretvalue(OverFromAddon(nameFS)), "(the mock: the mouse over a secret text, a secret to an addon)")
+local errs, n2 = #M.luaErrors, #said
+Up("LeftButton"); now = now + 0.2; Up("LeftButton"); now = now + 2
+check(#M.luaErrors == errs and #said == n2 + 1 and said[#said]:find(ns.L.TM_SECRET:format("ClaraTarget"), 1, true),
+  "a double click on it: no error (a secret never compared), said that a secret name cannot be written")
+M.cursorX, M.cursorY = -1000, -1000
+n2 = #said
+Up("LeftButton"); now = now + 0.2; Up("LeftButton"); now = now + 2
+check(#M.luaErrors == errs and #said == n2, "the mouse elsewhere: nothing, no error")
+TargetFrame = nil
 out("")
 out(fails .. " failure(s)")
