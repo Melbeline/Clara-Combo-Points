@@ -109,12 +109,12 @@ function EnhancedRaidFrames:UpdateTargetMarker(frame, setAppearance)
 
 	if index and index >= 1 and index <= 8 then
 		-- Get the full texture path for the marker
-		-- (Clara Combo Points: the sheet's cell computed if the game's unit menu buttons are not loaded)
+		-- (Clara Combo Points: the sheet's cell computed; WoW Forever's unit menu buttons give the icon only, no texture coordinates)
 		local texture = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
 		local col, row = (index - 1) % 4, floor((index - 1) / 4)
 		local tCoordLeft, tCoordRight, tCoordTop, tCoordBottom = col * 0.25, col * 0.25 + 0.25, row * 0.25, row * 0.25 + 0.25
 		local mixin = _G["UnitPopupRaidTarget" .. index .. "ButtonMixin"]
-		if UnitPopupRaidTarget1ButtonMixin and mixin then
+		if UnitPopupRaidTarget1ButtonMixin and mixin and mixin.GetTextureCoords then
 			texture = UnitPopupRaidTarget1ButtonMixin:GetIcon() or texture
 			tCoordLeft, tCoordRight, tCoordTop, tCoordBottom = mixin:GetTextureCoords()
 		end
