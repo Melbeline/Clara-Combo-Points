@@ -311,10 +311,9 @@ local function Read(bar)
     local w = { spell = spell, id = id, l = l * s, b = b * s, w = w * s, h = h * s }
     if slot.item then
       w.item = slot.item
-      if ns:IsWeaponItem(slot.item) then -- used on a weapon: the main hand, or the off hand
-        w.macro = ("/use %s\n/use 16"):format(spell)
-        w.macro2 = ("/use %s\n/use 17"):format(spell)
-      end
+      -- used on a weapon: the main hand, or the off hand (the game's own "item" action and its
+      -- target-slot: no macro, so never a macro run from another one, which the game forbids)
+      if ns:IsWeaponItem(slot.item) then w.weapon = true end
     else
       w.macro, w.macro2 = FormMacro(spell, id, bar)
     end
@@ -326,7 +325,8 @@ end
 local function Key(list)
   local parts = {}
   for _, w in ipairs(list) do
-    parts[#parts + 1] = ("%s:%s:%s:%.1f:%.1f:%.1f:%.1f"):format(tostring(w.spell), w.macro or "", w.macro2 or "", w.l, w.b, w.w, w.h)
+    parts[#parts + 1] = ("%s:%s:%s:%s:%.1f:%.1f:%.1f:%.1f"):format(tostring(w.spell), w.macro or "", w.macro2 or "",
+      w.weapon and "w" or "", w.l, w.b, w.w, w.h)
   end
   return table.concat(parts, "|")
 end
@@ -346,6 +346,8 @@ local function Place(n, list, driver)
     local b = Button(layer, i)
     b:SetAttribute("macrotext2", w.macro2)
     b:SetAttribute("item", nil)
+    b:SetAttribute("target-slot1", w.weapon and 16 or nil)
+    b:SetAttribute("target-slot2", w.weapon and 17 or nil)
     if w.macro then
       b:SetAttribute("type1", "macro")
       b:SetAttribute("macrotext", w.macro)
@@ -360,8 +362,8 @@ local function Place(n, list, driver)
       b:SetAttribute("spell", w.spell)
       b:SetAttribute("macrotext", nil)
     end
-    -- the right click: its own macro (a weapon's item on the off hand, a spell's second form),
-    -- else the same as the left one (its attributes: macrotext2, else macrotext...)
+    -- the right click: its own macro (a spell's second form), else the same as the left one (its
+    -- attributes: macrotext2, else macrotext...; a weapon's item: target-slot2, the off hand)
     b:SetAttribute("type2", w.macro2 and "macro" or b:GetAttribute("type1"))
     b.spell, b.spellID, b.item = w.spell, w.id, w.item
     b:ClearAllPoints()
@@ -550,7 +552,8 @@ function ns:DebugClicks()
   for n, layer in pairs(layers) do
     for i, b in ipairs(layer.buttons) do
       if b:IsShown() then
-        local right = b:GetAttribute("macrotext2")
+        local right = b:GetAttribute("macrotext2") or (b:GetAttribute("target-slot2") and "slot 17")
+        local left = b:GetAttribute("target-slot1") and " on slot 16" or ""
         local read = b.spellID and readOf[b.spellID]
         local how = ""
         if read and (read.list or #read.requires > 0) then
@@ -558,7 +561,7 @@ function ns:DebugClicks()
             #read.requires > 0 and table.concat(read.requires, " / ") or "none", read.list and "; forms from the addon's list" or "")
         end
         out[#out + 1] = ("click %d.%d: %s (%s) -> %s%s%s  [at %d,%d%s]"):format(n, i, tostring(b.spell), tostring(b.spellID),
-          tostring(b:GetAttribute("macrotext") or b:GetAttribute("spell") or b:GetAttribute("item")),
+          tostring(b:GetAttribute("macrotext") or b:GetAttribute("spell") or b:GetAttribute("item")) .. left,
           right and (" | right: " .. right) or "", how, math.floor((b:GetLeft() or 0) + .5), math.floor((b:GetBottom() or 0) + .5),
           layer:IsShown() and "" or ", layer hidden")
       end

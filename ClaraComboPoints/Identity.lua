@@ -613,11 +613,12 @@ function Id.MyKey(tbl)
 end
 
 ---------------------------------------------------------------------------
--- Clara's own AceDB databases (XToLevel, DynamicCam, WeaponSwingTimer): AceDB keys a character "Name - Realm" by the
--- game's UnitName, its first name alone on WoW Forever (or its whole name, as the game's name settings show it): two
--- characters of one first name would share their settings and their character data. Called right after AceDB:New,
--- before the module reads it: this character's parts kept under "First Surname - Realm" instead; what the first
--- name's held (its profile named so, its character data) copied there once, left as it was for the other one.
+-- Clara's own AceDB databases (XToLevel, DynamicCam, WeaponSwingTimer): the older AceDB (Libs/AceDB-3.0) keys a
+-- character "Name - Realm" by the game's UnitName, "Lola - " on WoW Forever (its first name alone, its realm name
+-- empty): two characters of one first name would share their settings and their character data. Called right after
+-- AceDB:New, before the module reads it: this character's parts kept under its whole name instead, "Lola Rose", as the
+-- newer AceDB (Libs/AceDB-3.0-39, loaded with DynamicCam or XToLevel) keys it on WoW Forever; what the first name's
+-- held (its profile named so, its character data) copied there once, left as it was for the other one.
 ---------------------------------------------------------------------------
 local function DeepCopy(t)
   if type(t) ~= "table" then return t end
@@ -628,8 +629,12 @@ end
 
 function Id.AceKey()
   local _, _, whole = Id.Me()
+  if not whole then return nil end
+  -- WoW Forever (its regional unique names): the whole name alone, "Lola Rose", as the newer AceDB keys a character
+  -- there (Libs/AceDB-3.0-39); the older one's "Lola - " (its realm name empty) moved to it (Id.AceRekey)
+  if Id.Surnames() then return whole end
   local realm = GetRealmName and GetRealmName()
-  if not (whole and Readable(realm)) then return nil end
+  if not Readable(realm) then return nil end
   return whole .. " - " .. realm
 end
 
