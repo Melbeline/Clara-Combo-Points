@@ -727,8 +727,19 @@ local function FontChoice(parent, w)
     if not now then return end
     if shown ~= now.path then
       shown = now.path
-      local ok = self.text:SetFont(now.path, min(14, now.preview or 13), "")
-      if ok == false or not self.text:GetFont() then self.text:SetFontObject(GameFontHighlightSmall) end
+      local size = min(14, now.preview or 13)
+      local ok = self.text:SetFont(now.path, size, "")
+      if ok == false or not self.text:GetFont() then
+        self.text:SetFontObject(GameFontHighlightSmall)
+      else
+        -- a long name (a font of another addon's, LibSharedMedia's) a little smaller, to be read whole
+        self.text:SetText(now.name)
+        local room = self.text:GetWidth() or 0
+        while size > 10 and room > 0 and self.text:GetStringWidth() > room do
+          size = size - 1
+          self.text:SetFont(now.path, size, "")
+        end
+      end
     end
     self.text:SetText(now.name)
   end

@@ -8,7 +8,11 @@
 -- All Clara set stays while a newcomer is asked (a Clara player's answer comes in a second or two: no run to the loot
 -- for nothing); Group Loot only once their few seconds are gone without an answer. A loot method the leader chose
 -- (Master Looter, Round Robin, Need before Greed) is never changed: only Group Loot to Free for All, and back to Group
--- Loot the Free for All Clara set.
+-- Loot the Free for All Clara set. A loot method changed by hand while in the group (the player, through the game's
+-- menu or Clara's line in it; or the group's leader, if it is someone else), not by a Clara: Clara changes it no more
+-- in this group, whatever comes or goes, through reloads and relogs; only once the player is out of any group, a new
+-- group again as above. (A Clara that sets it tells the group so, its word unseen: the others' Clara know it was not
+-- by hand.)
 local ADDON, ns = ...
 if not ns:QolRuns("lootffa") then return end
 
@@ -17,7 +21,7 @@ local WAIT = 4 -- seconds a player just joined has to say it has Clara
 local SETTLE = 3 -- seconds the group stays as it is (no one in or out) before Free for All
 
 local issecret = issecretvalue or function() return false end
-local F = { heard = {}, joined = {}, set = false, log = {}, changed = nil }
+local F = { heard = {}, joined = {}, set = false, log = {}, changed = nil, manual = false }
 ns.LootFFA = F
 
 local function Log(text)
@@ -99,20 +103,54 @@ local function Method()
   if ok and not issecret(method) then return method end
 end
 
-local Soon
+-- The loot method changed by hand, kept for this character (its GUID) through reloads and relogs while in the group
+local function Mine() return UnitGUID and UnitGUID("player") end
+local function SaveManual(on)
+  local sv, me = ns.sv, Mine()
+  if type(sv) ~= "table" or not me then return end
+  if on then
+    sv.lootManual = type(sv.lootManual) == "table" and sv.lootManual or {}
+    sv.lootManual[me] = true
+  elseif type(sv.lootManual) == "table" then
+    sv.lootManual[me] = nil
+    if next(sv.lootManual) == nil then sv.lootManual = nil end
+  end
+end
+local function SavedManual()
+  local sv, me = ns.sv, Mine()
+  return type(sv) == "table" and type(sv.lootManual) == "table" and me ~= nil and sv.lootManual[me] == true
+end
+
+-- A loot method a Clara set (this one, or the leader's, by its word): { method, when }. Another one seen: by hand.
+local mine, theirs = nil, nil
+local TRUST = 10 -- seconds a Clara's change is looked for
+local function ByClara(m, now)
+  if mine and mine[1] == m and now - mine[2] < TRUST then mine = nil; return true end
+  if theirs and theirs[1] == m and now - theirs[2] < TRUST then theirs = nil; return true end
+  return false
+end
+
+local Soon, Say
+local function Set(method)
+  mine = { method, GetTime() }
+  Say("S" .. tostring(method)) -- (the others' Clara: not by hand)
+  C_PartyInfo.SetLootMethod(method)
+end
+
 local function Apply()
+  if F.manual then return end -- (changed by hand: left as it is until the next group)
   if not (Leader() and C_PartyInfo and C_PartyInfo.SetLootMethod and Enum and Enum.LootMethod) then return end
   local L = Enum.LootMethod
   local want, who, alone = Wanted()
   if alone then return end
   local now = Method()
   if want == true and now == L.Group then
-    C_PartyInfo.SetLootMethod(L.Freeforall)
+    Set(L.Freeforall)
     F.set = true
     Log("Free for All: only the player's characters and Clara players")
   elseif want == false and now == L.Freeforall and F.set then
     -- (a newcomer being asked keeps the Free for All: only one without Clara, their seconds gone, ends it)
-    C_PartyInfo.SetLootMethod(L.Group)
+    Set(L.Group)
     F.set = false
     Log("Group Loot: " .. tostring(who) .. " has no Clara")
   end
@@ -129,7 +167,7 @@ function Soon()
 end
 
 -- (each word says who sends it: this character's whole name and GUID)
-local function Say(text)
+function Say(text)
   local channel = Channel()
   text = Id.Tag(text)
   if text and channel and C_ChatInfo and C_ChatInfo.SendAddonMessage then pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, channel) end
@@ -154,6 +192,28 @@ local function Roster()
   seen, seenCount = now, #list
 end
 
+-- The loot method as it was last seen in this group: one changed since, not by a Clara (looked at once its word had
+-- time to come), was changed by hand
+local function Judge(m)
+  if F.manual or not InGroup() then return end
+  if ByClara(m, GetTime()) then return end
+  C_Timer.After(2, function()
+    if F.manual or not InGroup() or ByClara(m, GetTime()) then return end
+    F.manual, F.set = true, false
+    SaveManual(true)
+    Log("loot method changed by hand: left as it is until the next group")
+  end)
+end
+-- (the group's first seconds, as the game sets it up, or after a reload: the method read, nothing judged)
+local GRACE = 5
+local function Seen(changed)
+  local m = Method()
+  if m == nil or not InGroup() then return end
+  local was = F.method
+  F.method = m
+  if changed and was ~= nil and was ~= m and not (F.since and GetTime() - F.since < GRACE) then Judge(m) end
+end
+
 local wasIn = false
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, a, b, c, d)
@@ -165,14 +225,26 @@ events:SetScript("OnEvent", function(_, event, a, b, c, d)
     if not key or Id.IsMe(key) then return end
     F.heard[IdOf(key, guid)] = GetTime()
     if word == "H" then Say("C") end -- (a Clara that just joined: told this one has it too)
+    local set = type(word) == "string" and tonumber(word:match("^S(%d+)$"))
+    if set then theirs = { set, GetTime() } end -- (the loot method a Clara sets: not by hand)
     Soon()
+  elseif event == "PARTY_LOOT_METHOD_CHANGED" then
+    Seen(true)
   elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" or event == "PARTY_LEADER_CHANGED" then
     if not InGroup() then
-      wasIn, seen, seenCount, F.set, F.changed = false, {}, 0, false, nil
+      -- (out of any group: a loot method changed by hand is forgotten, the next group is Clara's again)
+      wasIn, seen, seenCount, F.set, F.changed, F.method, F.manual = false, {}, 0, false, nil, nil, false
+      mine, theirs = nil, nil
       wipe(F.heard); wipe(F.joined)
+      SaveManual(false)
       return
     end
+    if not wasIn then
+      F.since = GetTime()
+      if SavedManual() then F.manual = true end -- (a reload or relog in the same group)
+    end
     Roster()
+    Seen(false)
     if not wasIn or (event == "PLAYER_ENTERING_WORLD" and (a or b)) then
       wasIn = true
       C_Timer.After(1, function() if InGroup() then Say("H") end end)
@@ -181,7 +253,8 @@ events:SetScript("OnEvent", function(_, event, a, b, c, d)
   end
 end)
 if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
-for _, e in ipairs({ "CHAT_MSG_ADDON", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PARTY_LEADER_CHANGED" }) do
+for _, e in ipairs({ "CHAT_MSG_ADDON", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PARTY_LEADER_CHANGED",
+  "PARTY_LOOT_METHOD_CHANGED" }) do
   pcall(events.RegisterEvent, events, e)
 end
 
@@ -190,6 +263,7 @@ function ns:LootFFAReport()
   local heard = {}
   for id in pairs(F.heard) do heard[#heard + 1] = Id.IsGUID(id) and (Id.OfGUID(id) or id) or id end
   table.sort(heard)
-  return ("loot free for all: leader %s, Clara heard from %s, set by Clara %s%s"):format(tostring(Leader()),
-    #heard > 0 and table.concat(heard, ", ") or "none", tostring(F.set), #F.log > 0 and (" | " .. table.concat(F.log, " | ")) or "")
+  return ("loot free for all: leader %s, Clara heard from %s, set by Clara %s, changed by hand %s%s"):format(tostring(Leader()),
+    #heard > 0 and table.concat(heard, ", ") or "none", tostring(F.set), tostring(F.manual),
+    #F.log > 0 and (" | " .. table.concat(F.log, " | ")) or "")
 end

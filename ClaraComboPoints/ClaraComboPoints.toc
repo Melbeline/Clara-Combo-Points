@@ -34,6 +34,7 @@ AltFriends.lua
 WheelPages.lua
 UnitBoxes.lua
 Disenchant.lua
+ComprehendScroll.lua
 Fishing.lua
 FishingMode.lua
 Layers.lua
