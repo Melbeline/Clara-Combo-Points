@@ -86,12 +86,14 @@ local function Pole()
   if not fishingName then return end
   local inHand = IsPole(GetInventoryItemID("player", MAIN))
   local pole = not inHand and PoleInBags()
+  -- (the game's own "item" action puts on an item to wear: no macro, so a macro of yours that
+  -- /clicks this button is never a macro running another one, which the game forbids)
   if pole then
-    button:SetAttribute("type", "macro")
-    button:SetAttribute("macrotext", "/equip item:" .. pole)
+    button:SetAttribute("type", "item")
+    button:SetAttribute("item", "item:" .. pole)
   else
     button:SetAttribute("type", "spell")
-    button:SetAttribute("macrotext", nil)
+    button:SetAttribute("item", nil)
   end
   -- the pole just put on: the weapons it replaced, kept
   local sv = ns.sv

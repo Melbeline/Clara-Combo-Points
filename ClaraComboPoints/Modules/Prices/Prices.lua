@@ -26,12 +26,20 @@ local function CleanRec(rec, at)
 end
 Pr.CleanRec = CleanRec
 
+-- The time before which a price is too old to keep
+function Pr.Oldest() return (time and time() or 0) - KEEP_DAYS * 86400 end
+
+-- One entry of a file's prices as it may be kept: nil when it is no price, or older than that
+function Pr.CleanEntry(key, rec, oldest)
+  local clean = type(key) == "string" and key:find("/", 1, true) and CleanRec(rec)
+  if clean and clean.t >= oldest then return clean end
+end
+
 function Pr.Clean(db)
   db = type(db) == "table" and db or {}
-  local out, oldest = { items = {} }, (time and time() or 0) - KEEP_DAYS * 86400
+  local out, oldest = { items = {} }, Pr.Oldest()
   for key, rec in pairs(type(db.items) == "table" and db.items or {}) do
-    local clean = type(key) == "string" and key:find("/", 1, true) and CleanRec(rec)
-    if clean and clean.t >= oldest then out.items[key] = clean end
+    out.items[key] = Pr.CleanEntry(key, rec, oldest)
   end
   return out
 end

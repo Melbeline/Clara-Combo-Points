@@ -302,13 +302,9 @@ ns.FollowClickUp = OnPortraitUp -- (for its test)
 
 -- The spots over the target frame: the buttons of ours (GameFixes.lua lays them, above a chat over the frame) and the
 -- game's own name and portrait
-local function Spots(spot)
-  local list = {}
-  for _, b in ipairs(ns.unitCatchers or {}) do
-    if b.claraFrame == "TargetFrame" and b.claraSpot == spot then list[#list + 1] = b end
-  end
+local function Own(spot)
   local f = _G.TargetFrame
-  if type(f) ~= "table" then return list end
+  if type(f) ~= "table" then return nil end
   local own
   if spot == "name" then
     local content = f.TargetFrameContent
@@ -318,13 +314,54 @@ local function Spots(spot)
     local container = f.TargetFrameContainer
     own = type(container) == "table" and container.Portrait or f.portrait
   end
-  if type(own) == "table" then list[#list + 1] = own end
+  return type(own) == "table" and own or nil
+end
+
+local function Spots(spot)
+  local list = {}
+  for _, b in ipairs(ns.unitCatchers or {}) do
+    if b.claraFrame == "TargetFrame" and b.claraSpot == spot then list[#list + 1] = b end
+  end
+  local own = Own(spot)
+  if own then list[#list + 1] = own end
   return list
 end
+
+-- WoW Forever makes the place of the game's own name a secret while it shows a secret name (the target's, in a fight),
+-- and so the mouse over it: a secret can be neither compared nor read. A frame of ours, laid where it is (its anchor and
+-- size read while they are not secrets, to the same region), answers then. (The same for the portrait, should it be one.)
+local probes = {}
+local function Readable(...)
+  for i = 1, select("#", ...) do if issecret((select(i, ...))) then return false end end
+  return true
+end
+local function Probe(spot, own)
+  local ok, point, rel, relPoint, x, y = pcall(own.GetPoint, own, 1)
+  local okS, w, h = pcall(own.GetSize, own)
+  if ok and okS and point and Readable(point, rel, relPoint, x, y, w, h) and type(w) == "number" and w > 0 then
+    local p = probes[spot] or CreateFrame("Frame", nil, UIParent)
+    probes[spot] = p
+    if p.at ~= table.concat({ point, tostring(rel), tostring(relPoint), x, y, w, h }, ":") then
+      p.at = table.concat({ point, tostring(rel), tostring(relPoint), x, y, w, h }, ":")
+      p:ClearAllPoints()
+      p:SetPoint(point, rel, relPoint, x, y)
+      p:SetSize(w, h)
+    end
+  end
+  return probes[spot]
+end
+ns.TargetProbes = probes -- (for its test)
 
 local function Over(spot)
   for _, s in ipairs(Spots(spot)) do
     local ok, over = pcall(s.IsMouseOver, s)
+    if ok and not issecret(over) then
+      if s == Own(spot) then Probe(spot, s) end -- (its place kept while readable)
+    elseif ok then
+      local p = s == Own(spot) and Probe(spot, s)
+      local okP, overP = pcall(function() return p and p:IsMouseOver() end)
+      over = okP and not issecret(overP) and overP
+    end
     if ok and over == true then return true end
   end
   return false

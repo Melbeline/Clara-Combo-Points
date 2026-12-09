@@ -21,7 +21,8 @@ local NAME_MAX = 32    -- a profile's name, in characters
 local BARS_MAX = 12    -- action bar switches kept
 local EXPORT_PREFIX = "CCPA1:" -- (a class tab's profiles: CCP1, Profiles.lua)
 local MAX_IMPORT = 4194304 -- (the addons' settings with it: a long line)
-local KEEP_DEPTH = 4 -- an addon's settings kept when no deeper than this (an export holds 8 levels at most)
+local KEEP_DEPTH = 4 -- an addon's settings kept when no deeper than this (5 levels of tables: under the export's 4,
+                     -- 9 in all; an import reads 12 at most, Profiles.lua)
 -- Clara's modules' settings kept for each character (their SavedVariablesPerCharacter), whole
 local CHAR_TABLES = { "ClaraClassicUICharDB", "ClaraLFGForeverCharDB", "WT_IgnoredSpells", "WT_HideWeaponSkillSwitcher",
   "WT_PriceFaction" }
@@ -547,13 +548,17 @@ local function Finish(name, asked)
   end
   Say(L.ALTS_RELOADING:format(name))
   if p.layout and not layoutDone then Say(L.ALTS_LAYOUT_MISSING:format(p.layout.name)) end
+  -- Asked in the game's dialog box: WoW Forever reloads the interface only on a click or a key (from a timer or an
+  -- event, the reload is blocked: "ADDON_ACTION_BLOCKED")
   local function Reload()
     if InCombatLockdown and InCombatLockdown() then -- (a fight started meanwhile: once it ends)
       waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
-      waiter.reload = true
+      waiter.reload = Reload
       return
     end
-    if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
+    ns:Ask(L.ALTS_FINISH_ASK:format(name), true, { L.RELOAD_UI, function()
+      if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
+    end }, { L.ALTS_RELOAD_LATER })
   end
   if C_Timer and C_Timer.After then C_Timer.After(2, Reload) else Reload() end
   ns.AltReload = Reload -- (for the tests)
@@ -576,9 +581,10 @@ local function TryPending()
 end
 waiter:SetScript("OnEvent", function(self)
   if self.reload and not (InCombatLockdown and InCombatLockdown()) then
+    local ask = self.reload
     self.reload = nil
     self:UnregisterAllEvents()
-    if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
+    ask()
     return
   end
   if C_Timer and C_Timer.After then C_Timer.After(0, TryPending) else TryPending() end
