@@ -53,7 +53,9 @@ Constants.CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " "
 local overName, overPortrait, visible = false, true, true
 local attrs = { ["*type1"] = "target", ["*type2"] = "menu", type1 = "spell", unit = "target" }
 local sets = 0
-TargetFrame = { IsVisible = function() return visible end,
+-- (its IsShown and GetName too: other modules read them, ClassicUI's unit frames)
+TargetFrame = { IsVisible = function() return visible end, IsShown = function() return visible end,
+  GetName = function() return "TargetFrame" end,
   GetAttribute = function(_, k) return attrs[k] end,
   SetAttribute = function(_, k, v) assert(not S.inCombat, "SetAttribute in combat"); sets = sets + 1; attrs[k] = v end,
   TargetFrameContent = { TargetFrameContentMain = { Name = { IsMouseOver = function() return overName end } } },
@@ -143,7 +145,10 @@ overName, overPortrait = true, false
 Rel("LeftButton"); Timers(); now = now + 0.2; Rel("LeftButton"); now = now + 2
 check(attrs.type1 == "spell" and Body("ClaraTarget") == "/tm 8\n/tar Event Mob", "over the name only: ClaraTarget (the whole name), the frame left alone: " .. tostring(Body("ClaraTarget")))
 overName, overPortrait = false, true
-Rel("LeftButton"); M.RunTimer()
+-- (Clara's next timer: this mock runs them in the order they were queued, another module's may come first)
+Rel("LeftButton")
+local queued = #(M.timers or {})
+while queued > 0 and attrs.type1 ~= "macro" do M.RunTimer(); queued = queued - 1 end
 check(attrs.type1 == "macro", "over the portrait only: armed")
 Timers()
 out("== the report")

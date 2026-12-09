@@ -48,7 +48,10 @@ end
 local form = { recipe = 17187 }
 form.OutputIcon = CreateFrame("Button", nil, UIParent)
 function form:GetRecipeInfo() return recipes[self.recipe] end
-ProfessionsFrame = { CraftingPage = { SchematicForm = form } }
+-- (the game's professions window: a frame, other modules lay theirs on it, ClassicUI's window locks; its recipe form ours)
+ProfessionsFrame = CreateFrame("Frame", "ProfessionsFrame", UIParent)
+ProfessionsFrame:Hide()
+ProfessionsFrame.CraftingPage = { SchematicForm = form }
 
 local ns = {}
 S.class = "ROGUE"; S.locale = "enUS"

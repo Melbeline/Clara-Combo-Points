@@ -677,6 +677,21 @@ C_Item.GetWeaponEnchantInfo = function(slot)
   return list
 end
 function M.RunTimer(i) local fn = table.remove(M.timers, i or 1); if fn then M.NoHardware(fn) end end
+-- every timer waiting, and those they start, until only loops are left (a function that queued itself again: UnitScan's,
+-- ClassicUI's scheduler...); the mock's timers ignore their delays, so a test that runs "the next 50" can stop before an
+-- addon's own when other addons' loops are queued ahead of it
+function M.Settle(rounds)
+  for _ = 1, rounds or 30 do
+    local n = #(M.timers or {})
+    if n == 0 then return end
+    local before = {}
+    for i = 1, n do before[M.timers[i]] = true end
+    for _ = 1, n do M.RunTimer() end
+    local fresh = false
+    for _, fn in ipairs(M.timers) do if not before[fn] then fresh = true break end end
+    if not fresh then return end
+  end
+end
 UISpecialFrames = {}
 tinsert = table.insert
 -- the game's global names for the Lua library (its trigonometry in degrees, as the client's)
@@ -788,7 +803,7 @@ function Region:IsShown() return self._shown ~= false end
 function Region:SetAlpha(a) self._alpha = a end
 function Region:GetAlpha() return self._alpha or 1 end
 function Region:GetParent() return self._parent end
-function Region:SetParent(p) self._parent = p; if self._kind ~= "Texture" and self._kind ~= "FontString" then self._level = ((p and p._level) or 1) + 1 end end
+function Region:SetParent(p) self._parent = p; M.parentMoves = (M.parentMoves or 0) + 1; if self._kind ~= "Texture" and self._kind ~= "FontString" then self._level = ((p and p._level) or 1) + 1 end end
 function Region:IsVisible() return self:IsShown() and (not self._parent or self._parent:IsVisible()) end
 function Region:IsMouseOver() return M.MouseOver(self) end
 function Region:GetLeft() local l = M.Rect(self) return l end
@@ -1048,13 +1063,16 @@ local function regionName(r, name)
   local old = rawget(_G, name)
   if old == nil or (type(old) == "table" and old._kind ~= nil) then _G[name] = r end
 end
+-- (the load a region belongs to, as a frame's (CreateFrame): a texture an addon's load before a /reload put on one of the
+-- game's frames is gone with it)
+local function loadGen() return (M.gameBuild or 0) > 0 and 0 or (M.addonLoads or 0) end
 function Frame:CreateTexture(name, layer)
-  local t = setmetatable({ _parent = self, _layer = layer or "ARTWORK", _kind = "Texture" }, instMT(Texture))
+  local t = setmetatable({ _parent = self, _layer = layer or "ARTWORK", _kind = "Texture", _gen = loadGen() }, instMT(Texture))
   regionName(t, name)
   table.insert(M.regions, t); return t
 end
 function Frame:CreateFontString(name, layer, template)
-  local fs = setmetatable({ _parent = self, _layer = layer or "ARTWORK", _kind = "FontString" }, instMT(FontString))
+  local fs = setmetatable({ _parent = self, _layer = layer or "ARTWORK", _kind = "FontString", _gen = loadGen() }, instMT(FontString))
   regionName(fs, name)
   if template and M.xmlFontTemplates and M.xmlFontTemplates[template] then M.XmlFontApply(fs, M.xmlFontTemplates[template])
   elseif template and M.gameFontTemplates and M.gameFontTemplates[template] then fs:SetFontObject(M.gameFontTemplates[template])
@@ -1062,22 +1080,38 @@ function Frame:CreateFontString(name, layer, template)
   table.insert(M.regions, fs); return fs
 end
 function Frame:SetClampedToScreen(v) self._clamped = v end
--- a frame's children and regions, in the order they were made (as the game gives them)
+-- a frame's children and regions, in the order they were made (as the game gives them); those of an addon's load before
+-- a /reload are gone, as in the game (M.Stale). (One index by parent, made again when a frame or region is made, one
+-- changes parent or the addon is loaded again: a walk over a window's children asks it many times.)
+local tree = {}
+local function treeIndex()
+  local key = #M.frames .. ":" .. #M.regions .. ":" .. (M.parentMoves or 0) .. ":" .. (M.addonLoads or 0)
+  if tree.key == key and tree.frames == M.frames and tree.regions == M.regions then return tree end
+  local kids, regs = {}, {}
+  for _, f in ipairs(M.frames) do
+    local p = f._parent
+    if p and not M.Stale(f) then kids[p] = kids[p] or {}; table.insert(kids[p], f) end
+  end
+  for _, r in ipairs(M.regions) do
+    local p = r._parent
+    if p and not M.Stale(r) then regs[p] = regs[p] or {}; table.insert(regs[p], r) end
+  end
+  tree = { key = key, frames = M.frames, regions = M.regions, kids = kids, regs = regs }
+  return tree
+end
 function Frame:GetChildren()
-  local out = {}
-  for _, f in ipairs(M.frames) do if f._parent == self then out[#out + 1] = f end end
-  return unpack(out)
+  local list = treeIndex().kids[self]
+  if list then return unpack(list) end
 end
 function Frame:GetNumChildren() return select("#", self:GetChildren()) end
 function Frame:GetRegions()
-  local out = {}
-  for _, r in ipairs(M.regions) do if r._parent == self then out[#out + 1] = r end end
-  return unpack(out)
+  local list = treeIndex().regs[self]
+  if list then return unpack(list) end
 end
 function Frame:GetNumRegions() return select("#", self:GetRegions()) end
 function Frame:SetClampRectInsets(l, r, t, b) self._clampInsets = { l, r, t, b } end
 function Frame:CreateMaskTexture(name, layer)
-  local t = setmetatable({ _parent = self, _layer = layer or "ARTWORK", _kind = "Texture", _mask = true }, instMT(Texture))
+  local t = setmetatable({ _parent = self, _layer = layer or "ARTWORK", _kind = "Texture", _mask = true, _gen = loadGen() }, instMT(Texture))
   table.insert(M.regions, t); return t
 end
 function Frame:SetClipsChildren(v) self._clips = v end
@@ -1850,8 +1884,45 @@ M.TEMPLATES.CustomAuraContainerTemplate = function(c)
     function b:SetDurationCooldown(cd) assert(cd._parent == self, "cooldown not a child"); self._cd = cd end
     function b:SetApplicationCount(fs) self._count = fs end
     function b:SetHideTooltipInCombat() end
+    -- (the rest of the game's CustomAuraButtonInboundMixin: each Set/Add keeps its element, Get gives it back, Clear and
+    -- Remove drop it, as Blizzard_CustomAuraButton.lua)
+    local parts = { "ApplicationBar", "ApplicationCount", "DispelTypeText", "DurationCooldown", "DurationText",
+                    "DurationBar", "Icon", "SpellName", "CasterName" }
+    for _, part in ipairs(parts) do
+      local key = "_el" .. part
+      if not rawget(b, "Set" .. part) then b["Set" .. part] = function(self, el, opts) self[key] = el end end
+      b["Get" .. part] = b["Get" .. part] or function(self) return self[key] end
+      b["Clear" .. part] = function(self) self[key] = nil end
+    end
+    -- (the mock's own update reads _icon, _cd and _count: clearing them drops those too)
+    function b:GetIcon() return self._icon end
+    function b:ClearIcon() self._icon = nil end
+    function b:GetDurationCooldown() return self._cd end
+    function b:ClearDurationCooldown() self._cd = nil end
+    function b:GetApplicationCount() return self._count end
+    function b:ClearApplicationCount() self._count = nil end
+    local lists = { DispelTypeTexture = "DispelTypeTextures", PandemicRegion = "PandemicRegions",
+                    PandemicEnterAnimation = "PandemicEnterAnimations", PandemicActiveAnimation = "PandemicActiveAnimations",
+                    PandemicLeaveAnimation = "PandemicLeaveAnimations", AuraAssignedAnimation = "AuraAssignedAnimations",
+                    AuraShownAnimation = "AuraShownAnimations" }
+    for one, many in pairs(lists) do
+      local key = "_els" .. one
+      b["Add" .. one] = function(self, el)
+        self[key] = self[key] or {}
+        for _, e in ipairs(self[key]) do assert(e ~= el, "display element already added") end
+        table.insert(self[key], el)
+      end
+      b["Remove" .. one] = function(self, el)
+        for i, e in ipairs(self[key] or {}) do if e == el then table.remove(self[key], i) return end end
+      end
+      b["Clear" .. many] = function(self) self[key] = nil end
+    end
+    function b:GetDispelTypeTextureCount() return #(self._elsDispelTypeTexture or {}) end
+    function b:GetDispelTypeTexture(i) return (self._elsDispelTypeTexture or {})[i] end
     b:Hide()
-    local slot = { key = key, filter = filter, ids = (options.candidateFilters or {}).includeSpellIDs, enabled = true, button = b }
+    -- (its candidate filters as given: spell IDs, dispel types...)
+    local slot = { key = key, filter = filter, ids = (options.candidateFilters or {}).includeSpellIDs,
+                   filters = options.candidateFilters, enabled = true, button = b }
     self._slots[key] = slot
     if options.initializeFrame then options.initializeFrame(b) end
     b._restricted = true
@@ -1860,6 +1931,7 @@ M.TEMPLATES.CustomAuraContainerTemplate = function(c)
   function c:SetAuraSlotCandidateFilters(key, filters)
     SecureCall(self, "SetAuraSlotCandidateFilters")
     self._slots[key].ids = filters.includeSpellIDs
+    self._slots[key].filters = filters
   end
   function c:SetAuraSlotEnabled(key, on)
     SecureCall(self, "SetAuraSlotEnabled")
@@ -2375,7 +2447,7 @@ Settings = {
 }
 function M.ShowSettingsPage(category)
   local f = category.frame
-  f._parent = SettingsPanel; f:SetAllPoints(SettingsPanel)
+  f:SetParent(SettingsPanel); f:SetAllPoints(SettingsPanel)
   SettingsPanel:Show(); f:Show()
   if f.OnRefresh then f:OnRefresh() end
 end

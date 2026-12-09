@@ -44,7 +44,7 @@ local N = ns.NetWatch
 if not (N and A) then out("(no chat server watch in this version)"); out(""); out("0 failure(s)"); return end
 local function Ours() local t = {} for _, m in ipairs(M.addonSent) do if m[1] == "ClaraFriends" then t[#t + 1] = m end end return t end
 local function Chat(pat)
-  local guard = 0 while M.timers and #M.timers > 0 and guard < 50 do M.RunTimer() guard = guard + 1 end
+  M.Settle()
   for _, line in ipairs(M.chat) do if line:find(pat, 1, true) then return true end end
   return false
 end
@@ -56,7 +56,7 @@ bn[1] = { gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterN
 M.addonSent, M.chat = {}, {}
 M.Fire("PLAYER_LOGIN")
 M.Fire("PLAYER_ENTERING_WORLD", true, false)
-local guard = 0 while M.timers and #M.timers > 0 and guard < 50 do M.RunTimer() guard = guard + 1 end
+M.Settle()
 check(#Ours() == 4, "4 asked at once: " .. #Ours())
 M.now = M.now + 1; M.Tick()
 check(#Ours() == 4, "none a second later")

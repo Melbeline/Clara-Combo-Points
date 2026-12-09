@@ -42,12 +42,12 @@ M.addonSent = {}
 M.Fire("PLAYER_LOGIN")
 M.Tick()
 M.Fire("PLAYER_ENTERING_WORLD", true, false)
-local function Timers() local n = 0 while M.timers and #M.timers > 0 and n < 50 do M.RunTimer() n = n + 1 end end
+local function Timers() M.Settle() end
 Timers()
 -- (a coming or going said a moment later: the timers run first)
 local function Chat(pat)
   if pat:find("has come online", 1, true) or pat:find("has gone offline", 1, true) then
-    local guard = 0 while M.timers and #M.timers > 0 and guard < 50 do M.RunTimer() guard = guard + 1 end
+    M.Settle()
   end
   for _, line in ipairs(M.chat) do if line:find(pat, 1, true) then return true end end
   return false

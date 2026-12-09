@@ -43,7 +43,10 @@ M.Fire("PLAYER_LOGIN")
 M.Tick()
 local beforeWorld = #M.addonSent
 M.Fire("PLAYER_ENTERING_WORLD", true, false) -- (the questions a moment after the world shows: answers came late in a loading screen)
-local guard = 0 while M.timers and #M.timers > 0 and guard < 50 do M.RunTimer() guard = guard + 1 end -- (settled: the first 20 s over)
+-- (settled: the first 20 s over, Clara's questions out. This mock runs its timers in the order they were queued, their
+-- delays not kept: the loops of other modules that queue themselves again, UnitScan's, ClassicUI's, come between)
+local function Questions() local n = 0 for _, m in ipairs(M.addonSent) do if m[1] == "ClaraFriends" then n = n + 1 end end return n end
+local guard = 0 while M.timers and #M.timers > 0 and guard < 2000 and Questions() < 2 do M.RunTimer() guard = guard + 1 end
 -- (Clara's messages carry who sends them: "text~First Surname~GUID")
 local function Body(t) return (t:match("^(.-)~[^~]+~[^~]*$")) or t end
 local function Ours() local t = {} for _, m in ipairs(M.addonSent) do if m[1] == "ClaraFriends" then t[#t + 1] = m end end return t end
