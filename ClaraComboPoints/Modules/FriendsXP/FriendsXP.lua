@@ -6,7 +6,8 @@
 -- ("30,806 (34%)": of the level; up to 150%, 180% with the Legacy talent that raises it, never cut) while Shift is held
 -- (pressed or let go with the mouse on the bar, the tooltip follows; a grey hint says so; a box on the module's card
 -- shows it always). The lines are the tooltip's own (it widens to them): no name runs past its edge. Members without
--- Clara send nothing: not shown.
+-- Clara send nothing: not shown. Shared with every Clara player of the group, whoever's account (with the auction
+-- house prices, the exceptions to Clara's rule that data goes only to the player's own accounts).
 
 local ADDON, ns = ...
 local L = ns.L
