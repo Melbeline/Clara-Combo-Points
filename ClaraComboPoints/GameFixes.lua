@@ -740,6 +740,10 @@ function ns:MouseReport()
     local ok, line = pcall(ns.ComprehendReport, ns)
     if ok and line then out[#out + 1] = line end
   end
+  if ns.SpecSwapReport then
+    local ok, line = pcall(ns.SpecSwapReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
   if ns.RecipeCountsReport then
     local ok, line = pcall(ns.RecipeCountsReport, ns)
     if ok and line then out[#out + 1] = line end
