@@ -39,11 +39,17 @@ local function Counts(t)
 end
 
 -- A bank as it was seen, slot by slot (Modules/BankView shows it): { at = when, t = { slots of each tab, in order },
--- b = { [tab] = its bag's icon }, s = { [slot over all the tabs] = "item:...;count" } }
+-- b = { [tab] = its bag's icon }, k = { [tab] = its bag ("item:...") }, m = the bank's tabs at most (its own and its
+-- bag slots, bought or not), s = { [slot over all the tabs] = "item:...;count", ";q" after it a quest item, ";!" one
+-- that starts a quest not taken yet } }
 local function CleanView(v)
   if type(v) ~= "table" or type(v.t) ~= "table" or type(v.s) ~= "table" then return nil end
-  local out = { at = type(v.at) == "number" and v.at or 0, t = {}, b = {}, s = {},
+  local out = { at = type(v.at) == "number" and v.at or 0, t = {}, b = {}, s = {}, k = {},
+    m = type(v.m) == "number" and v.m >= 1 and v.m <= 20 and floor(v.m) or nil,
     f = type(v.f) == "string" and #v.f > 0 and #v.f < 60 and v.f or nil } -- (f: the character's whole name)
+  for i, bag in pairs(type(v.k) == "table" and v.k or {}) do
+    if type(i) == "number" and i >= 2 and i <= 20 and type(bag) == "string" and #bag < 200 and bag:find("^item:%d+") then out.k[i] = bag end
+  end
   local total = 0
   for i, n in ipairs(v.t) do
     if type(n) ~= "number" or n < 0 or n > 200 or i > 12 then break end
@@ -402,11 +408,25 @@ function C.ScanBags()
   mine.bags, mine.at = bags, time()
   Touch("h", me)
 end
+-- A slot's quest mark, as the game's bank shows it: ";q" a quest item (its gold border), ";!" one that starts a quest
+-- not taken yet (its "!"); "" else
+local function QuestMark(bag, slot)
+  local api = C_Container
+  if not (api and api.GetContainerItemQuestInfo) then return "" end
+  local ok, q = pcall(api.GetContainerItemQuestInfo, bag, slot)
+  if not ok or type(q) ~= "table" then return "" end
+  local id, active, isQuest = q.questID, q.isActive, q.isQuestItem
+  if issecret(id) or issecret(active) or issecret(isQuest) then return "" end
+  if id and not active then return ";!" end
+  if id or isQuest then return ";q" end
+  return ""
+end
+
 -- A bank slot by slot, as its window shows it: its tabs in order, each slot's item ("item:...;count"), each tab's bag
 local function ViewOf(list, tabIndex)
   local api = C_Container
   if not (api and api.GetContainerNumSlots and api.GetContainerItemInfo) then return nil end
-  local view, at = { t = {}, b = {}, s = {} }, 0
+  local view, at = { t = {}, b = {}, s = {}, k = {} }, 0
   for i, bag in ipairs(list) do
     local n = tonumber(api.GetContainerNumSlots(bag)) or 0
     view.t[i] = n
@@ -414,17 +434,30 @@ local function ViewOf(list, tabIndex)
       local link, id, count = SlotItem(bag, slot)
       local item = link and link:match("|H(item:[%-%d:]+)|h")
       item = item and item:gsub(":+$", "") or (id and ("item:" .. id))
-      if item then view.s[at + slot] = item .. ";" .. tostring(count or 1) end
+      if item then view.s[at + slot] = item .. ";" .. tostring(count or 1) .. QuestMark(bag, slot) end
     end
     at = at + n
-    -- (its bag's icon: the bank's bag slots, the first tab the bank's own)
+    -- (its bag: the bank's bag slots, the first tab the bank's own; its icon, the bag itself for its tooltip)
     if tabIndex and i > 1 and ItemLocation and C_Item and C_Item.GetItemIcon and C_Item.DoesItemExist then
       local okL, loc = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, tabIndex, i)
       if okL and loc and pcall(C_Item.DoesItemExist, loc) and C_Item.DoesItemExist(loc) then
         local okI, icon = pcall(C_Item.GetItemIcon, loc)
         if okI and icon and not issecret(icon) then view.b[i] = icon end
+        local okK, link = pcall(C_Item.GetItemLink, loc)
+        local item = okK and type(link) == "string" and not issecret(link) and link:match("|H(item:[%-%d:]+)|h")
+        if not item and C_Item.GetItemID then
+          local okD, id = pcall(C_Item.GetItemID, loc)
+          item = okD and type(id) == "number" and not issecret(id) and ("item:" .. id) or nil
+        end
+        if item then view.k[i] = item:gsub(":+$", "") end
       end
     end
+  end
+  -- (the bank's tabs at most: its bag slots shown, bought or not)
+  local kinds = Enum and Enum.BankType
+  if tabIndex and C_Bank and C_Bank.FetchMaxNumBankTabs and kinds and kinds.Character then
+    local ok, most = pcall(C_Bank.FetchMaxNumBankTabs, kinds.Character)
+    if ok and type(most) == "number" and not issecret(most) and most >= 1 and most <= 20 then view.m = most end
   end
   return view
 end
@@ -465,7 +498,9 @@ local function SameView(a, b)
   for i, v in pairs(a.s) do if b.s[i] ~= v then return false end end
   for i in pairs(b.s) do if not a.s[i] then return false end end
   for i, v in pairs(a.b) do if b.b[i] ~= v then return false end end
-  return a.f == b.f
+  for i, v in pairs(a.k or {}) do if (b.k or {})[i] ~= v then return false end end
+  for i in pairs(b.k or {}) do if not (a.k or {})[i] then return false end end
+  return a.f == b.f and a.m == b.m
 end
 
 -- This character's whole name ("First Surname"), kept with its bank as seen
@@ -882,6 +917,8 @@ events:SetScript("OnEvent", function(_, event, arg, arg2)
   elseif event == "BANKFRAME_CLOSED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" and BANKERS[arg]) then
     if bankOpen then C.ScanBank() end
     bankOpen, openedBy = false, nil
+    -- (the bank closed: what changed in it sent to the player's other characters online at once, not in half a minute)
+    if C.SendNow then C.SendNow("h") end
     if C.BankSeen then C.BankSeen() end -- (the viewer: from the bank as it is to the bank as it was kept)
   elseif event == "PLAYERBANKSLOTS_CHANGED" or event == "BANK_TABS_CHANGED" then
     Soon("bank", C.ScanBank)

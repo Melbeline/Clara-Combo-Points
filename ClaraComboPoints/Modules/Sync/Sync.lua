@@ -220,6 +220,7 @@ if C then
       if type(key) ~= "string" or not Id.IsWhole(key) or key == C.me or Id.IsMe(key) or type(rec) ~= "table" then return end
       local clean = C.Clean({ chars = { [key] = rec } }).chars[key]
       if clean then C.db.chars[key] = clean end
+      if clean and C.BankSeen then C.BankSeen() end -- (the bank window open: that character's bank shown as it is now)
     end,
   }
   K.s = { buckets = 4,
@@ -1161,7 +1162,11 @@ local function Start()
   myKey = sdb.key
   channelName = ChannelName(myKey)
   if M then M.Touched = Touched end
-  if C then C.Touched = Touched end
+  if C then
+    C.Touched = Touched
+    -- (a kind's changes sent now, not at its next turn: the bank just closed)
+    C.SendNow = function(kind) if pending[kind] and next(pending[kind]) then Flush(kind) end end
+  end
   if Gd then
     Gd.Touched = Touched
     -- (two of this computer's WoW accounts, two folders: never one, whatever character they both hold)
