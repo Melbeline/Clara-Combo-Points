@@ -396,9 +396,8 @@ function M.Rekey()
       Merge(key, whole:lower(), whole)
     else
       db.recipients[key] = nil
-      Stamp("r", key)
-      for id, item in pairs(db.items) do
-        if item.who and item.who:lower() == key then item.who = nil; Stamp("i", id) end
+      for _, item in pairs(db.items) do
+        if item.who and item.who:lower() == key then item.who = nil end
       end
       Id.Dropped("mail", r.name or key)
     end
