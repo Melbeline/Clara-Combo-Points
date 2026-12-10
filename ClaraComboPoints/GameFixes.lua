@@ -87,6 +87,27 @@ function ns:SetNoBlink(on)
 end
 
 ---------------------------------------------------------------------------
+-- A spell just learned not put on the action bars by the game (nor its icon flying to them): AutoPushSpellToActionBar
+-- 0 (the game's own tutorial turns it off so). Ticked (by default): set at each login; unticked: on again, once (then
+-- the player's own)
+---------------------------------------------------------------------------
+local PUSH = "AutoPushSpellToActionBar"
+
+function ns:NoSpellPush() return not self.sv or self.sv.noSpellPush ~= false end
+
+local function SetPush(value)
+  local cvar = C_CVar
+  if not (cvar and cvar.GetCVar and cvar.SetCVar) then return end
+  local now = cvar.GetCVar(PUSH)
+  if now ~= nil and now ~= value then cvar.SetCVar(PUSH, value) end
+end
+
+function ns:SetNoSpellPush(on)
+  if on then self.sv.noSpellPush = nil else self.sv.noSpellPush = false end
+  SetPush(on and "0" or "1")
+end
+
+---------------------------------------------------------------------------
 -- The game's options set once (Clara's defaults)
 ---------------------------------------------------------------------------
 -- Each with the version that brought it: set once, when that version is new to the account (or the character, for an
@@ -144,6 +165,7 @@ login:RegisterEvent("PLAYER_LOGIN")
 login:SetScript("OnEvent", function(self)
   self:UnregisterEvent("PLAYER_LOGIN")
   if ns:NoBlink() then SetBlink("0") end
+  if ns:NoSpellPush() then SetPush("0") end
   ns:ApplyGameDefaults()
 end)
 
