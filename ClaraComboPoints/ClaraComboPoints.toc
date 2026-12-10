@@ -35,6 +35,7 @@ WheelPages.lua
 UnitBoxes.lua
 Disenchant.lua
 ComprehendScroll.lua
+SpecSwap.lua
 Fishing.lua
 FishingMode.lua
 Layers.lua
