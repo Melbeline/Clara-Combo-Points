@@ -79,6 +79,12 @@ local STRIP = { "ButtonFrameBackground", "ButtonFrameTopLeftTexture", "ButtonFra
     "ButtonFrameRightTexture", "ButtonFrameBottomTexture", "ButtonFrameTopTexture" }
 
 local active, applied = false, false
+-- (Clara's ChatPlace.lua leaves the friends button to this column while it is on)
+ClaraNS.ClassicChatPlaces = function() return active end
+local function FriendsToClara()
+    local place = ClaraNS.ChatPlace and ClaraNS.ChatPlace.PlaceFriends
+    if place then place() end
+end
 local theme = {}            -- ThemeTurned state: the theme the client buttons were last dressed for
 local columns = {}          -- chat frame -> our slots: up, down, bottom
 local held = {}             -- client frame we reparented or raised -> parent, strata, level
@@ -755,6 +761,7 @@ end
 
 local function Apply()
     active, applied = true, true
+    FriendsToClara() -- (placed by Clara before: back in the game's alert column first)
     if not holder then
         holder = CreateFrame("Frame", nil, UIParent)
         holder:Hide()
@@ -792,6 +799,7 @@ local function Restore()
     for frame, saved in pairs(was) do RestorePoints(frame, saved) end
     wipe(was)
     HoldButtons()
+    FriendsToClara() -- (the game's chat column again: Clara's place for the friends button)
 end
 
 ns.RegisterModule("classicChat", { apply = Apply, restore = Restore })
