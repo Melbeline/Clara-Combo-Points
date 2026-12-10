@@ -112,6 +112,7 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Flèches de page à droite** : les flèches et le numéro de page de la barre d'action principale après le 12e bouton, comme en 1.15.9 (une case pour les remettre à gauche, comme dans WoW Forever).
 - **`/cl net` : ce qui part vers le serveur de chat** : chaque message d'addon (ceux des modules de Clara, nommés, et ceux de chaque autre addon, par leur préfixe) et chaque ligne de chat envoyée, par canal, avec sa taille : combien par minute sur les 5 dernières minutes et depuis la connexion ; les réponses « No player named » du serveur. À chaque « You have been disconnected from the Chat Server », ce qui est parti dans la minute d'avant est gardé (les 5 dernières fois, dans le fichier de sauvegarde) et `/cl net` le montre. Lecture seule : rien n'est envoyé ni changé. Aussi dans `/cl souris`.
 - **Suivi de quêtes replié gardé** après une reconnexion.
+- **Journal de quêtes de ClassicUI : les zones toujours par ordre alphabétique** (accents et majuscules ignorés), même quand le jeu les déplace (une quête abandonnée, une quête acceptée) ; dans chaque zone, les quêtes dans l'ordre du jeu (par niveau).
 - **Progression des quêtes sur les barres de nom** des créatures (au-dessus de l'icône de Questie).
 - **Layer et instances** dans les infobulles de l'horloge et de « Réinitialiser les instances ».
 - **Captures d'écran** à chaque niveau gagné et au premier kill de chaque boss.
