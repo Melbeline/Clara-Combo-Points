@@ -18,8 +18,8 @@ function ns.ChatPlace.Reset(chatFrame)
 end
 
 -- The Battle.net toast (a friend online, offline): just above the general chat's tabs, rather than in the chat's
--- alert column on its left, where it lay over the chat's lines. Only the toast: the column also holds the friends
--- button, left where it is. Put back there each time the game lays its alerts out, and as it shows.
+-- alert column on its left, where it lay over the chat's lines. Put back there each time the game lays its alerts
+-- out, and as it shows.
 -- WoW Forever's world refresh warning ("World refresh in 10 Minutes", ShardTransferImminentFrame, its minimize arrow
 -- at its left): the game sets it once, at its load, 55 above the chat's alert column, inside the chat window, and its
 -- height follows its text (a longer one first, why the refresh comes). Set by its bottom just above the general chat's
@@ -43,26 +43,70 @@ local function PlaceToast()
   end
 end
 ns.ChatPlace.PlaceToast = PlaceToast
-local toastHooked
-local function HookToast()
-  if toastHooked or not (_G.BNToastFrame or _G.ShardTransferImminentFrame) then return end
-  toastHooked = true
+
+-- The friends button (QuickJoinToastButton: the friends online, their number on it): just above the chat's channel
+-- button, at the top of the chat's column of buttons, rather than where the game's alert column put it (27 above
+-- the column, higher still over the text to speech button's room, unseen while text to speech is off). The game's
+-- alerts stacked on it follow it. Text to speech on (its button shown, under the friends button in the game's
+-- column): that button just above the channel button, the friends button above it. Left to the game's alert column
+-- when ClassicUI's chat buttons place it (avec: their own column), or when the channel button is not in the chat's
+-- column (Leatrix Plus's Hide chat buttons moves it into the chat, or hides it).
+local friendsPlaced
+local function InColumn(button)
+  local chat = _G.ChatFrame1
+  return chat and chat.buttonFrame and button:GetParent() == chat.buttonFrame
+end
+local function PlaceFriends()
+  local friends, channel = _G.QuickJoinToastButton, _G.ChatFrameChannelButton
+  if not (friends and channel and friends.ClearAllPoints and channel.GetParent) then return end
+  if (ns.ClassicChatPlaces and ns.ClassicChatPlaces()) or not InColumn(channel) then
+    if friendsPlaced then -- (placed before: back in the game's alert column)
+      friendsPlaced = nil
+      local alerts = _G.ChatAlertFrame
+      if alerts and type(alerts.UpdateAnchors) == "function" then alerts:UpdateAnchors() end
+    end
+    return
+  end
+  if not Shown(friends) then return end
+  local base, gap = channel, 2
+  local speech, speechButton = _G.TextToSpeechButtonFrame, _G.TextToSpeechButton
+  if Shown(speech) and Shown(speechButton) and speech.GetPoint and select(2, speech:GetPoint(1)) ~= friends then
+    speech:ClearAllPoints()
+    speech:SetPoint("BOTTOM", channel, "TOP", 0, 2)
+    base, gap = speech, 0
+  end
+  friends:ClearAllPoints()
+  friends:SetPoint("BOTTOM", base, "TOP", 0, gap)
+  friendsPlaced = true
+end
+ns.ChatPlace.PlaceFriends = PlaceFriends
+
+local function PlaceAlerts()
+  PlaceToast()
+  PlaceFriends()
+end
+local alertsHooked
+local function HookAlerts()
+  if alertsHooked then return end
+  alertsHooked = true
   local alerts = _G.ChatAlertFrame
-  if alerts and type(alerts.UpdateAnchors) == "function" then hooksecurefunc(alerts, "UpdateAnchors", PlaceToast) end
+  if alerts and type(alerts.UpdateAnchors) == "function" then hooksecurefunc(alerts, "UpdateAnchors", PlaceAlerts) end
   if _G.BNToastFrame then _G.BNToastFrame:HookScript("OnShow", PlaceToast) end
   local shard = _G.ShardTransferImminentFrame
   if shard and shard.HookScript then
     shard:HookScript("OnShow", PlaceToast)
     shard:HookScript("OnHide", PlaceToast)
   end
-  PlaceToast()
+  local friends = _G.QuickJoinToastButton
+  if friends and friends.HookScript then friends:HookScript("OnShow", PlaceFriends) end
+  PlaceAlerts()
 end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:SetScript("OnEvent", function(self)
   self:UnregisterEvent("PLAYER_ENTERING_WORLD")
-  HookToast()
+  HookAlerts()
   if ns.sv then ns.sv.chatPlace = nil end -- (a place kept outside Edit Mode before: Edit Mode's again)
   -- (after the other addons' entries, Leatrix Plus's made at login: the last one; a window out of the dock only)
   C_Timer.After(0, function()
