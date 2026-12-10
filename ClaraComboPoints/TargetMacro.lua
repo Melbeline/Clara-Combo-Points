@@ -421,6 +421,110 @@ local function RaidReport()
     raidLater and " (more after the fight)" or "", raidWhat)
 end
 
+-- In the world: Shift + double left click on a friendly player's character follows them. The world's left click is a
+-- binding of the game's own (BUTTON1: CAMERAORSELECTORMOVE, which targets what it clicks). A first Shift + left click
+-- on a friendly player (a click, not a camera drag: the game targets them, looked at on the next frame) makes, for
+-- half a second, Shift + left click the game's own Follow Target binding (FOLLOWTARGET: FollowUnit("target"), the
+-- player just targeted); then the world's click as it was (the override cleared). Not the player, not a creature, not
+-- an enemy; too far: the game's own answer. Out of a fight (the game lets no binding change in one: none then, undone
+-- as one starts). A box on Clara's page (on by default).
+function ns:WorldFollow() return not (self.sv and self.sv.worldFollow == false) end
+function ns:SetWorldFollow(on)
+  if not self.sv then return end
+  if on then self.sv.worldFollow = nil else self.sv.worldFollow = false end
+end
+
+local WORLD_KEY = "SHIFT-BUTTON1"
+local CLICK_TIME, CLICK_MOVE = 0.4, 6 -- (a click: released this soon, the cursor this close; else a camera drag)
+local worldOwner = CreateFrame("Frame") -- (the override binding's)
+local worldArmed, worldGen, worldWhat = false, 0, "nothing yet"
+local downAt, downX, downY, downWorld = nil, 0, 0, false
+
+local function Fighting() return InCombatLockdown and InCombatLockdown() or false end
+
+-- The mouse over the world (no frame of the interface under it)
+local function OverWorld()
+  local focus
+  local foci = GetMouseFoci and GetMouseFoci()
+  if type(foci) == "table" then focus = foci[1] elseif GetMouseFocus then focus = GetMouseFocus() end
+  return focus == nil or focus == WorldFrame
+end
+
+-- The friendly player under the mouse, not the player: its GUID, or nil (a secret: nil)
+local function Hovered()
+  local ok, guid = pcall(function()
+    if not UnitExists("mouseover") or not UnitIsPlayer("mouseover") or UnitIsUnit("mouseover", "player") then return nil end
+    if not UnitIsFriend("player", "mouseover") then return nil end
+    return UnitGUID("mouseover")
+  end)
+  if ok and type(guid) == "string" and not issecret(guid) then return guid end
+  return nil
+end
+
+local function WorldDisarm()
+  if not worldArmed or Fighting() then return end
+  worldArmed = false
+  ClearOverrideBindings(worldOwner)
+end
+
+local function WorldArm(guid)
+  if not ns:WorldFollow() then return end
+  if Fighting() then worldWhat = "in a fight: no binding can be changed" return end
+  local ok, target = pcall(UnitGUID, "target")
+  if not ok or issecret(target) or target ~= guid then worldWhat = "not targeted by the click (a camera drag?)" return end
+  if not (SetOverrideBinding and ClearOverrideBindings) then return end
+  worldArmed = true
+  worldGen = worldGen + 1
+  local gen = worldGen
+  SetOverrideBinding(worldOwner, true, WORLD_KEY, "FOLLOWTARGET")
+  worldWhat = "armed: the next Shift + left click follows the target"
+  local function Later() if gen == worldGen then WorldDisarm() end end
+  if C_Timer and C_Timer.After then C_Timer.After(DOUBLE, Later) end
+end
+ns.WorldFollowArmed = function() return worldArmed end -- (for its test)
+
+local function WorldUp()
+  local shift = IsShiftKeyDown and IsShiftKeyDown() and true or false
+  local other = (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown())
+  if worldArmed then
+    -- (the second click: a Shift + left one on the world ran the game's Follow Target; any other, nothing of ours)
+    worldWhat = (shift and not other and downWorld) and "followed (the game's Follow Target binding)" or "another click: given back"
+    worldGen = worldGen + 1
+    if C_Timer and C_Timer.After then C_Timer.After(0, WorldDisarm) else WorldDisarm() end
+    return
+  end
+  if not ns:WorldFollow() or not shift or other or Fighting() then return end
+  if not (downWorld and OverWorld() and downAt) or GetTime() - downAt > CLICK_TIME then return end
+  local x, y = GetCursorPosition()
+  if math.abs((x or 0) - downX) > CLICK_MOVE or math.abs((y or 0) - downY) > CLICK_MOVE then return end
+  local guid = Hovered()
+  if not guid then return end
+  worldWhat = "one Shift + left click on a player, waiting for the second"
+  -- (on the next frame: this click's own targeting done first)
+  if C_Timer and C_Timer.After then C_Timer.After(0, function() WorldArm(guid) end) else WorldArm(guid) end
+end
+
+local worldEvents = CreateFrame("Frame")
+for _, e in ipairs({ "GLOBAL_MOUSE_DOWN", "GLOBAL_MOUSE_UP", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+  worldEvents:RegisterEvent(e)
+end
+worldEvents:SetScript("OnEvent", function(_, event, button)
+  if event == "GLOBAL_MOUSE_DOWN" then
+    if button ~= "LeftButton" then return end
+    downAt, downWorld = GetTime(), OverWorld()
+    downX, downY = GetCursorPosition()
+    downX, downY = downX or 0, downY or 0
+  elseif event == "GLOBAL_MOUSE_UP" then
+    if button == "LeftButton" then WorldUp() end
+  else
+    WorldDisarm() -- (a fight starting: the last moment the game lets it; ending: any left over)
+  end
+end)
+
+local function WorldReport()
+  return ("world follow: on %s, armed %s, last: %s"):format(tostring(ns:WorldFollow()), tostring(worldArmed), worldWhat)
+end
+
 -- The spots over the target frame: the buttons of ours (GameFixes.lua lays them, above a chat over the frame) and the
 -- game's own name and portrait
 local function Own(spot)
@@ -559,8 +663,8 @@ function ns:TargetMacroReport()
   local function Text(t, i) return t and ("#" .. tostring(i) .. " " .. t:gsub("\n", " | ")) or ("none (" .. tostring(i) .. ")") end
   return ("target macro: on %s, follow on %s, spots over the name %d, over the portrait %d (hooked %d), the mouse"
     .. " now on %s, releases seen by the buttons %d, by the game's event %d, last: %s, follow last: %s, blocked: %s,"
-    .. " ClaraTarget %s, ClaraFollow %s; %s"):format(
+    .. " ClaraTarget %s, ClaraFollow %s; %s; %s"):format(
     tostring(self:TargetMacro()), tostring(self:FollowClick()), #Spots("name"), #Spots("portrait"), hooks,
     tostring(Where()), seen.button or 0, seen.event or 0, lastWhat, followWhat, blocked or "no",
-    Text(body, index), Text(fbody, findex), RaidReport())
+    Text(body, index), Text(fbody, findex), RaidReport(), WorldReport())
 end
