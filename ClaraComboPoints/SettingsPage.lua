@@ -196,6 +196,8 @@ local function Build()
   -- A right click on a scroll in the bags: Comprehend Scroll (ComprehendScroll.lua); mages only
   local function Mage() local _, class = UnitClass("player"); return class == "MAGE" end
   Check("SP_COMPREHEND", ns.ComprehendClick, ns.SetComprehendClick, "comprehend", Mage)
+  -- Shift + left click on the micro menu's Talents button: the other specialization (SpecSwap.lua)
+  Check("SP_SPEC_SWAP", ns.SpecSwapClick, ns.SetSpecSwapClick, "specSwap")
 
   -- Fishing mode, and how much louder its sound effects (FishingMode.lua); the module off, or Easy Fishing runs: not
   -- here (no room taken)
