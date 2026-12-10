@@ -26,7 +26,7 @@ check(bh > sh, ("taller than the panel (%d over %d): it scrolls"):format(bh, sh)
 check(math.abs(bw - sw) <= 1, "as wide as the panel's room")
 
 out("== the boxes, one under the other, their words in the width")
-local order = { "quietLogin", "whoNames", "noBlink", "threatBox", "disenchant", "interactIcons", "levelShots", "bossShots",
+local order = { "quietLogin", "whoNames", "noBlink", "threatBox", "disenchant", "specSwap", "interactIcons", "levelShots", "bossShots",
   "muteConduct", "chatFocus", "mailSubject", "questShareBubble", "sitKey", "legacyTree" }
 local prev, inside, below = nil, true, true
 for _, field in ipairs(order) do
@@ -54,9 +54,10 @@ check(lt:GetStringHeight() > 12, "a long one on several lines (" .. math.floor(l
 
 out("== the fishing box hidden: no gap")
 check(not page.fishingMode:IsShown(), "the module off: its box hidden")
-local _, _, _, _, y1 = page.disenchant:GetPoint(1)
+-- (the box just before the fishing one: Shift + click on Talents where the edition has it, else the disenchant one)
+local before = page.specSwap or page.disenchant
+local _, _, _, _, y1 = before:GetPoint(1)
 local _, _, _, _, y2 = page.interactIcons:GetPoint(1)
-local _, db = M.AbsRect(page.disenchant)
-check(y1 - y2 <= 40, ("the next box right under the disenchant one (%d)"):format(y1 - y2))
+check(y1 - y2 <= 40, ("the next box right under the one before the fishing box (%d)"):format(y1 - y2))
 out("")
 out(fails .. " failure(s)")

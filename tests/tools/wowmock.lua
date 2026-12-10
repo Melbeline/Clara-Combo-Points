@@ -314,6 +314,15 @@ M.SPELLS = {
 C_SpecializationInfo = C_SpecializationInfo or {}
 C_SpecializationInfo.GetSpecialization = function() return S.spec end
 C_SpecializationInfo.GetSpecializationInfo = function(n) return 100 + n, (S.specNames or {})[n] end
+-- dual spec: S.specGroups (1 until unlocked), S.activeSpecGroup; a switch asked is kept in M.specSwitches (the game
+-- casts it, then ACTIVE_TALENT_GROUP_CHANGED: a test does that part)
+function GetNumSpecGroups() return S.specGroups or 1 end
+C_SpecializationInfo.GetActiveSpecGroup = function() return S.activeSpecGroup or 1 end
+C_SpecializationInfo.SetActiveSpecGroup = function(group)
+  if type(group) ~= "number" then error("Usage: C_SpecializationInfo.SetActiveSpecGroup(groupIndex)", 2) end
+  M.specSwitches = M.specSwitches or {}
+  table.insert(M.specSwitches, group)
+end
 function GetSpecializationInfoForClassID(classID, n) return 200 + n, (S.classSpecNames or {})[classID .. ":" .. n] end
 -- the group finder's search languages (not in the documentation: the game's own LFGList.lua:2426 calls it): S.lfgLanguages
 C_LFGList = C_LFGList or {}
@@ -862,6 +871,12 @@ function Region:SetShown(v) if v then self:Show() else self:Hide() end end
 function Region:IsShown() return self._shown ~= false end
 function Region:SetAlpha(a) self._alpha = a end
 function Region:GetAlpha() return self._alpha or 1 end
+-- (its own alpha times its parents', as the game's: a frame faded with its parent is faded)
+function Region:GetEffectiveAlpha()
+  local a, f, n = self:GetAlpha() or 1, self._parent, 0
+  while f and n < 100 do a = a * ((f.GetAlpha and f:GetAlpha()) or 1); f = f._parent; n = n + 1 end
+  return a
+end
 function Region:GetParent() return self._parent end
 function Region:SetParent(p) self._parent = p; M.parentMoves = (M.parentMoves or 0) + 1; if self._kind ~= "Texture" and self._kind ~= "FontString" then self._level = ((p and p._level) or 1) + 1 end end
 function Region:IsVisible() return self:IsShown() and (not self._parent or self._parent:IsVisible()) end
@@ -1303,6 +1318,7 @@ function Button:GetDisabledTexture() return StateTexture(self, "_dtex", "ARTWORK
 function Button:GetHighlightTexture() return StateTexture(self, "_htex", "HIGHLIGHT") end
 function Button:SetHighlightTexture(t) self._highlightTex = t; if isTex(t) then self._htex = t end end
 function Button:SetButtonState(state, locked) self._state = state end
+function Button:GetButtonState() if self._disabled then return "DISABLED" end return self._state or "NORMAL" end
 function Button:LockHighlight() self._locked = true end
 function Button:UnlockHighlight() self._locked = false end
 local CheckButton = class("CheckButton", Button)
