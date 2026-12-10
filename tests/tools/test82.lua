@@ -1,5 +1,5 @@
 -- The Battle.net toast (ChatPlace.lua): just above the general chat's tabs, each time the game lays its alerts out
--- and as it shows; the alert column itself (the friends button) left where it is. WoW Forever's world refresh warning
+-- and as it shows; the alert column itself left where it is (the friends button: test224). WoW Forever's world refresh warning
 -- (ShardTransferImminentFrame, set by the game 55 above that column, inside the chat): by its bottom just above the
 -- tabs, its longer text growing upward; the toast above it while it shows.
 local M, S = MOCK, MOCK.state
@@ -23,7 +23,7 @@ local function Above() local p, rel, rp, x, y = BNToastFrame:GetPoint(1) return 
 ChatAlertFrame:UpdateAnchors(); BNToastFrame:Show()
 check(Above(), "a friend online: the toast just above the chat's tabs")
 local _, rel = ChatAlertFrame:GetPoint(1)
-check(rel == UIParent, "the alert column (the friends button) left where the game put it")
+check(rel == UIParent, "the alert column left where the game put it")
 out("== the world refresh warning")
 local shard = ShardTransferImminentFrame
 local p, rel, rp, x, y = shard:GetPoint(1)
