@@ -51,7 +51,7 @@ local function ByMap()
   if byMap then return byMap end
   byMap = {}
   for id, entry in pairs(ns.RARE_SPOTS or EMPTY) do
-    if ns.RARES and ns.RARES[id] then
+    if ns.RARES and ns.RARES[id] and not ns:RareFriendly(id) then -- (not one of the player's faction)
       for i = 2, #entry - 1, 2 do
         local mapID, text = entry[i], entry[i + 1]
         if type(mapID) == "number" and type(text) == "string" then
@@ -84,7 +84,7 @@ local function All()
   if all then return all end
   all = {}
   for id, entry in pairs(ns.RARE_SPOTS or EMPTY) do
-    if ns.RARES and ns.RARES[id] then
+    if ns.RARES and ns.RARES[id] and not ns:RareFriendly(id) then -- (not one of the player's faction)
       local maps = {}
       for i = 2, #entry - 1, 2 do maps[#maps + 1] = entry[i] end
       all[#all + 1] = { id = id, name = RareName(id), english = RareName(id, true), level = entry[1], maps = maps }

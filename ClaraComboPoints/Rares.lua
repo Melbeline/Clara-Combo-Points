@@ -6,8 +6,9 @@
 -- friendly quest NPCs left out), and the 5 dungeon rares WoW Forever's other rare addons know and these two did not:
 -- Bruegal Ironknuckle (the Stockade), Quartermaster Zigris and Urok Doomhowl (Blackrock Spire), Timmy the Cruel
 -- (Stratholme), the rares and rare elites of QuestieDB for Forever (1.1.6, which Forever Sightings and Forever Finds
--- read), with their French and German names, and Ragglesnout (Razorfen Downs), a rare of DungeonMaster (2.0.5). A
--- creature is known by its ID here, and other players' sightings come by name, in their game's language.
+-- read), with their French and German names, Ragglesnout (Razorfen Downs), a rare of DungeonMaster (2.0.5), and the 29
+-- RareScanner for WoW Forever added up to 1.60.1.19 (its names in English, French and German from QuestieDB where it
+-- has them). A creature is known by its ID here, and other players' sightings come by name, in their game's language.
 
 local _, ns = ...
 
@@ -32,6 +33,7 @@ ns.RARES = {
   [584] = { "Kazon" },
   [596] = { "Brainwashed Noble" },
   [599] = { "Marisa du'Paige" },
+  [601] = { "Capo the Mean" },
   [616] = { "Chatter", "Cliqueteuse" },
   [723] = { "Mosh'Ogg Butcher", "Boucher mosh'Ogg", "Schlächter der Mosh'Ogg" },
   [763] = { "Lost One Chieftain", "Chef Perdu", "Häuptling der Verirrten" },
@@ -119,6 +121,7 @@ ns.RARES = {
   [3652] = { "Trigore the Lasher" },
   [3672] = { "Boahn" },
   [3735] = { "Apothecary Falthis", "Apothicaire Falthis", "Apotheker Falthis" },
+  [3736] = { "Darkslayer Mordenthal", "Assassin Mordenthal", "Dunkeltöter Mordenthal" },
   [3773] = { "Akkrilus" },
   [3792] = { "Terrowulf Packlord", "Chef de meute Frayeloup", "Terrowulfrudelführer" },
   [3872] = { "Deathsworn Captain" },
@@ -135,16 +138,24 @@ ns.RARES = {
   [5345] = { "Diamond Head", "Tête-de-diamant", "Diamantenkopf" },
   [5346] = { "Bloodroar the Stalker", "Rugissang le Traqueur", "Blutschrei der Pirscher" },
   [5347] = { "Antilus the Soarer", "Antilus le Planeur", "Antilus der Aufsteiger" },
+  [5348] = { "Dreamwatcher Forktongue", "Gardien des rêves Langue-fourchue", "Traumbehüter Spaltzunge" },
   [5349] = { "Arash-ethis" },
   [5350] = { "Qirot" },
   [5352] = { "Old Grizzlegut", "Vieux Grisebedaine", "Silbergrimm der Weise" },
   [5354] = { "Gnarl Leafbrother", "Noueux Frèrefeuilles", "Laubbruder Knarz" },
   [5356] = { "Snarler", "Grogneur", "Knurrer" },
+  [5367] = { "Scillia Daggerquil" },
   [5399] = { "Veyzhak the Cannibal" },
   [5400] = { "Zekkis" },
   [5785] = { "Sister Hatelash", "Sœur Cinglehaine", "Schwester Hasspeitsche" },
   [5786] = { "Snagglespear", "Travépieu", "Stummelspeer" },
   [5787] = { "Enforcer Emilgund", "Massacreur Emilgund", "Vollstrecker Emilgund" },
+  [5789] = { "Serra Mountainhome" },
+  [5790] = { "Lizzle Sprysprocket" },
+  [5793] = { "Captain Armistice" },
+  [5794] = { "Thurmonde the Devout" },
+  [5795] = { "Grash Thunderbrew" },
+  [5796] = { "Ben" },
   [5797] = { "Aean Swiftriver", "Aean Ondevive", "Aean Flinkbach" },
   [5798] = { "Thora Feathermoon", "Thora Pennelune", "Thora Mondfeder" },
   [5799] = { "Hannah Bladeleaf", "Hannah Feuillelame", "Hannah Messerblatt" },
@@ -222,6 +233,7 @@ ns.RARES = {
   [8203] = { "Kregg Keelhaul", "Kregg Soulaquille", "Kregg Kielhol" },
   [8204] = { "Soriid the Devourer", "Soriid le Dévoreur", "Soriid der Verschlinger" },
   [8205] = { "Haarka the Ravenous", "Haarka le Féroce", "Haarka der Gefräßige" },
+  [8206] = { "Soul of Tanaris", "Ame de Tanaris", "Seele von Tanaris" },
   [8207] = { "Greater Firebird", "Braisaile", "Glutschwinge" },
   [8208] = { "Murderous Blisterpaw", "Brûlepatte meurtrier", "Mordlustige Eiterpfote" },
   [8210] = { "Razortalon", "Trancheserre", "Reißerklaue" },
@@ -283,6 +295,11 @@ ns.RARES = {
   [10200] = { "Rak'shiri" },
   [10201] = { "Lady Hederine", "Dame Hederine" },
   [10202] = { "Azurous" },
+  [10203] = { "Berylgos" },
+  [10236] = { "Wep" },
+  [10237] = { "Yor" },
+  [10238] = { "Staggon" },
+  [10239] = { "Tepolar" },
   [10263] = { "Burning Felguard" },
   [10356] = { "Bayne" },
   [10357] = { "Ressan the Needler", "Ressan le Harceleur", "Ressan der Aufstachler" },
@@ -304,6 +321,8 @@ ns.RARES = {
   [10808] = { "Timmy the Cruel", "Timmy le Cruel", "Timmy der Grausame" },
   [10809] = { "Stonespine" },
   [10817] = { "Duggan Wildhammer", "Duggan Marteau-Hardi" },
+  [10818] = { "Death Knight Soulbearer" },
+  [10819] = { "Baron Bloodbane" },
   [10820] = { "Duke Ragereaver" },
   [10821] = { "Hed'mush the Rotting", "Hed'mush le Pourrissant", "Hed'mush der Faulende" },
   [10822] = { "Warlord Thresh'jin", "Seigneur de guerre Thresh'jin", "Kriegsherr Thresh'jin" },
@@ -318,6 +337,7 @@ ns.RARES = {
   [11467] = { "Tsu'zee" },
   [11497] = { "The Razza" },
   [11498] = { "Skarr the Unbreakable" },
+  [11580] = { "Kelemis the Lifeless" },
   [11688] = { "Cursed Centaur", "Centaure maudit", "Verfluchter Zentaur" },
   [12037] = { "Ursol'lok" },
   [12237] = { "Meshlok the Harvester" },
@@ -326,6 +346,10 @@ ns.RARES = {
   [12432] = { "Old Vicejaw", "Vieux Vile mâchoire", "Zwingenkiefer" },
   [12433] = { "Krethis Shadowspinner", "Krethis Tisse-l'ombre", "Krethis Schattennetz" },
   [13896] = { "Scalebeard", "Barbe-d'écailles", "Schuppenbart" },
+  [13977] = { "Gash'nak the Cannibal" },
+  [14016] = { "Ushalac the Gloomdweller" },
+  [14018] = { "Rezrelek" },
+  [14019] = { "Tatterhide" },
   [14221] = { "Gravis Slipknot", "Gravis Lecollet", "Gravis Galgenknoten" },
   [14222] = { "Araga" },
   [14223] = { "Cranky Benj", "Benj le teigneux", "Benj der Missmutige" },
@@ -360,6 +384,7 @@ ns.RARES = {
   [14281] = { "Jimmy the Bleeder", "Jimmy le Saignant", "Jimmy der Bluter" },
   [14339] = { "Death Howl", "Hurlemort", "Todesheuler" },
   [14340] = { "Alshirr Banebreath", "Alshirr Souffléau", "Alshirr Teufelsodem" },
+  [14341] = { "Felendor the Accuser" },
   [14342] = { "Ragepaw", "Ragepatte", "Wutpranke" },
   [14343] = { "Olm the Wise" },
   [14344] = { "Mongress" },
@@ -378,6 +403,10 @@ ns.RARES = {
   [14446] = { "Fingat", nil, "Flossgat" },
   [14447] = { "Gilmorian", nil, "Kiemorius" },
   [14448] = { "Molt Thorn" },
+  [14454] = { "The Windreaver", "Le Déchirevent", "Der Windhäscher" },
+  [14457] = { "Princess Tempestria", "Princesse Tempestria", "Prinzessin Tempestria" },
+  [14461] = { "Baron Charr", nil, "Baron Glutarr" },
+  [14464] = { "Avalanchion", nil, "Lavinius" },
   [14471] = { "Setis" },
   [14472] = { "Gretheer" },
   [14473] = { "Lapress" },
@@ -397,6 +426,7 @@ ns.RARES = {
   [16184] = { "Nerubian Overseer" },
   [16379] = { "Spirit of the Damned", "Esprit de damné", "Geist der Verdammten" },
   [16380] = { "Bone Witch", "Sorcière des ossements", "Knochenhexe" },
+  [17075] = { "Sandworm" },
   [203079] = { "Wandering Swordsman" },
   [204070] = { "Soboz" },
   [205382] = { "Mokwa" },
@@ -504,3 +534,16 @@ ns.RARES = {
   [276194] = { "Dustwind Eggtender" },
   [276198] = { "Shal'ma" },
 }
+
+-- The rares of one faction, friendly to its players (RareScanner's "friendly" ones): never looked for, heard of or
+-- shown on the map for that faction (the others are still left out when the game says the creature is friendly)
+ns.RARE_FRIENDLY = {
+  [256410] = "Alliance", -- Reginald Holmsby <Stablemaster>
+  [259801] = "Horde", -- Mosh'gra
+}
+
+-- Is this rare friendly to the player's faction?
+function ns:RareFriendly(id)
+  local side = ns.RARE_FRIENDLY[id]
+  return side ~= nil and UnitFactionGroup ~= nil and side == (UnitFactionGroup("player"))
+end
