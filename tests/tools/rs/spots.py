@@ -55,7 +55,7 @@ for k, v in info.items():
         rows.append((nid, '  [%d] = { %d, %s },' % (nid, level, ', '.join(parts))))
 rows.sort()
 head = '''-- Clara Combo Points - where the rares of Rares.lua show, for the world map (RareMap.lua): each one's level and spawn
--- points, map by map, from RareScanner for WoW Forever (1.60.1.9): its IDs, levels and coordinates only, none of its code.
+-- points, map by map, from RareScanner for WoW Forever (1.60.1.19): its IDs, levels and coordinates only, none of its code.
 -- [NPC ID] = { level (0: unknown), map ID, "x-y x-y ...", map ID, "...", ... }: its main spot first, then the others where
 -- it was seen (patrols), each point in hundredths of a percent of the map ("5120-2060": 51.2 %, 20.6 %). Left out: the rares with no known spot, and the dungeons' (RareScanner's own maps).
 

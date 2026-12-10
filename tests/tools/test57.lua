@@ -131,6 +131,13 @@ M.Fire("CHAT_MSG_ADDON", "USHC", "THUROS LIGHTFINGERS|1417|Stromgarde Keep|2", "
 check(M.flashed == 8, "its older format (the subzone)")
 M.Fire("CHAT_MSG_ADDON", "USHC", "KOBOLD VERMIN|1417|880|120|2", "PARTY", "Bob-Forever")
 check(M.flashed == 8, "a creature not looked for: nothing")
+S.faction = "Alliance"
+M.Fire("CHAT_MSG_ADDON", "USHC", "REGINALD HOLMSBY|1417|880|120|2", "PARTY", "Bob-Forever")
+check(M.flashed == 8, "a rare friendly to your faction (Reginald Holmsby, the Alliance's): nothing")
+S.faction = "Horde"
+M.Fire("CHAT_MSG_ADDON", "USHC", "REGINALD HOLMSBY|1417|880|120|2", "PARTY", "Bob-Forever")
+check(M.flashed == 9, "the same, for the Horde: the alert")
+S.faction = nil
 check(#M.sent == 0 and #M.addonSent == 0, "still nothing sent")
 
 out("== sent, when asked")
@@ -138,7 +145,7 @@ ns:SetScanOption("send", true)
 M.now = 3000
 S.units.nameplate8 = { name = "Fedfennel", guid = "Creature-0-4395-0-25-472-0000AB2" }
 M.Fire("NAME_PLATE_UNIT_ADDED", "nameplate8")
-check(M.flashed == 9 and #M.sent == 0, "seen: queued, not sent yet (the game sends to a channel on a key or a click only)")
+check(M.flashed == 10 and #M.sent == 0, "seen: queued, not sent yet (the game sends to a channel on a key or a click only)")
 WorldFrame:GetScript("OnMouseDown")(WorldFrame, "LeftButton")
 local sent = M.sent[1]
 check(sent and sent[2] == "CHANNEL" and sent[3] == 3 and sent[1]:match("^USHC B64:") and codec.Decode(sent[1]:match("B64:(.+)$")) == "FEDFENNEL|1417|880|120|2",
@@ -187,7 +194,7 @@ check(page and page.parent == ns.qolThemes.quests, "UnitScan under Quests and pr
 M.ShowSettingsPage(page)
 local frame = page.frame
 check(frame.rares:GetChecked() and not frame.send:GetChecked() and frame.far:GetChecked(), "rares on, sending off, far sightings on")
-check((frame.rares.Text or frame.rares.text):GetText():find("491 creatures", 1, true), "the rares counted")
+check((frame.rares.Text or frame.rares.text):GetText():find("520 creatures", 1, true), "the rares counted")
 frame.send:Click()
 check(ns:ScanOption("send") == true, "the send box: on")
 frame.send:Click()

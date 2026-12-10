@@ -66,3 +66,15 @@ le gestionnaire d'erreurs du faux jeu est un problème aussi.
 
 Ces tests ne remplacent pas le jeu : ils prouvent que le code se charge et réagit comme prévu à ce
 qui est simulé, pas le rendu à l'écran ni le comportement face aux vraies données du jeu.
+
+## Rares de RareScanner (`tools/rs`)
+
+Pour mettre à jour la liste des rares de Clara depuis une nouvelle version de RareScanner pour WoW Forever (archive
+extraite dans un dossier à part, jamais exécutée) :
+- `venv/bin/python -I tools/rs/dump_safe.py <RareScanner/Tables/NpcInfoTables.lua> npcs.json` : ses PNJ (numéros, noms,
+  coordonnées), lus dans un Lua sans accès au système ;
+- `venv/bin/python -I tools/rs/questiedb_npcs.py <QuestieDB .toc> qdb_npcs.json` : les PNJ de QuestieDB pour Forever (rang,
+  niveaux, zones, noms français et allemands), lus dans ses métadonnées ;
+- `venv/bin/python -I tools/rs/add_rares.py <Rares.lua> qdb_npcs.json nouveaux.json` : ajoute à `Rares.lua` ceux qui
+  n'y sont pas, avec leurs noms français et allemands de QuestieDB ;
+- `venv/bin/python -I tools/rs/spots.py <NpcInfoTables.lua> <Rares.lua> RareSpots.lua` : refait `RareSpots.lua`.

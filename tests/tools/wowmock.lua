@@ -4091,7 +4091,7 @@ DEFAULT_CHAT_FRAME = ChatFrame1
 WorldFrame = CreateFrame("Frame", "WorldFrame")
 function debugstack() return M.stack or "[Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrame.lua]:10: in function <...>" end
 
--- more units (S.units[token] = { name, guid, player, enemy, attackable, dead, level, class, classification,
+-- more units (S.units[token] = { name, guid, player, enemy, friend, attackable, dead, level, class, classification,
 -- controlled }), beside the target above; the map and the channels (S.map = { id, x, y, name }, S.subzone,
 -- S.channels = { name, ... } joined in order; M.joined: the joins asked; M.addonSent: the addon messages)
 local function Unit(u) return S.units and S.units[u] end
@@ -4103,6 +4103,7 @@ function UnitIsDead(u) local x = Unit(u) if x then return x.dead or false end re
 function UnitCanAttack(a, b) local x = Unit(b) if x then return x.attackable or false end return oldAttack(a, b) end
 function UnitIsPlayer(u) local x = Unit(u) return x and x.player or false end
 function UnitIsEnemy(a, b) local x = Unit(b) return x and x.enemy or false end
+function UnitIsFriend(a, b) local x = Unit(b) return x and x.friend or false end
 function UnitPlayerControlled(u) local x = Unit(u) return x and (x.player or x.controlled) or false end
 function UnitLevel(u) local x = Unit(u) return x and x.level or 60 end
 -- the level cap, WoW Forever's (60; S.maxLevel to change it): the documented functions return 0 otherwise, as if every
