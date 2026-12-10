@@ -47,6 +47,7 @@ ns.QOL_MODULES = {
   -- (Melbeline's WaterShieldTracker: Water Shield's charges on its icon, for shamans)
   { key = "watershield", name = "Water Shield Tracker", standalone = "WaterShieldTracker", theme = "combat" },
   { key = "soloraidframe", name = "Solo Raid Frame", standalone = "SoloRaidFrameNV", theme = "combat" },
+  { key = "aggrohighlight", name = "ClassicAggroHighlight", standalone = "ClassicAggroHighlight", theme = "combat" },
   { key = "enhancedraidframes", name = "Enhanced Raid Frames", standalone = "EnhancedRaidFrames", theme = "combat" },
   { key = "doesitdie", name = "DoesItDie", standalone = "DoesItDie", theme = "combat" },
   { key = "whatstraining", name = "What's Training?", standalone = "WhatsTraining", theme = "quests" },
