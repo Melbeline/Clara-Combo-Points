@@ -1,18 +1,15 @@
--- Clara Combo Points - Free for All between Clara players: while the group (party or raid) holds only the player's
--- own characters and players who have Clara, the loot is Free for All; as soon as a player without Clara is in it,
--- Group Loot again. The group's leader only (the game lets no one else change it). Who has Clara: each Clara says so
--- to the group (an unseen addon message, "here") as it joins the group or logs in, and answers another's "here"
--- once; the player's own characters (the gold tracker, the sync) count too. Free for All only once every member is
--- known for one of them, and the group has stayed as it is for a few seconds: an invitation sent is no one yet (the
--- game makes the group at once, the player alone in it), a player just joined is first asked who they are. A Free for
--- All Clara set stays while a newcomer is asked (a Clara player's answer comes in a second or two: no run to the loot
--- for nothing); Group Loot only once their few seconds are gone without an answer. A loot method the leader chose
--- (Master Looter, Round Robin, Need before Greed) is never changed: only Group Loot to Free for All, and back to Group
--- Loot the Free for All Clara set. A loot method changed by hand while in the group (the player, through the game's
--- menu or Clara's line in it; or the group's leader, if it is someone else), not by a Clara: Clara changes it no more
--- in this group, whatever comes or goes, through reloads and relogs; only once the player is out of any group, a new
--- group again as above. (A Clara that sets it tells the group so, its word unseen: the others' Clara know it was not
--- by hand.)
+-- Clara Combo Points - Free for All at the group's forming, between Clara players: as a group forms (the player
+-- alone before), once it holds only the player's own characters and players who have Clara, the group's leader's
+-- Clara sets Group Loot to Free for All. Once: then the loot method is the player's, and Clara changes it no more in
+-- this group, whoever comes or goes (a player without Clara joining later: the player decides), through reloads and
+-- relogs; only once the player is out of any group does the next group get its one look again. A group that forms
+-- with a player without Clara in it: left as the game set it, and so for the rest of that group. A loot method changed
+-- before Clara looked (by hand, or by another Clara, the group's leader): left as it is. Only Group Loot becomes Free
+-- for All (a method the leader chose is never changed). Who has Clara: each Clara says so to the group (an unseen
+-- addon message, "here") as it joins the group or logs in, and answers another's "here" once; the player's own
+-- characters (the gold tracker, the sync) count too. The look waits until every member is known and the group has
+-- stayed as it is for a few seconds: an invitation sent is no one yet (the game makes the group at once, the player
+-- alone in it), a player just joined is first asked who they are.
 local ADDON, ns = ...
 if not ns:QolRuns("lootffa") then return end
 
@@ -21,7 +18,7 @@ local WAIT = 4 -- seconds a player just joined has to say it has Clara
 local SETTLE = 3 -- seconds the group stays as it is (no one in or out) before Free for All
 
 local issecret = issecretvalue or function() return false end
-local F = { heard = {}, joined = {}, set = false, log = {}, changed = nil, manual = false }
+local F = { heard = {}, joined = {}, log = {}, changed = nil, decided = false }
 ns.LootFFA = F
 
 local function Log(text)
@@ -79,7 +76,7 @@ end
 -- Free for All wanted: every other member the player's own, or heard to have Clara, and the group as it is for a few
 -- seconds. false: a member without Clara (its few seconds gone). nil: not known yet (a player just joined, its answer
 -- awaited; one the game does not name yet; someone just came or left). Third: no one else in the group (an
--- invitation sent, not accepted yet): nothing to decide, the next arrival decides.
+-- invitation sent, not accepted yet): nothing to look at, the first arrival decides.
 local function Wanted()
   local list = Members()
   if #list == 0 then return nil, nil, true end
@@ -103,59 +100,63 @@ local function Method()
   if ok and not issecret(method) then return method end
 end
 
--- The loot method changed by hand, kept for this character (its GUID) through reloads and relogs while in the group
+-- This group looked at (Free for All set, or left as it was): kept for this character (its GUID) through reloads and
+-- relogs while in the group. (lootManual: an earlier Clara's word for a change by hand, the same now.)
 local function Mine() return UnitGUID and UnitGUID("player") end
-local function SaveManual(on)
+local function SaveDecided(on)
   local sv, me = ns.sv, Mine()
   if type(sv) ~= "table" or not me then return end
   if on then
-    sv.lootManual = type(sv.lootManual) == "table" and sv.lootManual or {}
-    sv.lootManual[me] = true
-  elseif type(sv.lootManual) == "table" then
-    sv.lootManual[me] = nil
-    if next(sv.lootManual) == nil then sv.lootManual = nil end
+    sv.lootDecided = type(sv.lootDecided) == "table" and sv.lootDecided or {}
+    sv.lootDecided[me] = true
+  else
+    for _, k in ipairs({ "lootDecided", "lootManual" }) do
+      if type(sv[k]) == "table" then
+        sv[k][me] = nil
+        if next(sv[k]) == nil then sv[k] = nil end
+      end
+    end
   end
 end
-local function SavedManual()
+local function SavedDecided()
   local sv, me = ns.sv, Mine()
-  return type(sv) == "table" and type(sv.lootManual) == "table" and me ~= nil and sv.lootManual[me] == true
+  if type(sv) ~= "table" or me == nil then return false end
+  return (type(sv.lootDecided) == "table" and sv.lootDecided[me] == true)
+    or (type(sv.lootManual) == "table" and sv.lootManual[me] == true)
 end
 
--- A loot method a Clara set (this one, or the leader's, by its word): { method, when }. Another one seen: by hand.
-local mine, theirs = nil, nil
-local TRUST = 10 -- seconds a Clara's change is looked for
-local function ByClara(m, now)
-  if mine and mine[1] == m and now - mine[2] < TRUST then mine = nil; return true end
-  if theirs and theirs[1] == m and now - theirs[2] < TRUST then theirs = nil; return true end
-  return false
+local function Decide(why)
+  if F.decided then return end
+  F.decided = true
+  SaveDecided(true)
+  Log(why)
 end
 
-local Soon, Say
-local function Set(method)
-  mine = { method, GetTime() }
-  Say("S" .. tostring(method)) -- (the others' Clara: not by hand)
-  C_PartyInfo.SetLootMethod(method)
-end
-
+local setting = false -- (Clara's own change, its event not a change by another)
+local Soon
 local function Apply()
-  if F.manual then return end -- (changed by hand: left as it is until the next group)
-  if not (Leader() and C_PartyInfo and C_PartyInfo.SetLootMethod and Enum and Enum.LootMethod) then return end
-  local L = Enum.LootMethod
+  if F.decided or not InGroup() then return end
   local want, who, alone = Wanted()
-  if alone then return end
-  local now = Method()
-  if want == true and now == L.Group then
-    Set(L.Freeforall)
-    F.set = true
-    Log("Free for All: only the player's characters and Clara players")
-  elseif want == false and now == L.Freeforall and F.set then
-    -- (a newcomer being asked keeps the Free for All: only one without Clara, their seconds gone, ends it)
-    Set(L.Group)
-    F.set = false
-    Log("Group Loot: " .. tostring(who) .. " has no Clara")
+  if alone then return end -- (an invitation sent: the first arrival decides)
+  -- (not the leader: nothing to wait for, Clara cannot change the method)
+  local Lm = Enum and Enum.LootMethod
+  if not (Leader() and Lm and C_PartyInfo and C_PartyInfo.SetLootMethod) then
+    Decide("not the leader: left to the leader; the loot method is the group's in this group")
+    return
   end
-  -- (not known yet: looked at again in a second)
-  if want == nil then Soon() end
+  if want == nil then Soon() return end -- (not known yet: looked at again in a second)
+  if want == false then
+    Decide("left as the game set it: " .. tostring(who) .. " has no Clara; the loot method is yours in this group")
+    return
+  end
+  if Method() ~= Lm.Group then
+    Decide("a loot method the leader chose: left as it is")
+    return
+  end
+  Decide("Free for All: only the player's characters and Clara players; the loot method is yours from now on in this group")
+  setting = true
+  C_PartyInfo.SetLootMethod(Lm.Freeforall)
+  setting = false
 end
 F.Apply = Apply
 
@@ -167,7 +168,7 @@ function Soon()
 end
 
 -- (each word says who sends it: this character's whole name and GUID)
-function Say(text)
+local function Say(text)
   local channel = Channel()
   text = Id.Tag(text)
   if text and channel and C_ChatInfo and C_ChatInfo.SendAddonMessage then pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, channel) end
@@ -187,31 +188,24 @@ local function Roster()
   end
   for id in pairs(seen) do if not now[id] then changed = true end end
   if changed or #list ~= seenCount or not F.changed then F.changed = GetTime() end
+  if seenCount == 0 and #list > 0 then F.since = GetTime() end -- (the first arrival: the game sets the group up again)
   for key in pairs(F.heard) do if not now[key] then F.heard[key] = nil end end
   for key in pairs(F.joined) do if not now[key] then F.joined[key] = nil end end
   seen, seenCount = now, #list
 end
 
--- The loot method as it was last seen in this group: one changed since, not by a Clara (looked at once its word had
--- time to come), was changed by hand
-local function Judge(m)
-  if F.manual or not InGroup() then return end
-  if ByClara(m, GetTime()) then return end
-  C_Timer.After(2, function()
-    if F.manual or not InGroup() or ByClara(m, GetTime()) then return end
-    F.manual, F.set = true, false
-    SaveManual(true)
-    Log("loot method changed by hand: left as it is until the next group")
-  end)
-end
--- (the group's first seconds, as the game sets it up, or after a reload: the method read, nothing judged)
+-- The loot method changed in this group before Clara looked (by hand, or by another Clara, the group's leader):
+-- left as it is. (The group's first seconds, as the game sets it up, or after a reload: nothing judged.)
 local GRACE = 5
 local function Seen(changed)
   local m = Method()
   if m == nil or not InGroup() then return end
   local was = F.method
   F.method = m
-  if changed and was ~= nil and was ~= m and not (F.since and GetTime() - F.since < GRACE) then Judge(m) end
+  if setting or F.decided then return end
+  if changed and was ~= nil and was ~= m and not (F.since and GetTime() - F.since < GRACE) then
+    Decide("loot method changed before Clara looked: left as it is in this group")
+  end
 end
 
 local wasIn = false
@@ -225,23 +219,20 @@ events:SetScript("OnEvent", function(_, event, a, b, c, d)
     if not key or Id.IsMe(key) then return end
     F.heard[IdOf(key, guid)] = GetTime()
     if word == "H" then Say("C") end -- (a Clara that just joined: told this one has it too)
-    local set = type(word) == "string" and tonumber(word:match("^S(%d+)$"))
-    if set then theirs = { set, GetTime() } end -- (the loot method a Clara sets: not by hand)
     Soon()
   elseif event == "PARTY_LOOT_METHOD_CHANGED" then
     Seen(true)
   elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" or event == "PARTY_LEADER_CHANGED" then
     if not InGroup() then
-      -- (out of any group: a loot method changed by hand is forgotten, the next group is Clara's again)
-      wasIn, seen, seenCount, F.set, F.changed, F.method, F.manual = false, {}, 0, false, nil, nil, false
-      mine, theirs = nil, nil
+      -- (out of any group: the next group gets its one look)
+      wasIn, seen, seenCount, F.changed, F.method, F.decided = false, {}, 0, nil, nil, false
       wipe(F.heard); wipe(F.joined)
-      SaveManual(false)
+      SaveDecided(false)
       return
     end
     if not wasIn then
       F.since = GetTime()
-      if SavedManual() then F.manual = true end -- (a reload or relog in the same group)
+      if SavedDecided() then F.decided = true end -- (a reload or relog in the same group)
     end
     Roster()
     Seen(false)
@@ -263,7 +254,7 @@ function ns:LootFFAReport()
   local heard = {}
   for id in pairs(F.heard) do heard[#heard + 1] = Id.IsGUID(id) and (Id.OfGUID(id) or id) or id end
   table.sort(heard)
-  return ("loot free for all: leader %s, Clara heard from %s, set by Clara %s, changed by hand %s%s"):format(tostring(Leader()),
-    #heard > 0 and table.concat(heard, ", ") or "none", tostring(F.set), tostring(F.manual),
+  return ("loot free for all: leader %s, Clara heard from %s, this group looked at %s (then left to you)%s"):format(tostring(Leader()),
+    #heard > 0 and table.concat(heard, ", ") or "none", tostring(F.decided),
     #F.log > 0 and (" | " .. table.concat(F.log, " | ")) or "")
 end
