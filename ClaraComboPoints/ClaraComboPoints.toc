@@ -7,7 +7,7 @@
 ## Version: 1.7.0
 ## SavedVariables: ClaraComboPointsDB, ClaraLeaPlusDB, ClaraWSTDB, ClaraNodeSightDB, ClaraDynamicCamDB, ClaraDialogKeyDB, ClaraXToLevelDB, ClaraMinimapDrawerDB, ClaraMailDB, ClaraTullaRangeDB, ClaraTooltipAnchorDB, ClaraIdTipDB, ClaraDoesItDieDB, ClaraMoneyDB, ClaraWaterShieldDB
 ## LoadSavedVariablesFirst: true
-## OptionalDeps: TipTac, WeaponSwingTimer, BuyEmAllClassic, DialogKey_Numy, MinimapDrawer, tullaRange, idTip, SoloRaidFrameNV, DoesItDie, ElvUI, EasyFrames, Glass, WaterShieldTracker
+## OptionalDeps: TipTac, WeaponSwingTimer, BuyEmAllClassic, DialogKey_Numy, MinimapDrawer, tullaRange, idTip, SoloRaidFrameNV, ClassicAggroHighlight, DoesItDie, ElvUI, EasyFrames, Glass, WaterShieldTracker
 ## Category: UI
 ## IconTexture: Interface\Icons\Ability_Rogue_Eviscerate
 # (ClaraLeaPlusDB, ClaraNodeSightDB, ClaraDynamicCamDB, ClaraXToLevelDB: not built in here, kept for the full version)
@@ -124,6 +124,7 @@ Modules\ChatFilter\ChatFilter.lua
 Modules\TooltipTarget\TooltipTarget.lua
 Modules\WaterShieldTracker\WaterShieldTracker.lua
 Modules\SoloRaidFrame\SoloRaidFrame.lua
+Modules\AggroHighlight\AggroHighlight.lua
 Modules\EnemyCasts\EnemyCasts.lua
 Modules\DoesItDie\Bootstrap.lua
 Modules\DoesItDie\Locale.lua
