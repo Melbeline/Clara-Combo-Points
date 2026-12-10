@@ -89,7 +89,7 @@ local function Tracked(name)
   if s and s.hunt and HuntKey() == key then return s.hunt, key end
   if ns:ScanOption("rares") then
     local id = RareKeys()[key]
-    if id and not (s and s.skip and s.skip[id]) then return RareName(id), "#" .. id end -- (one taken off: /unitscan)
+    if id and not (s and s.skip and s.skip[id]) and not ns:RareFriendly(id) then return RareName(id), "#" .. id end -- (one taken off: /unitscan; one of the player's faction)
   end
 end
 
@@ -372,7 +372,7 @@ local function Look(unit)
   end
   if Yes(UnitPlayerControlled(unit)) or Yes(UnitIsDead(unit)) then return end
   local id = NpcID(unit)
-  if id and ns.RARES and ns.RARES[id] and ns:ScanOption("rares") then
+  if id and ns.RARES and ns.RARES[id] and ns:ScanOption("rares") and not Yes(UnitIsFriend("player", unit)) and not ns:RareFriendly(id) then
     local class = UnitClassification(unit)
     local guid = UnitGUID(unit)
     if issecret(guid) then guid = nil end
