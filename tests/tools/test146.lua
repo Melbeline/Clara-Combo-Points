@@ -1,28 +1,111 @@
 -- A quest from the chat (QuestShare.lua): the "Quest accepted" line's quest a link (the bubble after it with the box
--- ticked, off by default); over it, out of combat, the secure pad under the mouse; a double middle click on the name,
--- or a left click on the bubble, opens the map on that quest (the game's row of it pressed: its details) and, in a
--- group, presses the game's Share; the map left open on the quest (no Back, no closing); the map already open: not
--- opened again; the row not there yet: said; a single middle click nothing; in a fight nothing, and why said; the pad
--- away as a fight begins; a line that names no quest of the log left as it is.
+-- ticked, off by default); over it, out of combat, the secure pad under the mouse. A double middle click on the name,
+-- or a left click on the bubble, in a group: one press, the pad's macro run by the mock's secure buttons, presses the
+-- game's own buttons: the map opened, its quest pane, the quest's row, Share, Back, the pane and the map shut again;
+-- the map never left open (shown and shut in the same press: never drawn); a pane the player keeps open stays open;
+-- the quest's zone folded in the log unfolded just before the press and folded back after it; a quest the game will
+-- not let be shared: said, the map never opened. Alone: the map opened on the quest's details and left open. The map
+-- already open: not opened nor shut. The row not there yet (the map open on a list the game had not redone): said,
+-- the next try shares it. A single middle click nothing; in a fight nothing, and why said; the pad away as a fight
+-- begins; a line that names no quest of the log left as it is.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
 ERR_QUEST_ACCEPTED_S = "Quest accepted: %s"
-local quests = { { title = "Mirages", questID = 1105 }, { title = "Zone", isHeader = true }, { title = "A Dwarf and His Tools", questID = 1106 } }
+-- The log: a folded zone hides its quests (the game's entries)
+local log = {
+  { title = "Mirages", questID = 1105 },
+  { title = "Zone", isHeader = true, isCollapsed = false },
+  { title = "A Dwarf and His Tools", questID = 1106 },
+  { title = "Locked", questID = 1107 },
+}
+local function Entries()
+  local list, skipping = {}, false
+  for _, e in ipairs(log) do
+    if e.isHeader then
+      skipping = e.isCollapsed
+      list[#list + 1] = e
+    elseif not skipping then
+      list[#list + 1] = e
+    end
+  end
+  return list
+end
+local function IndexOf(entry) for i, e in ipairs(Entries()) do if e == entry then return i end end end
+local zone = log[2]
+local pushable = { [1107] = false }
+local expanded, collapsed = 0, 0
 C_QuestLog = C_QuestLog or {}
-C_QuestLog.GetNumQuestLogEntries = function() return #quests end
-C_QuestLog.GetInfo = function(i) return quests[i] end
-C_QuestLog.GetTitleForQuestID = function(id) for _, q in ipairs(quests) do if q.questID == id then return q.title end end end
-C_QuestLog.GetLogIndexForQuestID = function(id) for i, q in ipairs(quests) do if q.questID == id then return i end end end
+C_QuestLog.GetNumQuestLogEntries = function() return #Entries() end
+C_QuestLog.GetInfo = function(i)
+  local e = Entries()[i]
+  if not e then return nil end
+  local info = {}
+  for k, v in pairs(e) do info[k] = v end
+  info.questLogIndex = i
+  return info
+end
+C_QuestLog.GetTitleForQuestID = function(id) for _, q in ipairs(log) do if q.questID == id then return q.title end end end
+C_QuestLog.GetLogIndexForQuestID = function(id) for i, q in ipairs(Entries()) do if q.questID == id then return i end end end
+C_QuestLog.GetHeaderIndexForQuest = function(id)
+  local header
+  for _, e in ipairs(log) do
+    if e.isHeader then header = e elseif e.questID == id then return header and IndexOf(header) or nil end
+  end
+end
+C_QuestLog.IsPushableQuest = function(id) return pushable[id] ~= false end
+function ExpandQuestHeader(i) local e = Entries()[i]; if e and e.isHeader then e.isCollapsed = false; expanded = expanded + 1 end end
+function CollapseQuestHeader(i) local e = Entries()[i]; if e and e.isHeader then e.isCollapsed = true; collapsed = collapsed + 1 end end
 local grouped = true
 function IsInGroup() return grouped end
+
+-- The game's map, its quest pane, rows, details and buttons (their clicks as the game's)
 WorldMapFrame = WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
 WorldMapFrame:Hide()
-QuestMapFrame = QuestMapFrame or CreateFrame("Frame", "QuestMapFrame", UIParent)
+QuestMapFrame = QuestMapFrame or CreateFrame("Frame", "QuestMapFrame", WorldMapFrame)
+QuestMapFrame:Hide()
 MinimapCluster = MinimapCluster or CreateFrame("Frame", "MinimapCluster", UIParent)
-MinimapCluster.ZoneTextButton = CreateFrame("Button", "MinimapZoneTextButton", MinimapCluster)
+local zoneText = CreateFrame("Button", "MinimapZoneTextButton", MinimapCluster)
+MinimapCluster.ZoneTextButton = zoneText
+local opens, shuts, shownAtSomePoint = 0, 0, false
+local rows = {}
+local details = CreateFrame("Frame", nil, QuestMapFrame)
+QuestMapFrame.DetailsFrame = details
+local shared = {}
+-- (the list made as the map shows, from the log as it is then: a zone unfolded later lists its quests only once the
+-- game redoes the list, after the press)
+local function MakeList()
+  rows = {}
+  for _, e in ipairs(Entries()) do
+    if e.questID then
+      local row = CreateFrame("Button", nil, QuestMapFrame)
+      row.questID = e.questID
+      row:SetScript("OnClick", function(self) details.questID = self.questID end)
+      rows[e.questID] = row
+    end
+  end
+end
+WorldMapFrame:SetScript("OnShow", function() opens = opens + 1; shownAtSomePoint = true; MakeList() end)
+WorldMapFrame:SetScript("OnHide", function() shuts = shuts + 1; details.questID = nil end)
+function QuestLogQuests_GetQuestButton(id) return rows[id] end
+function issecurevariable() return true end
+zoneText:SetScript("OnClick", function() WorldMapFrame:SetShown(not WorldMapFrame:IsShown()) end)
+WorldMapFrame.SidePanelToggle = CreateFrame("Frame", nil, WorldMapFrame)
+WorldMapFrame.SidePanelToggle.OpenButton = CreateFrame("Button", nil, WorldMapFrame.SidePanelToggle)
+WorldMapFrame.SidePanelToggle.CloseButton = CreateFrame("Button", nil, WorldMapFrame.SidePanelToggle)
+WorldMapFrame.SidePanelToggle.OpenButton:SetScript("OnClick", function() QuestMapFrame:Show() end)
+WorldMapFrame.SidePanelToggle.CloseButton:SetScript("OnClick", function() QuestMapFrame:Hide() end)
+WorldMapFrame.BorderFrame = CreateFrame("Frame", nil, WorldMapFrame)
+WorldMapFrame.BorderFrame.CloseButton = CreateFrame("Button", nil, WorldMapFrame.BorderFrame)
+WorldMapFrame.BorderFrame.CloseButton:SetScript("OnClick", function() WorldMapFrame:Hide() end)
+details.ShareButton = CreateFrame("Button", nil, details)
+details.ShareButton:SetScript("OnClick", function() shared[#shared + 1] = details.questID end)
+details.BackFrame = CreateFrame("Frame", nil, details)
+details.BackFrame.BackButton = CreateFrame("Button", nil, details.BackFrame)
+details.BackFrame.BackButton:SetScript("OnClick", function() details.questID = nil end)
+
 local filters = {}
 ChatFrameUtil = ChatFrameUtil or {}
 ChatFrameUtil.AddMessageEventFilter = function(event, fn) filters[event] = filters[event] or {}; table.insert(filters[event], fn) end
@@ -33,6 +116,7 @@ local ns = {}
 S.class = "ROGUE"; S.locale = "enUS"
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
+local L = ns.L
 local now = 100
 GetTime = function() return now end
 
@@ -56,86 +140,117 @@ check(line:find("|hA Dwarf and His Tools|h", 1, true) and line:find("|Haddon:Cla
 check(Line("Quest accepted: Not In Log") == "Quest accepted: Not In Log", "a quest not in the log: left as it is")
 check(Line("You have learned a new spell.") == "You have learned a new spell.", "another line: left as it is")
 M.Fire("QUEST_ACCEPTED", 2000)
-table.insert(quests, { title = "Fresh", questID = 2000 })
+table.insert(log, { title = "Fresh", questID = 2000 })
 check(Line("Quest accepted: Fresh"):find("quest:2000", 1, true), "a quest just accepted: found")
 
-out("== over it: the pad, and its clicks")
+out("== over it: the pad")
 local enter = ChatFrame1:GetScript("OnHyperlinkEnter")
 check(enter ~= nil, "the chat window's links watched")
 M.cursorX, M.cursorY = 300, 200
-enter(ChatFrame1, "addon:ClaraComboPoints:qshare:quest:1105")
-local pad = _G.ClaraQuestSharePad
-check(pad and pad:IsShown(), "over the quest's name: the pad under the mouse")
--- the map's quest pane, its row of the quest and its details' Share (the game's)
-QuestMapFrame.DetailsFrame = CreateFrame("Frame", nil, QuestMapFrame)
-QuestMapFrame.DetailsFrame.ShareButton = CreateFrame("Button", nil, QuestMapFrame.DetailsFrame)
-local row = CreateFrame("Button", nil, QuestMapFrame)
-row.questID = 1105
-local rowThere = true
-function QuestLogQuests_GetQuestButton(id) if rowThere and id == row.questID then return row end end
-function issecurevariable() return true end
-local aimed
-local function Click(button)
-  pad:GetScript("PreClick")(pad, button)
-  local m = pad:GetAttribute("macrotext")
-  aimed = {}
-  if m ~= "" then
-    -- (the macro's /click steps: each one aimed as it runs; the first opens the map)
-    for i = 1, 20 do
-      local step = _G["ClaraQuestShareStep" .. i]
-      if not step then break end
-      local pre = step:GetScript("PreClick")
-      if pre then pre(step, "LeftButton") end
-      aimed[i] = step:GetAttribute("clickbutton")
-      if i == 1 and aimed[1] then WorldMapFrame:Show(); QuestMapFrame:Show() end
-    end
-  end
-  pad:GetScript("PostClick")(pad, button)
-  WorldMapFrame:Hide()
-  return m
+local pad
+local function Over(kind, id)
+  enter(ChatFrame1, "addon:ClaraComboPoints:qshare:" .. kind .. ":" .. id)
+  pad = _G.ClaraQuestSharePad
 end
-check(Click("MiddleButton") == "", "a single middle click: nothing")
-now = now + 0.2
-local m = Click("MiddleButton")
-check(m and m:find("/click [nomod] ClaraQuestShareStep1", 1, true) and m:find("/click ClaraQuestShareStep8", 1, true)
-  and not m:find("Step9", 1, true), "a double middle click: the macro, eight steps (no Back, no closing)")
-check(aimed[1] == MinimapCluster.ZoneTextButton and aimed[7] == row and aimed[8] == QuestMapFrame.DetailsFrame.ShareButton,
-  "the map opened, the quest's row pressed (its details), the game's Share pressed")
-now = now + 2
-check(Click("LeftButton") == "", "a left click on the name: nothing")
-enter(ChatFrame1, "addon:ClaraComboPoints:qshare:share:1106")
-check((Click("LeftButton") or ""):find("ClaraQuestShareStep", 1, true), "a left click on the bubble: shared")
+Over("quest", 1105)
+check(pad and pad:IsShown(), "over the quest's name: the pad under the mouse")
 
-out("== out of a group, the map open, the row not there")
-enter(ChatFrame1, "addon:ClaraComboPoints:qshare:quest:1105")
+-- A press of the player's (the pad's macro run by the mock's secure buttons, as the game runs it)
+local function Press(button)
+  opens, shuts, shownAtSomePoint = 0, 0, false
+  pad:Click(button)
+  return pad:GetAttribute("macrotext")
+end
+local function Double()
+  now = now + 2
+  Press("MiddleButton")
+  now = now + 0.2
+  return Press("MiddleButton")
+end
+
+out("== in a group: shared, the map never left open")
+check(Press("MiddleButton") == "" and #shared == 0 and opens == 0, "a single middle click: nothing")
+local before = #(M.casts or {})
+Double()
+local macro = (M.casts or {})[#(M.casts or {})] or ""
+check(#(M.casts or {}) > before and macro:find("/click [nomod] CQShare1", 1, true) and macro:find("/click CQShare13", 1, true),
+  "a double middle click: the pad's macro run, thirteen steps")
+check(#macro - #"macro:" <= 255, "the macro short: " .. (#macro - #"macro:") .. " characters")
+check(shared[#shared] == 1105, "the game's Share pressed on the quest (" .. tostring(shared[#shared]) .. ")")
+check(opens == 1 and shuts == 1 and not WorldMapFrame:IsShown(), "the map opened and shut in the same press (never drawn)")
+check(not QuestMapFrame:IsShown(), "the quest pane, opened for it, shut again")
+check(details.questID == nil, "its details left (Back)")
+check(#said == 0, "nothing said")
+
+out("== the player's pane kept open")
+QuestMapFrame:Show()
+Double()
+check(shared[#shared] == 1105 and not WorldMapFrame:IsShown() and QuestMapFrame:IsShown(), "shared; the map shut, the pane left open as kept")
+QuestMapFrame:Hide()
+
+out("== its zone folded in the log")
+zone.isCollapsed = true
+Over("quest", 1106)
+local n = #shared
+Double()
+check(#shared == n + 1 and shared[#shared] == 1106, "shared at the first try (" .. tostring(shared[#shared]) .. ")")
+check(expanded == 1 and collapsed == 1 and zone.isCollapsed == true, "the zone unfolded for the press, folded back after it")
+check(not WorldMapFrame:IsShown() and #said == 0, "the map shut, nothing said")
+
+out("== a quest that cannot be shared")
+zone.isCollapsed = false
+Over("quest", 1107)
+n = #shared
+Double()
+check(#shared == n and opens == 0 and not WorldMapFrame:IsShown(), "the map never opened, nothing shared")
+check(said[#said] == L.QUEST_SHARE_CANT, "said: " .. tostring(said[#said]))
+
+out("== the bubble")
+Over("share", 1106)
+now = now + 2
+n = #shared
+Press("LeftButton")
+check(#shared == n + 1 and shared[#shared] == 1106 and not WorldMapFrame:IsShown(), "a left click on the bubble: shared, the map shut")
+Over("quest", 1105)
+now = now + 2
+check(Press("LeftButton") == "" and #shared == n + 1, "a left click on the name: nothing")
+
+out("== alone")
 grouped = false
-now = now + 2; Click("MiddleButton"); now = now + 0.2
-m = Click("MiddleButton")
-check(m ~= "" and aimed[7] == row and aimed[8] == nil, "out of a group: its details shown, no Share")
+n = #shared
+Double()
+check(#shared == n and WorldMapFrame:IsShown() and details.questID == 1105, "the map opened on the quest's details, left open, no Share")
+WorldMapFrame:Hide(); QuestMapFrame:Hide()
 grouped = true
+
+out("== the map already open")
 WorldMapFrame:Show(); QuestMapFrame:Show()
-local opened = 0
-MinimapCluster.ZoneTextButton:SetScript("OnClick", function() opened = opened + 1 end)
-now = now + 2; pad:GetScript("PreClick")(pad, "MiddleButton"); pad:GetScript("PostClick")(pad, "MiddleButton"); now = now + 0.2
-pad:GetScript("PreClick")(pad, "MiddleButton")
-local step1 = _G.ClaraQuestShareStep1
-check(pad:GetAttribute("macrotext") ~= "" and step1:GetAttribute("clickbutton") == nil, "the map already open: not opened again (nothing said)")
-pad:GetScript("PostClick")(pad, "MiddleButton")
-WorldMapFrame:Hide()
-rowThere = false
-now = now + 2; Click("MiddleButton"); now = now + 0.2
-local before = #said
-m = Click("MiddleButton")
-check(#said == before + 1 and said[#said]:find("double middle click", 1, true), "the row not there yet: said (" .. tostring(said[#said]) .. ")")
+Double()
+check(opens == 0 and shuts == 0 and WorldMapFrame:IsShown(), "not opened again nor shut")
+check(shared[#shared] == 1105 and details.questID == nil, "shared, its details left (Back)")
+
+out("== the row not there yet")
+zone.isCollapsed = true -- (the map open on a list made with the zone folded)
+WorldMapFrame:Hide(); WorldMapFrame:Show()
+Over("quest", 1106)
+n = #shared
+local heard = #said
+Double()
+check(#shared == n and #said == heard + 1 and said[#said] == L.QUEST_SHARE_FROM_MAP, "nothing shared, said: " .. tostring(said[#said]))
 check(ns:QuestShareReport():find("no row", 1, true), "the report says why: " .. ns:QuestShareReport())
-rowThere = true
+check(zone.isCollapsed == false, "its zone left unfolded for the next try")
+WorldMapFrame:Hide(); QuestMapFrame:Hide()
+Double()
+check(shared[#shared] == 1106 and zone.isCollapsed == true and not WorldMapFrame:IsShown(), "the next try: shared, the zone folded back, the map shut")
+
+out("== the mouse away, a fight")
 pad:GetScript("OnLeave")(pad)
 check(not pad:IsShown(), "the mouse away: the pad away")
-enter(ChatFrame1, "addon:ClaraComboPoints:qshare:quest:1105")
+Over("quest", 1105)
 M.Fire("PLAYER_REGEN_DISABLED")
 check(not pad:IsShown(), "a fight begins: the pad away")
 S.inCombat = true
-enter(ChatFrame1, "addon:ClaraComboPoints:qshare:quest:1105")
+Over("quest", 1105)
 check(not pad:IsShown(), "in a fight: no pad")
 S.inCombat = false
 out(fails == 0 and "ALL OK" or (fails .. " FAILED"))
