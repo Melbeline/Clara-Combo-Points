@@ -46,6 +46,9 @@ for _e in (g.MOCK.luaErrors or {}).values():
     _seen[str(_e)] = _seen.get(str(_e), 0) + 1
 for _e, _n in _seen.items():
     print("ERR error handler%s: %s" % (" (x%d)" % _n if _n > 1 else "", _e.splitlines()[0][:300]))
+    _st = g.MOCK.luaErrorStacks and g.MOCK.luaErrorStacks[_e]
+    if _st:
+        print("  at " + str(_st)[:400])
 # the actions the game blocked (ADDON_ACTION_BLOCKED: a protected call in a fight, a reload without a click or a key) or
 # forbids (ADDON_ACTION_FORBIDDEN: a macro run within a macro): BugSack shows each in game, so one line each here
 for _kind, _list in (("blocked", g.MOCK.blockedAll), ("forbidden", g.MOCK.forbidden), ("not the game's", g.MOCK.oddEvents)):

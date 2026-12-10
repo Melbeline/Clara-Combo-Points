@@ -5,6 +5,9 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
+-- (WoW Forever tells this character's world, PvE here: the list is that world's, ClassicFriendsListDB.friendsBy.PvE.list)
+local function Here() local d = ClassicFriendsListDB; local b = type(d) == "table" and type(d.friendsBy) == "table" and d.friendsBy.PvE; return type(b) == "table" and b.list or {} end
+local function SetHere(t) ClassicFriendsListDB.friendsBy = ClassicFriendsListDB.friendsBy or {}; ClassicFriendsListDB.friendsBy.PvE = { list = t } end
 local function Ours() local t = {} for _, m in ipairs(M.addonSent) do if m[1] == "ClaraFriends" then t[#t + 1] = m end end return t end
 
 LOCALIZED_CLASS_NAMES_MALE = { PRIEST = "Prêtre", MAGE = "Mage", HUNTER = "Chasseur" }
@@ -16,6 +19,8 @@ RegionalUniqueNamesEnabled = function() return true end -- (names with surnames,
 local unitNames = { player = { "Mia", "Sun" } } -- (this character: its whole name)
 local realUnitName, realIsPlayer = UnitName, UnitIsPlayer
 function UnitName(u) if unitNames[u] then return unitNames[u][1], unitNames[u][2] end return realUnitName(u) end
+local realUnmodified = UnitNameUnmodified -- (the game's whole name of a unit, first name and surname: the one the addon reads)
+function UnitNameUnmodified(u) if unitNames[u] then return unitNames[u][1], unitNames[u][2] end return realUnmodified(u) end
 function UnitIsPlayer(u) if unitNames[u] then return true end return realIsPlayer and realIsPlayer(u) end
 local guids = {}
 function GetPlayerInfoByGUID(g) local x = guids[g] if x then return "Chasseur", "HUNTER", "Elfe", "NightElf", x end end
@@ -28,8 +33,8 @@ S.class = "PRIEST"; S.locale = "frFR"
 M.LoadAddonAs(ADDON_DIR, "ClassicFriendsList.toc", "ClassicFriendsList", ns)
 M.Fire("ADDON_LOADED", "ClassicFriendsList")
 local A = ns.CFL
-ClassicFriendsListDB.friends = { ["charlotte moon"] = { name = "Charlotte Moon" }, ["bob twink"] = { name = "Bob Twink" },
-  ["lune belle"] = { name = "Lune Belle" } }
+SetHere({ ["charlotte moon"] = { name = "Charlotte Moon" }, ["bob twink"] = { name = "Bob Twink" },
+  ["lune belle"] = { name = "Lune Belle" } })
 M.Fire("PLAYER_LOGIN")
 check(type(ClassicFriendsListDB.sexes) == "table" and next(ClassicFriendsListDB.sexes) ~= nil, "this character's sex kept for the account")
 
@@ -43,7 +48,7 @@ local button = CreateFrame("Button", nil, UIParent)
 button.name = button:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 button.info = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 button.status = button:CreateTexture(nil, "ARTWORK")
-A.DrawRow(button, { buttonType = "classicFriend", alt = ClassicFriendsListDB.friends["charlotte moon"] })
+A.DrawRow(button, { buttonType = "classicFriend", alt = Here()["charlotte moon"] })
 check(button.name._text and button.name._text:find("Niveau 26 Prêtresse", 1, true) ~= nil, "her row: Prêtresse (" .. tostring(button.name._text) .. ")")
 
 out("== our answer to a hello: ours after it")
@@ -77,7 +82,7 @@ for _, rec in pairs(mine or {}) do any = rec end
 check(any and any.class == "PRIEST", "this character's kept (" .. tostring(any and any.class) .. ")")
 mine["elle moon"] = { level = 16, class = "HUNTER" }
 A.Add("elle moon")
-check(ClassicFriendsListDB.friends["elle moon"].name == "Elle Moon", "\"elle moon\" typed: Elle Moon")
+check(Here()["elle moon"].name == "Elle Moon", "\"elle moon\" typed: Elle Moon")
 local f = A.Facts("Elle Moon")
 check(f.level == 16 and f.class == "HUNTER", "another of mine: level 16, Hunter, before any answer")
 out(string.format("\n%d failure(s)", fails))

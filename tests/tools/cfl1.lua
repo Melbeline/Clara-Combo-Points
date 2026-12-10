@@ -5,6 +5,9 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
+-- (WoW Forever tells this character's world, PvE here: the list is that world's, ClassicFriendsListDB.friendsBy.PvE.list)
+local function Here() local d = ClassicFriendsListDB; local b = type(d) == "table" and type(d.friendsBy) == "table" and d.friendsBy.PvE; return type(b) == "table" and b.list or {} end
+local function SetHere(t) ClassicFriendsListDB.friendsBy = ClassicFriendsListDB.friendsBy or {}; ClassicFriendsListDB.friendsBy.PvE = { list = t } end
 
 M.showKids = true -- (as the game: a child's OnShow runs as its parent shows)
 ADD_FRIEND = "Add Friend"; SEND_REQUEST = "Send Request"; OR_CAPS = "OR"; CHARACTER_FRIEND = "Character"
@@ -96,7 +99,7 @@ M.Fire("ADDON_LOADED", "ClassicFriendsList"); M.Fire("PLAYER_LOGIN")
 local A = ns.CFL
 local page, charBox, charAccept = A.addPage, A.charBox, A.charAccept
 local function Point(r) return r._points and r._points[1] or {} end
-local function Listed(name) return (ClassicFriendsListDB.friends or {})[name:lower()] ~= nil end
+local function Listed(name) return (Here() or {})[name:lower()] ~= nil end
 local function Said(pat) local n = 0 for _, l in ipairs(M.chat) do if l:find(pat, 1, true) then n = n + 1 end end return n end
 local function Type(e, text) M.Type(e, text) end
 local function Press(e, script) local fn = e:GetScript(script) if fn then fn(e) end end

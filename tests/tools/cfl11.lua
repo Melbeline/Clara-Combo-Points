@@ -6,6 +6,9 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
+-- (WoW Forever tells this character's world, PvE here: the list is that world's, ClassicFriendsListDB.friendsBy.PvE.list)
+local function Here() local d = ClassicFriendsListDB; local b = type(d) == "table" and type(d.friendsBy) == "table" and d.friendsBy.PvE; return type(b) == "table" and b.list or {} end
+local function SetHere(t) ClassicFriendsListDB.friendsBy = ClassicFriendsListDB.friendsBy or {}; ClassicFriendsListDB.friendsBy.PvE = { list = t } end
 
 -- The game's tree list (TreeListDataProvider, the parts used)
 local function Node(data, parent)
@@ -134,7 +137,7 @@ C_AddOns.IsAddOnLoaded = function() return false end
 M.LoadAddonAs(ADDON_DIR, "ClassicFriendsList.toc", "ClassicFriendsList", ns)
 M.Fire("ADDON_LOADED", "ClassicFriendsList")
 local A = ns.CFL
-ClassicFriendsListDB.friends = { ["elle woods"] = { name = "Elle Woods" } }
+SetHere({ ["elle woods"] = { name = "Elle Woods" } })
 M.Fire("PLAYER_LOGIN")
 bnet[1][3] = true -- (Ekiss: a favorite)
 

@@ -9,7 +9,7 @@ local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
-GetBuildInfo = function() return "1.60.1", "71139", "Dec 1 2026", 16001 end
+GetBuildInfo = function() return "1.60.1", "71346", "Dec 9 2026", 16001 end
 ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesitdie = false, enhancedraidframes = false, buyemall = false,
   leatrix = false, nodesight = false, wst = false, dynamiccam = false, dialogkey = false, xtolevel = false, minimapdrawer = false,
   classicui = false, tullarange = false, tooltipanchor = false, fishing = false } }

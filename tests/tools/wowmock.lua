@@ -81,10 +81,10 @@ end
 M.Guard = Guard
 function UnitClass() return "Rogue", S.class end
 function UnitFactionGroup(u) return S.faction or "Alliance", S.faction or "Alliance" end
--- WoW Forever as it is (build 1.60.1.71139, the player's own files of 3 December 2026), the only version Clara is
+-- WoW Forever as it is (build 1.60.1.71346 of 9 December 2026; the player's own files of 3 December), the only version Clara is
 -- for: its build (toc 16001), no realm's name the whole session, names with a surname (unique in the region), its
 -- game rules telling its world (S.world: "PvE" by default, "PvP", "RP", "RPPvP", "Hardcore")
-function GetBuildInfo() return "1.60.1", "71139", "Dec 1 2026", 16001 end
+function GetBuildInfo() return "1.60.1", "71346", "Dec 9 2026", 16001 end
 function GetRealmName() return "" end
 function GetNormalizedRealmName() return "" end
 function RegionalUniqueNamesEnabled() return true end
@@ -160,7 +160,21 @@ function xpcall(fn, handler, ...)
   return rawXpcall(function() return fn(unpack(args, 1, n)) end, handler)
 end
 M.luaErrors = {}
-local errorHandler = function(msg) table.insert(M.luaErrors, tostring(msg)); return msg end
+M.luaErrorStacks = {} -- (each error's first stack, its addon's lines: where it came from)
+local errorHandler = function(msg)
+  local m = tostring(msg)
+  table.insert(M.luaErrors, m)
+  if M.luaErrorStacks[m] == nil then
+    local where = {}
+    for line in debug.traceback("", 2):gmatch("[^\n]+") do
+      if #where < 4 and not line:find("<python>", 1, true) and not line:find("[C]", 1, true) and line:find("%.lua:%d") then
+        where[#where + 1] = line:gsub("^%s+", "")
+      end
+    end
+    M.luaErrorStacks[m] = table.concat(where, " < ")
+  end
+  return msg
+end
 function geterrorhandler() return errorHandler end
 function seterrorhandler(fn) assert(type(fn) == "function", "Usage: seterrorhandler(errfunc)"); errorHandler = fn end
 local function secureCall(fn, ...)
@@ -301,6 +315,28 @@ C_SpecializationInfo = C_SpecializationInfo or {}
 C_SpecializationInfo.GetSpecialization = function() return S.spec end
 C_SpecializationInfo.GetSpecializationInfo = function(n) return 100 + n, (S.specNames or {})[n] end
 function GetSpecializationInfoForClassID(classID, n) return 200 + n, (S.classSpecNames or {})[classID .. ":" .. n] end
+-- the group finder's search languages (not in the documentation: the game's own LFGList.lua:2426 calls it): S.lfgLanguages
+C_LFGList = C_LFGList or {}
+C_LFGList.GetAvailableLanguageSearchFilter = function() return S.lfgLanguages or { "deDE", "enUS", "esES", "frFR", "itIT", "ptBR", "ruRU" } end
+-- (and the languages searched: the player's own, kept by the client; LFGList.lua:2427, 2701)
+C_LFGList.GetDefaultLanguageSearchFilter = function()
+  local on = {}
+  for code, v in pairs(S.lfgSearchLanguages or { [GetLocale()] = true }) do on[code] = v end
+  return on
+end
+C_LFGList.SaveLanguageSearchFilter = function(enabled) S.lfgSearchLanguages = CopyTable(enabled or {}) end
+-- (three more the game's own code calls and its documentation leaves out, Blizzard_LFGVanilla_Browse.lua:493/1069,
+-- Listing.lua:764: the categories and activities offered, a listing's members by role; the state's, else one category,
+-- the dungeons, of two activities, and an empty listing)
+C_LFGList.GetAvailableCategories = function(filter) return CopyTable(S.lfgCategories or { 2 }) end
+C_LFGList.GetAvailableActivities = function(categoryID, groupID, filter)
+  local all = S.lfgActivities or { [2] = { 796, 797 } }
+  return CopyTable(categoryID and all[categoryID] or {})
+end
+C_LFGList.GetSearchResultMemberCounts = function(resultID)
+  local c = S.lfgMemberCounts and S.lfgMemberCounts[resultID]
+  return c and CopyTable(c) or { TANK = 0, HEALER = 0, DAMAGER = 0, NOROLE = 0, TANK_REMAINING = 1, HEALER_REMAINING = 1, DAMAGER_REMAINING = 3 }
+end
 -- the stance bar: S.forms = { spell ID, ... } (a druid's forms, a warrior's stances)
 function GetNumShapeshiftForms() return #(S.forms or {}) end
 function GetShapeshiftFormInfo(i)
@@ -471,6 +507,12 @@ end
 function MenuElement:CreateButton(text, callback, data) -- (its submenu: its entries in .items)
   return menuInsert(self, { kind = "button", text = text, callback = callback, data = data })
 end
+-- (the game's other styles of the same entries: a radio in gold text with no dot, a highlighted button)
+function MenuElement:CreateHighlightRadio(text, isSelected, setSelected, data)
+  return menuInsert(self, { kind = "radio", text = text, isSelected = isSelected, setSelected = setSelected, data = data })
+end
+function MenuElement:CreateHighlightButton(text, callback, data) return self:CreateButton(text, callback, data) end
+function MenuElement:CreateRedHighlightButton(text, callback, data) return self:CreateButton(text, callback, data) end
 function MenuElement:AddInitializer(fn) table.insert(self.initializers, fn) end
 function MenuElement:SetEnabled(isEnabled) self.isEnabled = isEnabled end
 function MenuElement:IsEnabled()
@@ -549,7 +591,10 @@ function M.MenuSubPickRaw(parent, text)
   for _, item in ipairs(p.items or {}) do
     if item.text == text then
       if item.IsEnabled and not item:IsEnabled() then return end
-      if item.kind == "radio" or item.kind == "checkbox" then item.setSelected(item.data) else item.callback(item.data) end
+      -- (no responder: the game's Pick changes nothing and the menu stays, Menu.lua:916)
+      local respond = (item.kind == "radio" or item.kind == "checkbox") and item.setSelected or (item.kind ~= "radio" and item.kind ~= "checkbox" and item.callback)
+      if not respond then return end
+      respond(item.data)
       if M.menu then M.menu:Close() end
       return
     end
@@ -560,7 +605,11 @@ function M.MenuPick(text) return M.Hardware(M.MenuPickRaw, text) end
 function M.MenuPickRaw(text)
   local item = assert(M.MenuItem(text), "no menu entry " .. tostring(text))
   if item.IsEnabled and not item:IsEnabled() then return end -- (a disabled entry: the game's does nothing on a click)
-  if item.kind == "radio" or item.kind == "checkbox" then item.setSelected(item.data) else item.callback(item.data) end
+  if item.kind == "radio" or item.kind == "checkbox" then
+    if not item.setSelected then return end -- (no responder: the game's Pick changes nothing, Menu.lua:916)
+    item.setSelected(item.data)
+  elseif item.callback then item.callback(item.data)
+  else return end -- (a title, or an entry that only opens its submenu: the game's does nothing on a click, the menu stays)
   if M.menu then M.menu:Close() end
 end
 function GetComboPoints(u, t)
@@ -764,14 +813,25 @@ local function instMT(c)
 end
 
 local Region = class("Region", Base)
+M.REGION_POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true,
+  BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
 function Region:SetPoint(point, rel, relPoint, x, y)
   Guard(self)
-  if type(rel) == "number" then rel, relPoint, x, y = nil, nil, rel, relPoint end
+  -- (the game's: a point it does not know, or none, is an error; a relative point it does not know, too)
+  if type(point) ~= "string" or not M.REGION_POINTS[point:upper()] then
+    error("Usage: " .. tostring(self:GetName() or "<unnamed>") .. ":SetPoint(point [, relativeTo [, relativePoint]] [, offsetX, offsetY]): bad point " .. tostring(point), 2)
+  end
+  point = point:upper()
+  if type(rel) == "number" then rel, relPoint, x, y = nil, nil, rel, relPoint
+  elseif type(relPoint) == "number" then relPoint, x, y = nil, relPoint, x end -- (point, relativeTo, x, y: the game's too)
   if type(rel) == "string" then rel = _G[rel] end
   self._points = self._points or {}
   -- replace same point
   for i = #self._points, 1, -1 do if self._points[i][1] == point then table.remove(self._points, i) end end
-  table.insert(self._points, { point, rel or self._parent, relPoint or point, x or 0, y or 0 })
+  if relPoint ~= nil and (type(relPoint) ~= "string" or not M.REGION_POINTS[relPoint:upper()]) then
+    error("Usage: " .. tostring(self:GetName() or "<unnamed>") .. ":SetPoint(): bad relative point " .. tostring(relPoint), 2)
+  end
+  table.insert(self._points, { point, rel or self._parent, relPoint and relPoint:upper() or point, x or 0, y or 0 })
 end
 function Region:ClearAllPoints() Guard(self); self._points = {} end
 -- (its parentKey: the one its XML gives it or SetParentKey's; a frame made in Lua and only stored in a field of its
@@ -1071,6 +1131,20 @@ function Frame:CreateTexture(name, layer)
   regionName(t, name)
   table.insert(M.regions, t); return t
 end
+-- a line between two points of frames (the game's Line, a texture drawn from its start point to its end point)
+local Line = class("Line", Texture)
+function Line:SetStartPoint(point, rel, x, y) self._start = { point, rel, x or 0, y or 0 } end
+function Line:SetEndPoint(point, rel, x, y) self._end = { point, rel, x or 0, y or 0 } end
+function Line:GetStartPoint() local p = self._start if p then return p[1], p[2], p[3], p[4] end end
+function Line:GetEndPoint() local p = self._end if p then return p[1], p[2], p[3], p[4] end end
+function Line:SetThickness(v) self._thickness = v end
+function Line:GetThickness() return self._thickness or 1 end
+function Line:ClearAllPoints() self._start = nil; self._end = nil end
+function Frame:CreateLine(name, layer)
+  local t = setmetatable({ _parent = self, _layer = layer or "ARTWORK", _kind = "Texture", _line = true, _gen = loadGen() }, instMT(Line))
+  regionName(t, name)
+  table.insert(M.regions, t); return t
+end
 function Frame:CreateFontString(name, layer, template)
   local fs = setmetatable({ _parent = self, _layer = layer or "ARTWORK", _kind = "FontString", _gen = loadGen() }, instMT(FontString))
   regionName(fs, name)
@@ -1291,6 +1365,46 @@ function DropdownButton:OpenMenu()
   for _, cb in ipairs((self._callbacks or {}).OnMenuOpen or {}) do cb.fn(cb.owner, self) end
 end
 function DropdownButton:CloseMenu() if self:IsMenuOpen() then M.menu:Close() end end
+-- (DropdownButton.lua's CollectSelectionData: the radio before the first one selected that can be picked, the one
+-- after it, and the entries selected; Increment and Decrement pick them, Pick an entry as a click does)
+local function ddFlat(items, out)
+  for _, item in ipairs(items or {}) do out[#out + 1] = item; if item.items then ddFlat(item.items, out) end end
+  return out
+end
+local function ddCanSelect(item) return not (item.IsEnabled and not item:IsEnabled()) and item.isEnabled ~= false end
+function DropdownButton:CollectSelectionData()
+  if not self._desc then return nil, nil, {} end
+  local firstSelected, nextRadio, previous, selections = nil, nil, {}, {}
+  for _, item in ipairs(ddFlat(self._desc.items, {})) do
+    local selected = (item.kind == "radio" or item.kind == "checkbox") and item.isSelected and item.isSelected(item.data) and true or false
+    if selected then selections[#selections + 1] = item end
+    local isRadio = item.kind == "radio"
+    if nextRadio == nil and firstSelected ~= nil and not selected and isRadio and ddCanSelect(item) then nextRadio = item end
+    if isRadio and selected and firstSelected == nil then firstSelected = item end
+    if isRadio and not firstSelected then previous[#previous + 1] = item end
+  end
+  local previousRadio
+  for i = #previous, 1, -1 do if ddCanSelect(previous[i]) then previousRadio = previous[i] break end end
+  return previousRadio, nextRadio, selections
+end
+function DropdownButton:GetSelectionData() local _, _, sel = self:CollectSelectionData() return sel and sel[1] or nil end
+function DropdownButton:Pick(item)
+  if not item then return false end
+  if item.kind == "radio" or item.kind == "checkbox" then
+    if not item.setSelected then return false end
+    item.setSelected(item.data)
+  elseif item.callback then item.callback(item.data) else return false end
+  self:UpdateSelection()
+  return true
+end
+function DropdownButton:Increment() local _, nextRadio = self:CollectSelectionData() self:Pick(nextRadio) end
+function DropdownButton:Decrement() local previousRadio = self:CollectSelectionData() self:Pick(previousRadio) end
+function DropdownButton:Rotate(forward) if forward then self:Increment() else self:Decrement() end end
+-- (where its menu opens: the anchor kept, this mock's menu having no place; SignalUpdate, as Signal, makes it again)
+function DropdownButton:SetMenuAnchor(anchor) self._menuAnchor = anchor end
+function DropdownButton:SignalUpdate() self:GenerateMenu() end
+function DropdownButton:HasElements() local d = self._desc return d ~= nil and d.items ~= nil and #d.items > 0 end
+function DropdownButton:EnableRegenerateOnResponse() self._regenerate = true end
 function DropdownButton:SetMenuOpen(open) if open then self:OpenMenu() else self:CloseMenu() end end
 function DropdownButton:RegisterCallback(event, fn, owner)
   self._callbacks = self._callbacks or {}
@@ -1679,6 +1793,34 @@ function Anim:SetEndDelay(d) self._endDelay = d end
 function Anim:GetEndDelay() return self._endDelay or 0 end
 function Anim:SetOrder(o) self._order = o end
 function Anim:GetOrder() return self._order or 1 end
+-- a Path animation's control points (SimpleAnimPathAPI, SimpleControlPointAPI): only on a "Path" animation
+local ControlPoint = { __name = "ControlPoint" }; ControlPoint.__index = ControlPoint
+function ControlPoint:SetOffset(x, y) self._x, self._y = x, y end
+function ControlPoint:GetOffset() return self._x or 0, self._y or 0 end
+function ControlPoint:SetOrder(o) self._order = o end
+function ControlPoint:GetOrder() return self._order or 0 end
+function ControlPoint:SetParent(a, order) self._anim = a; if order then self._order = order end end
+function ControlPoint:GetParent() return self._anim end
+function ControlPoint:GetObjectType() return "ControlPoint" end
+function ControlPoint:IsObjectType(t) return t == "ControlPoint" end
+function ControlPoint:GetName() return self._name end
+local function pathOnly(a, what) if a._type ~= "Path" then error("attempt to call method '" .. what .. "' (a nil value)", 3) end end
+function Anim:CreateControlPoint(name, template, order)
+  pathOnly(self, "CreateControlPoint")
+  self._cps = self._cps or {}
+  local cp = setmetatable({ _anim = self, _name = name, _order = order or (#self._cps + 1) }, ControlPoint)
+  table.insert(self._cps, cp)
+  return cp
+end
+function Anim:GetControlPoints() pathOnly(self, "GetControlPoints"); return unpack(self._cps or {}) end
+function Anim:GetMaxControlPointOrder()
+  pathOnly(self, "GetMaxControlPointOrder")
+  local m = 0
+  for _, cp in ipairs(self._cps or {}) do m = math.max(m, cp._order or 0) end
+  return m
+end
+function Anim:SetCurveType(c) pathOnly(self, "SetCurveType"); self._curve = c end
+function Anim:GetCurveType() pathOnly(self, "GetCurveType"); return self._curve or "NONE" end
 function Anim:SetSmoothing(s) self._smoothing = s end
 function Anim:GetSmoothing() return self._smoothing or "NONE" end
 function Anim:SetFromAlpha(a) self._fromAlpha = a end
@@ -1733,6 +1875,7 @@ local INTRINSIC_BASE = { DropdownButton = "Button" }
 local function widgetClass(self)
   local kind = rawget(self, "_kind")
   if kind == "Texture" and rawget(self, "_mask") then return classes.Texture, "MaskTexture" end
+  if kind == "Texture" and rawget(self, "_line") then return classes.Line, "Line" end
   local c = classes[kind] or Frame
   return c, INTRINSIC_BASE[c.__name] or c.__name
 end
@@ -1754,10 +1897,57 @@ local COMMON = { "SimpleFrameScriptObjectAPI", "SimpleObjectAPI", "SimpleAnimata
   "SimpleScriptRegionResizingAPI" }
 docFill(Region, COMMON)
 docFill(Texture, { "SimpleRegionAPI", "SimpleTextureBaseAPI", "SimpleTextureAPI", "SimpleMaskTextureAPI" })
+docFill(classes.Line, { "SimpleLineAPI" })
 docFill(FontString, { "SimpleRegionAPI", "SimpleFontStringAPI" })
 docFill(Frame, { "SimpleFrameAPI" })
 docFill(Button, { "SimpleButtonAPI" })
 docFill(CheckButton, { "SimpleCheckboxAPI" })
+-- Frame:HasScript(name): whether the widget's type has that script (OnClick a Button's, OnTextChanged an EditBox's...),
+-- as the game says it, whether one is set or not
+local SCRIPTS_OF = {
+  Frame = { "OnLoad", "OnShow", "OnHide", "OnEvent", "OnUpdate", "OnSizeChanged", "OnEnter", "OnLeave", "OnMouseDown",
+    "OnMouseUp", "OnMouseWheel", "OnDragStart", "OnDragStop", "OnReceiveDrag", "OnAttributeChanged", "OnKeyDown", "OnKeyUp",
+    "OnChar", "OnHyperlinkClick", "OnHyperlinkEnter", "OnHyperlinkLeave", "OnEnable", "OnDisable", "OnGamePadButtonDown",
+    "OnGamePadButtonUp", "OnGamePadStick" },
+  Button = { "OnClick", "PreClick", "PostClick", "OnDoubleClick" },
+  EditBox = { "OnTextChanged", "OnTextSet", "OnEnterPressed", "OnEscapePressed", "OnSpacePressed", "OnTabPressed",
+    "OnEditFocusGained", "OnEditFocusLost", "OnCursorChanged", "OnInputLanguageChanged", "OnArrowPressed", "OnCharComposition" },
+  Slider = { "OnValueChanged", "OnMinMaxChanged" },
+  StatusBar = { "OnValueChanged", "OnMinMaxChanged" },
+  ScrollFrame = { "OnScrollRangeChanged", "OnVerticalScroll", "OnHorizontalScroll" },
+  ScrollingMessageFrame = { "OnMessageScrollChanged" },
+  GameTooltip = { "OnTooltipSetDefaultAnchor", "OnTooltipCleared", "OnTooltipAddMoney", "OnTooltipSetFramesDirty" },
+  Cooldown = { "OnCooldownDone" },
+  ColorSelect = { "OnColorSelect" },
+  Model = { "OnModelLoaded", "OnAnimFinished", "OnAnimStarted" },
+}
+for kind, names in pairs(SCRIPTS_OF) do
+  local set = {}
+  for _, n in ipairs(names) do set[n] = true end
+  SCRIPTS_OF[kind] = set
+end
+function Frame:HasScript(name)
+  if type(name) ~= "string" then return false end
+  local c = widgetClass(self)
+  while c and c ~= Base do
+    local set = SCRIPTS_OF[c.__name]
+    if set and set[name] then return true end
+    local mt = getmetatable(c)
+    c = mt and mt.__index
+  end
+  return false
+end
+-- Frame:IsMouseEnabled(): as the game: a Button takes the mouse from the start; a frame once a mouse script is set
+-- (OnEnter, OnLeave, OnMouseDown, OnMouseUp: the game turns its mouse on then); EnableMouse says so otherwise
+local MOUSE_SCRIPTS = { "OnEnter", "OnLeave", "OnMouseDown", "OnMouseUp", "OnClick" }
+function Frame:IsMouseEnabled()
+  local m = rawget(self, "_mouse")
+  if m ~= nil then return m and true or false end
+  if self:IsObjectType("Button") then return true end
+  local sc = rawget(self, "_scripts")
+  if sc then for _, n in ipairs(MOUSE_SCRIPTS) do if sc[n] then return true end end end
+  return false
+end
 docFill(StatusBar, { "SimpleStatusBarAPI" })
 docFill(Slider, { "SimpleSliderAPI" })
 docFill(EditBox, { "SimpleEditBoxAPI" })
@@ -1993,8 +2183,13 @@ M.TEMPLATES.DefaultPanelTemplate = function(f)
   f.TitleContainer.TitleText:SetPoint("TOP", 0, -5); f.TitleContainer.TitleText:SetPoint("LEFT"); f.TitleContainer.TitleText:SetPoint("RIGHT")
   f.SetTitle = function(self, t) self.TitleContainer.TitleText:SetText(t) end
 end
+-- (SecureScrollTemplates.xml: its scroll bar $parentScrollBar, with $parentScrollUpButton and $parentScrollDownButton)
 M.TEMPLATES.UIPanelScrollFrameTemplate = function(f)
-  f.ScrollBar = CreateFrame("Slider", nil, f)
+  local name = f:GetName()
+  f.ScrollBar = CreateFrame("Slider", name and (name .. "ScrollBar"), f)
+  local barName = f.ScrollBar:GetName()
+  f.ScrollBar.ScrollUpButton = CreateFrame("Button", barName and (barName .. "ScrollUpButton"), f.ScrollBar)
+  f.ScrollBar.ScrollDownButton = CreateFrame("Button", barName and (barName .. "ScrollDownButton"), f.ScrollBar)
   f.ScrollBar:SetPoint("TOPLEFT", f, "TOPRIGHT", 6, -16); f.ScrollBar:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", 6, 16)
   f.ScrollBar:SetWidth(16); f.ScrollBar:SetMinMaxValues(0, 0)
 end
@@ -2346,23 +2541,11 @@ M.TEMPLATES.MinimalTabTemplate = function(b)
   b.Text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); b.Text:SetPoint("CENTER")
   function b:SetTabSelected(on) self.isSelected = on end
 end
+-- (TabSystemTemplates.xml: its buttons from a pool of its tabTemplate, TabSystemMixin, scroll_mock.lua)
 M.TEMPLATES.TabSystemTemplate = function(f)
-  f.tabs = {}
-  function f:AddTab(text)
-    local b = CreateFrame("Button", nil, self, "MinimalTabTemplate"); b.Text:SetText(text)
-    self.tabs[#self.tabs + 1] = b
-    local id = #self.tabs
-    b:SetScript("OnClick", function() self:SetTab(id) end)
-    return id
-  end
-  function f:SetTabSelectedCallback(fn) self.tabSelectedCallback = fn end
-  function f:SetTab(id)
-    self.selectedTabID = id
-    for i, b in ipairs(self.tabs) do b:SetTabSelected(i == id) end
-    if self.tabSelectedCallback then self.tabSelectedCallback(id) end
-  end
-  function f:GetTabButton(id) return self.tabs[id] end
-  function f:SetTabShown(id, on) self.tabs[id]:SetShown(on) end
+  f.tabTemplate = f.tabTemplate or "TabSystemButtonTemplate"
+  Mixin(f, TabSystemMixin)
+  f:OnLoad()
 end
 M.TEMPLATES.PanelDragBarTemplate = function(f) function f:Init(target) self.target = target end end
 M.TEMPLATES.PanelResizeButtonTemplate = function(b)
@@ -2940,6 +3123,38 @@ function Mixin(object, ...)
 end
 function CreateFromMixins(...) return Mixin({}, ...) end
 function CreateAndInitFromMixin(mixin, ...) local o = CreateFromMixins(mixin); o:Init(...); return o end
+-- the game's anchors (Blizzard_SharedXMLBase/AnchorUtil.lua, as it writes them): a point kept to be set on a region
+AnchorMixin = {}
+function AnchorMixin:Init(point, relativeTo, relativePoint, x, y) self:Set(point, relativeTo, relativePoint, x, y) end
+function AnchorMixin:Set(point, relativeTo, relativePoint, x, y)
+  self.point = point; self.relativeTo = relativeTo; self.relativePoint = relativePoint; self.x = x; self.y = y
+end
+function AnchorMixin:SetRelativeTo(relativeTo) self.relativeTo = relativeTo end
+function AnchorMixin:SetOffsets(x, y) self.x = x; self.y = y end
+function AnchorMixin:SetFromPoint(region, pointIndex) self:Set(region:GetPoint(pointIndex)) end
+function AnchorMixin:Get()
+  return self.point or "TOPLEFT", self.relativeTo, self.relativePoint or "TOPLEFT", self.x or 0, self.y or 0
+end
+function AnchorMixin:GetRelativeTo() return self.relativeTo end
+function AnchorMixin:SetPoint(region, clearAllPoints)
+  if clearAllPoints then region:ClearAllPoints() end
+  region:SetPoint(self:Get())
+end
+function AnchorMixin:SetPointWithExtraOffset(region, clearAllPoints, extraOffsetX, extraOffsetY)
+  if clearAllPoints then region:ClearAllPoints() end
+  local point, relativeTo, relativePoint, x, y = self:Get()
+  region:SetPoint(point, relativeTo, relativePoint, x + extraOffsetX, y + extraOffsetY)
+end
+function CreateAnchor(point, relativeTo, relativePoint, x, y)
+  return CreateAndInitFromMixin(AnchorMixin, point, relativeTo, relativePoint or point, x or 0, y or 0)
+end
+AnchorUtil = rawget(_G, "AnchorUtil") or {}
+AnchorUtil.CreateAnchor = function(...) return CreateAndInitFromMixin(AnchorMixin, ...) end
+function AnchorUtil.CreateAnchorFromPoint(region, pointIndex)
+  local anchor = AnchorUtil.CreateAnchor()
+  anchor:SetFromPoint(region, pointIndex)
+  return anchor
+end
 -- The game's Lua helpers (Blizzard_SharedXML: TableUtil, MathUtil, ColorUtil, Tooltip, UIParent's panels), as it
 -- writes them
 function CopyTable(t, shallow)
@@ -2963,6 +3178,73 @@ function Round(v) if v < 0 then return math.ceil(v - .5) end return math.floor(v
 function Clamp(v, lo, hi) if v > hi then return hi elseif v < lo then return lo end return v end
 function Saturate(v) return Clamp(v, 0, 1) end
 function Lerp(a, b, t) return a + (b - a) * t end
+-- (TableUtil.lua and FunctionUtil.lua, as the game writes them)
+function GetOrCreateTableEntry(t, key, defaultValue)
+  local v = t[key]
+  local isNew = v == nil
+  if isNew then if defaultValue ~= nil then v = defaultValue else v = {} end t[key] = v end
+  return v, isNew
+end
+function GetKeysArray(t) local keys = {} for k in pairs(t) do keys[#keys + 1] = k end return keys end
+function GetValuesArray(t) local values = {} for _, v in pairs(t) do values[#values + 1] = v end return values end
+function CountTable(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+function TableIsEmpty(t) return next(t) == nil end
+-- (a function with its first arguments given: the later ones passed on after them; the flat one drops them)
+function GenerateClosure(f, ...)
+  local n, args = select("#", ...), { ... }
+  return function(...)
+    local all = { unpack(args, 1, n) }
+    local m = select("#", ...)
+    for i = 1, m do all[n + i] = select(i, ...) end
+    return f(unpack(all, 1, n + m))
+  end
+end
+function GenerateFlatClosure(f, ...)
+  local n, args = select("#", ...), { ... }
+  return function() return f(unpack(args, 1, n)) end
+end
+function ApproximatelyEqual(v1, v2, epsilon) return math.abs(v1 - v2) < (epsilon or MATH_EPSILON or 0.000001) end
+-- the frame's time in seconds (the game's GetTickTime(): a tick of the mock's tickers, M.Tick, is one 60th)
+function GetTickTime() return M.tickTime or (1 / 60) end
+-- The game's interpolators (Blizzard_SharedXML/Interpolator.lua, as it writes them): a value moved over a time by a
+-- ticker, each step given to a setter
+InterpolatorUtil = {}
+function InterpolatorUtil.InterpolateLinear(v1, v2, t) return (v1 * (1 - t)) + (v2 * t) end
+function InterpolatorUtil.InterpolateEaseOut(v1, v2, t)
+  local y = math.sin(t * (math.pi * .5))
+  return (v1 * (1 - y)) + (v2 * y)
+end
+InterpolatorMixin = {}
+function InterpolatorMixin:Interpolate(v1, v2, time, setter, finished)
+  if self.interpolateTo and ApproximatelyEqual(v1, v2) then return end
+  self.interpolateTo = v2
+  if self.timer then self.timer:Cancel(); self.timer = nil end
+  time = math.max(0, time)
+  local elapsed = 0
+  local interpolate = function()
+    elapsed = elapsed + GetTickTime()
+    local u = (time > 0) and Saturate(elapsed / time) or 1
+    setter(self.interpolateFunc(v1, v2, u))
+    if u >= 1 then
+      if finished then finished() end
+      self:Cancel()
+      return false
+    end
+    return true
+  end
+  local continue = interpolate()
+  if continue then self.timer = C_Timer.NewTicker(0, interpolate) end
+end
+function InterpolatorMixin:GetInterpolateTo() return self.interpolateTo end
+function InterpolatorMixin:Cancel()
+  self.interpolateTo = nil
+  if self.timer then self.timer:Cancel(); self.timer = nil end
+end
+function CreateInterpolator(interpolateFunc)
+  local interpolator = CreateFromMixins(InterpolatorMixin)
+  interpolator.interpolateFunc = interpolateFunc or InterpolatorUtil.InterpolateEaseOut
+  return interpolator
+end
 -- (the client's Lua has these in its math and table libraries: its MathUtil.lua and TableUtil.lua alias them as
 -- Clamp, Lerp, PercentageBetween, Round, RoundToSignificantDigits, Saturate, Sign, tIndexOf, tContains, CountTable,
 -- TableIsEmpty, tUnorderedRemove, tDeleteItem, GetKeysArray, GetValuesArray)
@@ -3111,6 +3393,9 @@ function CallbackRegistryMixin:TriggerEvent(event, ...)
 end
 EventRegistry = CreateFromMixins(CallbackRegistryMixin)
 EventRegistry:OnLoad()
+-- the game's data providers (forever_scroll.lua, its own code) and this mock's ScrollBox with its views (scroll_mock.lua)
+dofile(TOOLS_DIR .. "/forever_scroll.lua")
+assert(loadfile(TOOLS_DIR .. "/scroll_mock.lua"))(M)
 EventRegistry:SetUndefinedEventsAllowed(true)
 function IsControlKeyDown() return M.ctrl == true end
 function IsAltKeyDown() return M.alt == true end
@@ -3199,6 +3484,9 @@ function Description:CreateRadio(text, isSelected, setSelected, data)
   local d = NewDescription("radio", text); d.isSelected, d.setSelected, d.data = isSelected, setSelected, data
   return self:Insert(d)
 end
+Description.CreateHighlightRadio = Description.CreateRadio
+function Description:CreateHighlightButton(text, callback) return self:CreateButton(text, callback) end
+function Description:CreateRedHighlightButton(text, callback) return self:CreateButton(text, callback) end
 function Description:QueueDivider() return self:Insert(NewDescription("divider")) end -- (laid at once: the next element follows it)
 MenuUtil.CreateRadio = function(text, isSelected, setSelected, data)
   local d = NewDescription("radio", text); d.isSelected, d.setSelected, d.data = isSelected, setSelected, data
@@ -3631,9 +3919,10 @@ function M.NewSession(dir, reload, change)
 end
 -- (the built-in Clique needs its libraries, loaded by XML, which this mock does not read: its files are left out unless
 -- a test asks for them, M.withClique, and loads those libraries itself)
-function M.LoadAddon(dir, ns)
-  -- (loaded again: a /reload, which starts the game's Lua afresh: its libraries (LibStub's) are made again, the
-  -- addons registered with them (AceAddon) too; only the saved variables, kept by the test, carry over)
+-- A load of the addons' code: the first, or again after a /reload, which starts the game's Lua afresh: its libraries
+-- (LibStub's) are made again, the addons registered with them (AceAddon) too; only the saved variables, kept by the
+-- test, carry over
+local function NewLoad()
   M.addonLoads = (M.addonLoads or 0) + 1
   if M.addonLoads > 1 then
     rawset(_G, "LibStub", nil)
@@ -3645,6 +3934,33 @@ function M.LoadAddon(dir, ns)
     for name in pairs(M.lodLoaded or {}) do M.gameAddons[name] = false end
     M.lodLoaded = {}
   end
+end
+-- A new session of a standalone addon (tocName in dir, loaded as addonName): its own /reload (reload true) or next
+-- login, as M.NewSession does for Clara: the logout, its saved variables (its .toc's) written and read back as copies,
+-- the last load's frames and timers gone, the addon loaded again, then its ADDON_LOADED. made(): what the other addons
+-- make once it is loaded (their minimap buttons...); then PLAYER_LOGIN and PLAYER_ENTERING_WORLD.
+function M.NewSessionAs(dir, tocName, addonName, reload, made)
+  M.Fire("PLAYER_LOGOUT")
+  local toc = assert(io.open(dir .. "/" .. tocName, "rb")):read("*a")
+  local names = {}
+  for field in toc:gmatch("##%s*SavedVariables[%w]*:%s*([^\r\n]*)") do
+    for name in field:gmatch("[%w_]+") do names[#names + 1] = name end
+  end
+  local saved = {}
+  for _, name in ipairs(names) do saved[name] = Copy(rawget(_G, name)) end
+  M.timers = {}
+  for _, name in ipairs(names) do rawset(_G, name, saved[name]) end
+  NewLoad()
+  local ns = {}
+  M.LoadAddonAs(dir, tocName, addonName, ns)
+  M.Fire("ADDON_LOADED", addonName)
+  if made then made() end
+  M.Fire("PLAYER_LOGIN")
+  M.Fire("PLAYER_ENTERING_WORLD", not reload, reload and true or false)
+  return ns
+end
+function M.LoadAddon(dir, ns)
+  NewLoad()
   -- (and the module off, unless asked: its newer AceDB is not loaded for the other modules' tests either)
   local db = rawget(_G, "ClaraComboPointsDB")
   local cliqueOff = not M.withClique and not (type(db) == "table" and type(db.qol) == "table" and db.qol.clique ~= nil)
@@ -3773,6 +4089,11 @@ function UnitIsPlayer(u) local x = Unit(u) return x and x.player or false end
 function UnitIsEnemy(a, b) local x = Unit(b) return x and x.enemy or false end
 function UnitPlayerControlled(u) local x = Unit(u) return x and (x.player or x.controlled) or false end
 function UnitLevel(u) local x = Unit(u) return x and x.level or 60 end
+-- the level cap, WoW Forever's (60; S.maxLevel to change it): the documented functions return 0 otherwise, as if every
+-- character were past it
+function GetMaxPlayerLevel() return S.maxLevel or 60 end
+function GetMaxLevelForPlayerExpansion() return S.maxLevel or 60 end
+function GetMaxLevelForLatestExpansion() return S.maxLevel or 60 end
 function UnitClassification(u) local x = Unit(u) return x and x.classification or "normal" end
 function UnitOnTaxi() return S.taxi or false end
 function strtrim(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
@@ -3964,6 +4285,8 @@ do
   M.mixinCalls = {}
   -- (what a mixin's OnLoad does that a test may read: the chat frames' font)
   M.mixinOnLoad = { ChatFrameMixin = function(f) f:SetFontObject(ChatFontNormal) end,
+    -- (TabSystemOwner.lua: a tab owner's tracker, made by its OnLoad, FriendsTabHeader's as the others)
+    TabSystemOwnerMixin = function(f) if rawget(f, "internalTabTracker") == nil then TabSystemOwnerMixin.OnLoad(f) end end,
     -- (NineSlicePanelMixin:OnLoad: its layout, its own layoutType or its parent's, lays its border pieces)
     NineSlicePanelMixin = function(f)
       local parent = f.GetParent and f:GetParent()
@@ -3981,20 +4304,39 @@ do
       f.SetFrameRef = function(self, id, frame) return SecureHandlerSetFrameRef(self, id, frame) end
     end,
   }
+  local STUBS = setmetatable({}, { __mode = "k" }) -- (the empty functions made for a mixin's methods)
+  -- (a few of the game's mixin methods as its code writes them, where an empty one would give nil for a value the game
+  -- always has: "Mixin:Method" = function)
+  M.mixinImpl = M.mixinImpl or {}
+  -- PersonalResourceDisplay.lua:586-593
+  M.mixinImpl["PersonalResourceDisplayMixin:GetMinimumBarPadding"] = function() return 4 end
+  M.mixinImpl["PersonalResourceDisplayMixin:GetBarPadding"] = function(self) return (self.barPadding or 0) + 4 end
+  -- EditModeManager.lua:1069 (its layouts, the game's two presets first, as UpdateLayoutInfo leaves them at login)
+  M.mixinImpl["EditModeManagerFrameMixin:GetLayouts"] = function(self)
+    if self.layoutInfo == nil then
+      self.layoutInfo = { activeLayout = 1, layouts = {
+        { layoutName = "Modern", layoutType = 0, systems = {} }, { layoutName = "Classic", layoutType = 0, systems = {} } } }
+    end
+    return self.layoutInfo.layouts
+  end
   local function applyMixin(f, name, seen)
     if seen[name] then return end
     seen[name] = true
     local m = FX.mixins[name]
     if m then for par in m[1]:gmatch("[^,]+") do applyMixin(f, par, seen) end end
     local own = rawget(_G, name)
-    if type(own) == "table" then
-      for k, v in pairs(own) do if type(v) == "function" and f[k] == nil then f[k] = v end end
+    if type(own) == "table" then -- (as the game mixes them in: a later mixin's function over an earlier one's empty one)
+      for k, v in pairs(own) do if type(v) == "function" and (f[k] == nil or STUBS[f[k]]) then f[k] = v end end
     end
     if m then
       for meth in m[2]:gmatch("%S+") do
-        if f[meth] == nil then
+        if f[meth] == nil and M.mixinImpl[name .. ":" .. meth] then
+          f[meth] = M.mixinImpl[name .. ":" .. meth]
+        elseif f[meth] == nil then
           local id = name .. ":" .. meth
-          f[meth] = function() M.mixinCalls[id] = (M.mixinCalls[id] or 0) + 1 end
+          local stub = function() M.mixinCalls[id] = (M.mixinCalls[id] or 0) + 1 end
+          STUBS[stub] = true
+          f[meth] = stub
         end
       end
       if m[3] ~= "" then -- (its callback events: GenerateCallbackEvents gives it .Event, name = name)
@@ -4004,6 +4346,7 @@ do
       end
     end
   end
+  M.ApplyGameMixin = function(f, name) applyMixin(f, name, {}) end
   local evaluating = {}
   -- (a global table the game's code writes out at the top of a file, built from its source, forever_tables.lua, as
   -- its code makes it, the globals it reads as the mock has them; nil if it has none)
@@ -4428,6 +4771,12 @@ do
       return true
     end
     return loadAddOn(x)
+  end
+  -- the tooltips that compare an item with the one worn, as the game's tooltips keep them (GameTooltip.lua:955,
+  -- ItemRef.lua:349: their OnLoad)
+  if GameTooltip.shoppingTooltips == nil then GameTooltip.shoppingTooltips = { ShoppingTooltip1, ShoppingTooltip2 } end
+  if ItemRefTooltip and ItemRefTooltip.shoppingTooltips == nil then
+    ItemRefTooltip.shoppingTooltips = { ItemRefShoppingTooltip1, ItemRefShoppingTooltip2 }
   end
 end
 

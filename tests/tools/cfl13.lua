@@ -10,7 +10,7 @@ local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
 -- WoW Forever: no realm, names with surnames, its game rules
-GetBuildInfo = function() return "1.60.1", "71139", "Dec 1 2026", 16001 end
+GetBuildInfo = function() return "1.60.1", "71346", "Dec 9 2026", 16001 end
 RegionalUniqueNamesEnabled = function() return true end
 GetRealmName = function() return "" end
 GetNormalizedRealmName = function() return "" end
@@ -133,13 +133,9 @@ world = "RPPvP"
 check(W.Here() == "RPPvP" and #A.Sorted() == 0, "RP-PvP: none")
 world = "PvE"
 
-out("== elsewhere, no world told (no game rules, no realm's name): the one list, as before")
-local rules = C_GameRules
-C_GameRules = nil
-check(W.Here() == nil, "no world")
+out("== a realm's name, as WoW Forever gave one before (its game rules always tell the world now)")
 check(W.OfRealm("CAMWOW EU5 Realm 6 PvP") == "PvP" and W.OfRealm("CAMWOWEU5Realm7PvE") == "PvE"
   and W.OfRealm("Some RP-PvP") == "RPPvP" and W.OfRealm("Forever") == nil, "a realm's name tells its world, when it does")
-C_GameRules = rules
 
 out("")
 out(fails .. " failure(s)")

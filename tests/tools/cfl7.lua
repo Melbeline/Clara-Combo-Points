@@ -7,6 +7,9 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
+-- (WoW Forever tells this character's world, PvE here: the list is that world's, ClassicFriendsListDB.friendsBy.PvE.list)
+local function Here() local d = ClassicFriendsListDB; local b = type(d) == "table" and type(d.friendsBy) == "table" and d.friendsBy.PvE; return type(b) == "table" and b.list or {} end
+local function SetHere(t) ClassicFriendsListDB.friendsBy = ClassicFriendsListDB.friendsBy or {}; ClassicFriendsListDB.friendsBy.PvE = { list = t } end
 GetBuildInfo = function() return "1.60.1", "70938", "Nov 13 2026", 16001 end
 function UnitNameUnmodified(u) if u == "player" then return "Lola", "Moon" end end
 ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesitdie = false, enhancedraidframes = false, buyemall = false,
@@ -42,7 +45,7 @@ C_AddOns.IsAddOnLoaded = function() return false end
 M.LoadAddonAs(ADDON_DIR, "ClassicFriendsList.toc", "ClassicFriendsList", ns)
 M.Fire("ADDON_LOADED", "ClassicFriendsList")
 local A = ns.CFL
-ClassicFriendsListDB.friends = {
+SetHere({
   ["éclair chazal"] = { name = BAD .. "\137clair Chazal" },            -- its key whole
   [BAD .. "\169mile zola"] = { name = BAD .. "\169mile Zola" },        -- key broken too: a character seen
   ["\137lodie dupré"] = { name = "\137lodie Dupré" },                  -- a byte left alone: heard in a whisper
@@ -51,7 +54,7 @@ ClassicFriendsListDB.friends = {
   ["eclair chazal"] = { name = "Eclair Chazal" },                      -- whole: never changed
   ["miss milia"] = { name = "Miss Milia" },                            -- its accented letter lost: heard by its whole name
   ["ren laval"] = { name = "Ren Laval" },                              -- its accented letter lost: a character seen
-}
+})
 ClassicFriendsListDB.sexes = { ["émile zola"] = 2, ["rené laval"] = 1 }
 local function Named(name)
   for key, alt in pairs(A.List()) do if alt.name == name then return key end end

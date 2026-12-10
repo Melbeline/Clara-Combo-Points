@@ -7,6 +7,9 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
+-- (WoW Forever tells this character's world, PvE here: the list is that world's, ClassicFriendsListDB.friendsBy.PvE.list)
+local function Here() local d = ClassicFriendsListDB; local b = type(d) == "table" and type(d.friendsBy) == "table" and d.friendsBy.PvE; return type(b) == "table" and b.list or {} end
+local function SetHere(t) ClassicFriendsListDB.friendsBy = ClassicFriendsListDB.friendsBy or {}; ClassicFriendsListDB.friendsBy.PvE = { list = t } end
 
 -- The game's tree list (TreeListDataProvider, the parts used)
 local function Node(data, parent)
@@ -82,9 +85,19 @@ end
 local provider = nil
 local registered = 0
 function box:RegisterCallback() registered = registered + 1 end
+-- (the name as the game writes it: FriendsListUtil.BuildFriendNameDisplayText, wrapped in its display color: a title
+-- friend online white, a Battle.net friend online blue, anyone offline grey)
+local function Wrap(color, text) return type(color) == "table" and color.WrapTextInColorCode and color:WrapTextInColorCode(text) or text end
+local function NameText(info)
+  local game = info.gameAccountInfo or {}
+  local levels = Enum.BattleNetFriendLevel or {}
+  local color = not game.isOnline and FRIENDS_GRAY_COLOR
+    or (info.friendLevel ~= nil and info.friendLevel == levels.Title and HIGHLIGHT_FONT_COLOR or FRIENDS_BNET_NAME_COLOR)
+  return Wrap(color, info.accountName)
+end
 FriendsListSocialCardMixin = { Initialize = function(f, n)
   f.drawn = n:GetData().accountInfo
-  f.FriendName:SetText(f.drawn.accountName)
+  f.FriendName:SetText(NameText(f.drawn))
 end }
 function box:GetDataProvider() return provider end
 function view:Refresh()
@@ -113,7 +126,7 @@ C_AddOns.IsAddOnLoaded = function() return false end
 M.LoadAddonAs(ADDON_DIR, "ClassicFriendsList.toc", "ClassicFriendsList", ns)
 M.Fire("ADDON_LOADED", "ClassicFriendsList")
 local A = ns.CFL
-ClassicFriendsListDB.friends = { ["elle woods"] = { name = "Elle Woods" }, ["rose thorn"] = { name = "Rose Thorn", seen = 1000 } }
+SetHere({ ["elle woods"] = { name = "Elle Woods" }, ["rose thorn"] = { name = "Rose Thorn", seen = 1000 } })
 M.Fire("PLAYER_LOGIN")
 check(registered == 0, "nothing registered on the game's list (its card drawing hooked instead)")
 check(A.panel == nil and _G.ClassicFriendsListPanel == nil, "no window of ours")
@@ -128,7 +141,7 @@ for _, n in ipairs(Flat(provider)) do if n.data.classicFriend and n.data.classic
 local info = elle.data.accountInfo
 check(info.gameAccountInfo.isOnline and info.gameAccountInfo.characterLevel == 42 and info.gameAccountInfo.areaName == "Stranglethorn Vale",
   "Elle's card: online, level 42, her zone")
-check(info.accountName == "|cff40c7ebElle Woods|r, Level 42 MAGE", "all on the top line, her name in her class's color (" .. tostring(info.accountName) .. ")")
+check(info.accountName == "|cff3fc7ebElle Woods|r, Level 42 MAGE", "all on the top line, her name in her class's color (" .. tostring(info.accountName) .. ")")
 check(info.gameAccountInfo.characterName == nil, "no character line (the name not twice)")
 local rose
 for _, n in ipairs(Flat(provider)) do if n.data.classicFriend and n.data.classicFriend.name == "Rose Thorn" then rose = n end end
@@ -191,7 +204,7 @@ first = FirstButton()
 check(first and first.text == (PARTY_INVITE or INVITE or "Invite"), "the leader: Invite")
 M.menu:Close()
 S.group = nil
-check(frame.FriendName._text == "|cff40c7ebElle Woods|r, Level 42 MAGE", "online: one line, her name in her class's color (" .. tostring(frame.FriendName._text) .. ")")
+check(frame.FriendName._text == Wrap(HIGHLIGHT_FONT_COLOR, "|cff3fc7ebElle Woods|r, Level 42 MAGE"), "online: one line, her name in her class's color (" .. tostring(frame.FriendName._text) .. ")")
 local akabounet
 for _, n in ipairs(Flat(provider)) do if n.data.accountInfo and n.data.accountInfo.accountName == "Akabounet" then akabounet = n end end
 local other = Card(akabounet, CreateFrame("Button", nil, box))
@@ -205,7 +218,7 @@ local before = provider
 M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|43|MAGE|Duskwood~Elle Woods~", "WHISPER", "Elle Woods")
 A.SocialRefresh()
 check(provider == before and Names(provider) == "[Characters online (1)], *Elle Woods, [Friends List], Ekiss, Nadkov, Akabounet, Rorg, [Characters offline (1)], *Rose Thorn", "the same list (in place)")
-check(frame.FriendName._text == "|cff40c7ebElle Woods|r, Level 43 MAGE", "her card's text drawn again in place (" .. tostring(frame.FriendName._text) .. ")")
+check(frame.FriendName._text == Wrap(HIGHLIGHT_FONT_COLOR, "|cff3fc7ebElle Woods|r, Level 43 MAGE"), "her card's text drawn again in place (" .. tostring(frame.FriendName._text) .. ")")
 M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "!~Elle Woods~", "WHISPER", "Elle Woods")
 A.SocialRefresh()
 check(Names(provider) == "[Friends List], Ekiss, Nadkov, Akabounet, Rorg, [Characters offline (2)], *Elle Woods, *Rose Thorn", "gone offline: in the offline section at once (" .. Names(provider) .. ")")

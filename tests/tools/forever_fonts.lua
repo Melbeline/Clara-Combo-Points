@@ -1,4 +1,4 @@
--- Every font object of the WoW Forever client (build 70888), from its FrameXML index (the fonts list):
+-- Every font object of the WoW Forever client, from its FrameXML index (the fonts list):
 -- name = { kind, inherits }. Made by make_forever_fonts.py; read by wowmock.lua.
 return {
   AchievementCriteriaFont = { "Font", "AchievementDescriptionFont" },

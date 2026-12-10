@@ -6,6 +6,9 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
+-- (WoW Forever tells this character's world, PvE here: the list is that world's, ClassicFriendsListDB.friendsBy.PvE.list)
+local function Here() local d = ClassicFriendsListDB; local b = type(d) == "table" and type(d.friendsBy) == "table" and d.friendsBy.PvE; return type(b) == "table" and b.list or {} end
+local function SetHere(t) ClassicFriendsListDB.friendsBy = ClassicFriendsListDB.friendsBy or {}; ClassicFriendsListDB.friendsBy.PvE = { list = t } end
 
 ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named '%s' is currently playing."
 ERR_FRIEND_ONLINE_SS = "|Hplayer:%s|h[%s]|h has come online."
@@ -149,7 +152,7 @@ local byes = {}
 for _, m in ipairs(Ours()) do if (m[2]:match("^(.-)~[^~]+~[^~]*$") or m[2]) == "!" then byes[m[4]] = true end end
 check(byes["Elle Woods"] and not byes["Lulu Bleue"] and not byes["Piou Piou"], "said to Elle (Clara, online) only: the others have no Clara to hear it")
 M.addonSent = {}
-ReloadUI()
+M.Hardware(ReloadUI) -- (the player's /reload: typed)
 M.Fire("PLAYER_LOGOUT")
 check(Sent() == 0, "a reload: no goodbye")
 
@@ -193,7 +196,7 @@ check(not A.Add("melbeline Moon") and Chat("Melbeline Moon is already your frien
 M.Fire("CHAT_MSG_SAY", "coucou", "Melbeline Moon-Realm")
 check(A.List()["melbeline moon"].name == "Melbeline Moon", "the name as the game writes it, once heard whole")
 M.chat = {}
-check(A.Remove("Melbeline Moon") and Chat("Melbeline Moon removed from friends."), "removed, said")
+check(A.Remove("Melbeline Moon") and Chat("Melbeline Moon removed from friends list."), "removed, said")
 
 
 out("== the list: the characters above the offline Battle.net friends, drawn as the game's rows")
@@ -223,7 +226,7 @@ for _, entry in ipairs(rows) do if entry.alt and entry.alt.name == "Elle Woods" 
 RAID_CLASS_COLORS.MAGE = { r = 0.25, g = 0.78, b = 0.92 }
 M.Fire("CHAT_MSG_ADDON", "ClaraFriends", "I|42|MAGE|Stranglethorn Vale~Elle Woods~", "WHISPER", "Elle Woods")
 A.DrawRow(button, elle)
-check(button.name._text and button.name._text:find("^|cff40c7ebElle Woods|r, ") ~= nil, "its name in its class's color (" .. tostring(button.name._text) .. ")")
+check(button.name._text and button.name._text:find("^|cff3fc7ebElle Woods|r, ") ~= nil, "its name in its class's color (" .. tostring(button.name._text) .. ")")
 check(button.classicFriend and button.classicFriend.alt == elle.alt, "the mouse layer: its tooltip and right-click menu")
 A.DrawRow(button, rows[1])
 check(not button.classicFriend:IsShown(), "a game row again: the layer off")
@@ -236,10 +239,10 @@ check(A.List()["rose thorn"] ~= nil and Chat("Rose Thorn added to friends."), "/
 SlashCmdList.CLASSICFRIENDSLIST("list")
 check(Chat("character(s):") and Chat("  Rose Thorn - "), "/cfl list")
 SlashCmdList.CLASSICFRIENDSLIST("remove rose thorn")
-check(A.List()["rose thorn"] == nil and Chat("Rose Thorn removed from friends."), "/cfl remove")
+check(A.List()["rose thorn"] == nil and Chat("Rose Thorn removed from friends list."), "/cfl remove")
 SlashCmdList.CLASSICFRIENDSLIST("")
 check(Chat("/cfl add"), "the help")
-check(type(ClassicFriendsListDB) == "table" and ClassicFriendsListDB.friends == A.List(), "kept in ClassicFriendsListDB")
+check(type(ClassicFriendsListDB) == "table" and Here() == A.List(), "kept in ClassicFriendsListDB")
 
 out("== /rl")
 local reloaded = 0

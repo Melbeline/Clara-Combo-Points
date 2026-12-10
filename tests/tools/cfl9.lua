@@ -5,6 +5,9 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
+-- (WoW Forever tells this character's world, PvE here: the list is that world's, ClassicFriendsListDB.friendsBy.PvE.list)
+local function Here() local d = ClassicFriendsListDB; local b = type(d) == "table" and type(d.friendsBy) == "table" and d.friendsBy.PvE; return type(b) == "table" and b.list or {} end
+local function SetHere(t) ClassicFriendsListDB.friendsBy = ClassicFriendsListDB.friendsBy or {}; ClassicFriendsListDB.friendsBy.PvE = { list = t } end
 
 GetBuildInfo = function() return "1.60.1", "70938", "Nov 13 2026", 16001 end
 Constants = Constants or {}
@@ -71,7 +74,7 @@ check(#root.elements == 3, "nothing added to the menu itself")
 local said = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, t) table.insert(said, t) end }
 if entry then entry.callback() end
-check(ClassicFriendsListDB.friends["charlotte elle"] and ClassicFriendsListDB.friends["charlotte elle"].name == "Charlotte Elle",
+check(Here()["charlotte elle"] and Here()["charlotte elle"].name == "Charlotte Elle",
   "clicked: the whole name added (Charlotte Elle)")
 check(said[#said] and said[#said]:find("Charlotte Elle", 1, true), "said in the chat: " .. tostring(said[#said]))
 root, sub = Open("MENU_UNIT_TARGET", { unit = "target" })
@@ -83,7 +86,7 @@ check(entry and entry.enabled ~= false, "Charlotte Moon, same first name: her ow
 root, sub = Open("MENU_UNIT_CHAT_ROSTER", { name = "elle-Realm", surname = "woods" })
 entry = Entry(sub)
 if entry then entry.callback() end
-check(ClassicFriendsListDB.friends["elle woods"] ~= nil, "no unit: its name and surname (Elle Woods)")
+check(Here()["elle woods"] ~= nil, "no unit: its name and surname (Elle Woods)")
 root, sub = Open("MENU_UNIT_RAID_PLAYER", { unit = "target" }, true)
 check(Entry(sub) ~= nil, "found in a submenu of the menu too")
 root, sub = Open("MENU_UNIT_TARGET", { unit = "player" })

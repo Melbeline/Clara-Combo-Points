@@ -2,6 +2,7 @@
 -- not hold (GlobalStrings: the client's English texts). A test that needs another text sets it itself.
 return {
   SPEED = "Speed",
+  SPELL_REQUIRED_FORM = "Requires %s", -- (WhatsTraining's warlock tomes read it as they load)
   FRIENDS_LEVEL_TEMPLATE = "Level %d %s",
   ONLINE_SAFETY_NOTICE = "Remember to act responsibly, protect your personal information, and report anything offensive. View our In-Game Code of Conduct on https://support.blizzard.com/article/42673 for more information.",
   COMPLETE = "Complete", FAILED = "Failed", EXIT = "Exit", WHISPER = "Whisper", SEARCH = "Search", FILTER = "Filter",

@@ -8,6 +8,9 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
+-- (WoW Forever tells this character's world, PvE here: the list is that world's, ClassicFriendsListDB.friendsBy.PvE.list)
+local function Here() local d = ClassicFriendsListDB; local b = type(d) == "table" and type(d.friendsBy) == "table" and d.friendsBy.PvE; return type(b) == "table" and b.list or {} end
+local function SetHere(t) ClassicFriendsListDB.friendsBy = ClassicFriendsListDB.friendsBy or {}; ClassicFriendsListDB.friendsBy.PvE = { list = t } end
 
 RegionalUniqueNamesEnabled = function() return true end -- (names with surnames, as on WoW Forever)
 local realName = UnitName
@@ -42,7 +45,7 @@ ClassicFriendsListDB.chars = { ["mia"] = { level = 3, class = "PRIEST" }, ["kim 
 ClassicFriendsListDB.sexes = { ["lola"] = 3, ["kim rose"] = 3 }
 A.Add("Lola Elle"); A.Add("Elle Woods")
 M.chat = {}
-check(A.Add("Elle") == false and ClassicFriendsListDB.friends["elle"] == nil, "a first name alone: not added")
+check(A.Add("Elle") == false and Here()["elle"] == nil, "a first name alone: not added")
 local said = false
 for _, l in ipairs(M.chat) do if l:find("first name and surname", 1, true) then said = true end end
 check(said, "said why: its first name and surname asked")
