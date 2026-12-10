@@ -8,7 +8,7 @@
 ## SavedVariables: ClaraComboPointsDB, ClaraLeaPlusDB, ClaraWSTDB, ClaraDynamicCamDB, ClaraDialogKeyDB, ClaraXToLevelDB, ClaraMinimapDrawerDB, ClaraMailDB, ClaraTullaRangeDB, ClaraTooltipAnchorDB, ClaraIdTipDB, ClaraCraftDB, ClaraSyncDB, ClaraSyncIncoming, ClaraMoneyDB, ClaraLFGForeverDB, ClaraPricesDB, ClaraPriceHistoryDB, ClaraWaterShieldDB
 ## SavedVariablesPerCharacter: ClaraLFGForeverCharDB, ClaraChatHistoryDB
 ## LoadSavedVariablesFirst: true
-## OptionalDeps: Leatrix_Plus, TipTac, Cheese, WeaponSwingTimer, BuyEmAllClassic, DynamicCam, DialogKey_Numy, XToLevel, MinimapDrawer, tullaRange, idTip, SoloRaidFrameNV, LFGForever, Auctionator, ReverseEngineering, ElvUI, EasyFrames, Glass, WaterShieldTracker
+## OptionalDeps: Leatrix_Plus, TipTac, Cheese, WeaponSwingTimer, BuyEmAllClassic, DynamicCam, DialogKey_Numy, XToLevel, MinimapDrawer, tullaRange, idTip, SoloRaidFrameNV, ClassicAggroHighlight, LFGForever, Auctionator, ReverseEngineering, ElvUI, EasyFrames, Glass, WaterShieldTracker
 ## Category: UI
 ## IconTexture: Interface\Icons\Ability_Rogue_Eviscerate
 
@@ -191,6 +191,7 @@ Modules\ChatFilter\ChatFilter.lua
 Modules\TooltipTarget\TooltipTarget.lua
 Modules\WaterShieldTracker\WaterShieldTracker.lua
 Modules\SoloRaidFrame\SoloRaidFrame.lua
+Modules\AggroHighlight\AggroHighlight.lua
 Modules\EnemyCasts\EnemyCasts.lua
 Modules\LFGForever\Bootstrap.lua
 Modules\LFGForever\Locale_Clara.lua
