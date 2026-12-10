@@ -382,11 +382,50 @@ local QL = {}
 Q.QL = QL
 local EMPTY = {}
 
-local entries = {}       -- visible headers and quests, in log order
+local entries = {}       -- visible headers and quests: the zones in alphabetical order (ByZone)
 local collapsed = {}     -- header key -> true while shut in our list
 
 local function HeaderKey(info)
   return info.headerSortKey or info.title or info.questLogIndex
+end
+
+-- The zones in alphabetical order, whatever order the game keeps them in (it moves its headers as quests come and
+-- go: one abandoned could reorder the whole list). A zone's quests keep the game's order (by level); quests under no
+-- zone stay first. Accents and capitals do not count: "Île" sorts with the I, "les Tarides" with the L.
+local ACCENTS = {}
+for plain, letters in pairs({ a = "àáâãäåÀÁÂÃÄÅ", c = "çÇ", e = "èéêëÈÉÊË", i = "ìíîïÌÍÎÏ", n = "ñÑ", o = "òóôõöøÒÓÔÕÖØ",
+  u = "ùúûüÙÚÛÜ", y = "ýÿÝ", ss = "ß", oe = "œŒ", ae = "æÆ" }) do
+  for ch in letters:gmatch("[\192-\223][\128-\191]") do ACCENTS[ch] = plain end
+end
+
+local function ZoneKey(info)
+  local title = info.title
+  if type(title) ~= "string" or (issecretvalue and issecretvalue(title)) then return "" end
+  return (title:gsub("[\192-\223][\128-\191]", ACCENTS):lower())
+end
+
+local function ByZone(list)
+  local loose, zones, zone = {}, {}, nil
+  for _, info in ipairs(list) do
+    if info.isHeader then
+      zone = { info, key = ZoneKey(info), n = #zones + 1 }
+      zones[#zones + 1] = zone
+    elseif zone then
+      zone[#zone + 1] = info
+    else
+      loose[#loose + 1] = info
+    end
+  end
+  table.sort(zones, function(a, b)
+    if a.key ~= b.key then return a.key < b.key end
+    return a.n < b.n
+  end)
+  wipe(list)
+  for _, info in ipairs(loose) do list[#list + 1] = info end
+  for _, z in ipairs(zones) do
+    for _, info in ipairs(z) do list[#list + 1] = info end
+  end
+  return list
 end
 
 -- Count read again each pass: ExpandQuestHeader grows the log mid-walk
@@ -407,7 +446,7 @@ function QL.CollectEntries()
     end
     i = i + 1
   end
-  return entries
+  return ByZone(entries)
 end
 
 function QL.SetAllCollapsed(shut)
