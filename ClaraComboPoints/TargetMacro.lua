@@ -300,6 +300,127 @@ local function OnPortraitUp(_, button, from)
 end
 ns.FollowClickUp = OnPortraitUp -- (for its test)
 
+-- The game's raid and party frames (CompactUnitFrame): Shift + double left click on a member follows them; on another
+-- member, the follow goes to them. As the portrait (FollowUnit refused to an addon): a first Shift + left click on a
+-- member's frame makes, from the next frame and for half a second, that frame's next Shift + left click run
+-- "/follow <its unit>" (its "shift-type1" a macro); then the frame as it was (another addon's Shift + left click
+-- given back). A player of the group only: not the player, not a pet. Out of a fight (the game lets no frame of its
+-- change in one: none then, undone as one starts). A box on Clara's page (on by default).
+function ns:RaidFollow() return not (self.sv and self.sv.raidFollow == false) end
+function ns:SetRaidFollow(on)
+  if not self.sv then return end
+  if on then self.sv.raidFollow = nil else self.sv.raidFollow = false end
+end
+
+local raidArmed, raidGen, raidSaved, raidWhat = nil, 0, nil, "nothing yet"
+local function RaidDisarm()
+  local f = raidArmed
+  if not f then return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  raidArmed = nil
+  f:SetAttribute("shift-type1", raidSaved and raidSaved.type or nil)
+  f:SetAttribute("shift-macrotext1", raidSaved and raidSaved.text or nil)
+  raidSaved = nil
+end
+
+-- The member a frame shows, to follow: its unit ("party2", "raid7"), or nil (the player, a pet, no one, unknown)
+local function MemberOf(frame)
+  local ok, unit = pcall(function() return frame:GetAttribute("unit") or frame.unit end)
+  if not ok or type(unit) ~= "string" or issecret(unit) then return nil end
+  if not (unit:match("^party%d+$") or unit:match("^raid%d+$")) then return nil end
+  local okP, player, me = pcall(function() return UnitIsPlayer(unit), UnitIsUnit(unit, "player") end)
+  if not okP or issecret(player) or issecret(me) or player ~= true or me then return nil end
+  return unit
+end
+
+local function RaidArm(frame)
+  if not ns:RaidFollow() then return end
+  if InCombatLockdown and InCombatLockdown() then raidWhat = "in a fight: the frame can't be changed" return end
+  local unit = MemberOf(frame)
+  if not unit then raidWhat = "not a member to follow (the player, a pet, no one)" return end
+  if raidArmed and raidArmed ~= frame then RaidDisarm() end
+  if raidArmed ~= frame then
+    raidSaved = { type = frame:GetAttribute("shift-type1"), text = frame:GetAttribute("shift-macrotext1") }
+  end
+  raidArmed = frame
+  raidGen = raidGen + 1
+  local gen = raidGen
+  frame:SetAttribute("shift-type1", "macro")
+  frame:SetAttribute("shift-macrotext1", "/follow " .. unit)
+  raidWhat = "armed: " .. unit
+  local function Later() if gen == raidGen then RaidDisarm() end end
+  if C_Timer and C_Timer.After then C_Timer.After(DOUBLE, Later) end
+end
+ns.RaidFollowArmed = function() return raidArmed end -- (for its test)
+
+-- A release on a member's frame: the first Shift + left one arms it (on the next frame: this release's own click done
+-- first); the second on the same frame, half a second at most after, is the follow (the frame's own click)
+local raidLast, raidLastAt = nil, 0
+local function OnRaidUp(frame, button)
+  if not ns:RaidFollow() then return end
+  local shift = IsShiftKeyDown and IsShiftKeyDown() and true or false
+  local other = (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown())
+  if button ~= "LeftButton" or not shift or other then raidLast = nil return end
+  local now = GetTime()
+  if raidLast == frame and now - raidLastAt <= DOUBLE then
+    raidLast = nil
+    raidWhat = raidArmed == frame and ("followed (the frame's own click: /follow " .. tostring(MemberOf(frame)) .. ")")
+      or ("not followed: the frame was not ready (" .. tostring(raidWhat) .. ")")
+    return
+  end
+  raidLast, raidLastAt = frame, now
+  raidWhat = "one Shift + left release, waiting for the second"
+  if C_Timer and C_Timer.After then C_Timer.After(0, function() RaidArm(frame) end) else RaidArm(frame) end
+end
+
+-- The frames: the game's party and raid ones (by name: "CompactPartyFrameMember2", "CompactRaidFrame7",
+-- "CompactRaidGroup1Member3"; and the party frames when not raid-style, PartyFrame.MemberFrame1-4), hooked once each
+-- as the game gives them a unit, or as they are looked for; none of the arena's, no name plate. Not in a fight
+-- (hooked as it ends).
+local raidHooked, raidNot = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+local raidLater = false
+local function HookRaid(frame, known)
+  if type(frame) ~= "table" or raidHooked[frame] or raidNot[frame] then return end
+  local ok, name = pcall(function() return frame:GetName() end)
+  local named = ok and type(name) == "string" and not issecret(name) and name:match("^Compact") and not name:match("^CompactArena")
+  if not (known or named) or not (frame.HookScript and frame.SetAttribute and frame.GetAttribute) then
+    raidNot[frame] = true
+    return
+  end
+  if InCombatLockdown and InCombatLockdown() then raidLater = true return end
+  raidHooked[frame] = true
+  frame:HookScript("OnMouseUp", OnRaidUp)
+end
+local function ScanRaid()
+  for i = 1, 5 do HookRaid(_G["CompactPartyFrameMember" .. i]) end
+  for i = 1, 40 do HookRaid(_G["CompactRaidFrame" .. i]) end
+  for g = 1, 8 do for i = 1, 5 do HookRaid(_G["CompactRaidGroup" .. g .. "Member" .. i]) end end
+  local party = _G.PartyFrame
+  if type(party) == "table" then for i = 1, 4 do HookRaid(party["MemberFrame" .. i], true) end end
+end
+if type(CompactUnitFrame_SetUnit) == "function" and hooksecurefunc then
+  hooksecurefunc("CompactUnitFrame_SetUnit", function(frame) HookRaid(frame) end)
+end
+
+local raidEvents = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_LOGIN", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+  raidEvents:RegisterEvent(e)
+end
+raidEvents:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_REGEN_DISABLED" then RaidDisarm() return end -- (the last moment the game lets it)
+  if event == "PLAYER_REGEN_ENABLED" then RaidDisarm() end
+  if InCombatLockdown and InCombatLockdown() then raidLater = true return end
+  raidLater = false
+  ScanRaid()
+end)
+
+local function RaidReport()
+  local n = 0
+  for _ in pairs(raidHooked) do n = n + 1 end
+  return ("raid follow: on %s, frames hooked %d%s, last: %s"):format(tostring(ns:RaidFollow()), n,
+    raidLater and " (more after the fight)" or "", raidWhat)
+end
+
 -- The spots over the target frame: the buttons of ours (GameFixes.lua lays them, above a chat over the frame) and the
 -- game's own name and portrait
 local function Own(spot)
@@ -438,8 +559,8 @@ function ns:TargetMacroReport()
   local function Text(t, i) return t and ("#" .. tostring(i) .. " " .. t:gsub("\n", " | ")) or ("none (" .. tostring(i) .. ")") end
   return ("target macro: on %s, follow on %s, spots over the name %d, over the portrait %d (hooked %d), the mouse"
     .. " now on %s, releases seen by the buttons %d, by the game's event %d, last: %s, follow last: %s, blocked: %s,"
-    .. " ClaraTarget %s, ClaraFollow %s"):format(
+    .. " ClaraTarget %s, ClaraFollow %s; %s"):format(
     tostring(self:TargetMacro()), tostring(self:FollowClick()), #Spots("name"), #Spots("portrait"), hooks,
     tostring(Where()), seen.button or 0, seen.event or 0, lastWhat, followWhat, blocked or "no",
-    Text(body, index), Text(fbody, findex))
+    Text(body, index), Text(fbody, findex), RaidReport())
 end
