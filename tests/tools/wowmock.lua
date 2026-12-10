@@ -1141,8 +1141,8 @@ end
 -- (the load a region belongs to, as a frame's (CreateFrame): a texture an addon's load before a /reload put on one of the
 -- game's frames is gone with it)
 local function loadGen() return (M.gameBuild or 0) > 0 and 0 or (M.addonLoads or 0) end
-function Frame:CreateTexture(name, layer)
-  local t = setmetatable({ _parent = self, _layer = layer or "ARTWORK", _kind = "Texture", _gen = loadGen() }, instMT(Texture))
+function Frame:CreateTexture(name, layer, inherits, sublevel)
+  local t = setmetatable({ _parent = self, _layer = layer or "ARTWORK", _sublayer = sublevel, _kind = "Texture", _gen = loadGen() }, instMT(Texture))
   regionName(t, name)
   table.insert(M.regions, t); return t
 end
