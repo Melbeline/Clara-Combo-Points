@@ -49,10 +49,12 @@ end
 ---
 -- function description
 function XToLevel.Messages:Print(message, style, color)
-    r, g, b = unpack(color or {style.r, style.g, style.b});
+    -- (Clara Combo Points: the default style before its colors are read; a message alone, as the slash commands give
+    -- one, made an error)
     if style == nil then
         style = self.printStyle.white
     end
+    local r, g, b = unpack(color or {style.r, style.g, style.b});
     DEFAULT_CHAT_FRAME:AddMessage(message, r, g, b, style.group, style.addToStart);
 end
 

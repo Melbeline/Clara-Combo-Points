@@ -303,14 +303,15 @@ function ns.RingButton(spec)
         end
     end
     -- Shown, on hover or hidden picked in the options.
+    -- (a button with neither, Clara's Biome one: no option of these to follow)
     local id = spec.addonButton and "MinimapAddonButtons" or spec.show
-    ns.OnToggle(function(key)
+    if id then ns.OnToggle(function(key)
         if not spec.active then return end
         if key == "show" .. id or key == "hover" .. id or key == "hide" .. id
             or (spec.addonButton and key == "minimapButtonPicks") then
             Show()
         end
-    end)
+    end) end
     return Show, Hide
 end
 
