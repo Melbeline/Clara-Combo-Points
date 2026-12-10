@@ -74,9 +74,15 @@ for i = 1, 88 do if b[i]:IsShown() then shown = shown + 1 end end
 check(shown == 10 and b[2]._tex == 5306 and b[2]._count == 12, "10 slots, slot 90 Silk Cloth x12: " .. shown)
 out("== the search lights the items found")
 ns.BankViewTabs[1]:GetScript("OnMouseUp")(ns.BankViewTabs[1])
+-- (the mock does not run ItemButtonMixin's code: what Clara hands the game's SetMatchesSearch, recorded)
+local matched = {}
+for i = 1, 2 do local was = b[i].SetMatchesSearch; b[i].SetMatchesSearch = function(self, v) matched[i] = v; if was then return was(self, v) end end end
 ns.BankViewSearch:SetText("wool")
 ns.BankViewRefresh()
-check(b[2]:GetAlpha() == 1 and b[1]:GetAlpha() < 1, "Wool Cloth lit, Linen Cloth dimmed")
+-- (as the game's search: the items not found darkened, ItemButton's own search overlay)
+check(b[2].lit == true and b[1].lit == false, "Wool Cloth lit, Linen Cloth darkened")
+-- (ItemButtonMixin:SetMatchesSearch(false) shows its ItemContextOverlay, black at 0.8, over an item not found)
+check(matched[1] == false and matched[2] == true, "(the game's search overlay over Linen Cloth only)")
 ns.BankViewSearch:SetText("")
 ns.BankViewRefresh()
 out("== the account bank")
@@ -88,7 +94,11 @@ out("== another character, never seen")
 ns.BankViewToggle("Lia Moon-Forever")
 shown = 0
 for i = 1, 88 do if b[i]:IsShown() then shown = shown + 1 end end
-check(shown == 0, "no slot shown")
+-- (a bank never seen: drawn empty, the bank's own slots as the newest bank seen has them, Elle's 28)
+local any = false
+for i = 1, 88 do any = any or (b[i]:IsShown() and b[i].link ~= nil) end
+check(shown == 28 and not any, "an empty bank drawn, its own 28 slots, no item: " .. shown)
+check(ns.BankViewSeen:GetText() == ns.L.BV_NEVER, "said never seen")
 local chars = ns.BankViewCharacters()
 check(chars[1] == "Elle Woods-Forever" and chars[2] == nil, "the list: only the characters whose bank was seen (Lia's never was)")
 ClaraCraftDB.chars["Zoe Starfall-Forever"] = { bags = {}, bank = {}, mail = {}, at = 1, class = "MAGE",

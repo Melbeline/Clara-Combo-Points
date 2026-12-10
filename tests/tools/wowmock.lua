@@ -2189,6 +2189,9 @@ M.TEMPLATES.PortraitFrameTemplate = function(f)
   f.TitleContainer.TitleText = f.TitleContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   f.TitleContainer.TitleText:SetPoint("TOP", 0, -5); f.TitleContainer.TitleText:SetPoint("LEFT"); f.TitleContainer.TitleText:SetPoint("RIGHT")
   f.CloseButton = CreateFrame("Button", nil, f, "UIPanelCloseButton"); f.CloseButton:SetPoint("TOPRIGHT", 1, 0)
+  -- (PortraitFrame.lua: TitledPanelMixin, its title in its TitleContainer's TitleText)
+  f.GetTitleText = function(self) return self.TitleContainer.TitleText end
+  f.SetTitle = function(self, t) self:GetTitleText():SetText(t) end
 end
 M.TEMPLATES.DefaultPanelTemplate = function(f)
   f.Bg = tex(f)
