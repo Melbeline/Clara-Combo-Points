@@ -48,7 +48,7 @@ for tag in pairs(callbacks) do
   if not (PLAYER[tag] or tag == "MENU_UNIT_SELF" or tag == "MENU_UNIT_FRIEND" or tag == "MENU_UNIT_BN_FRIEND" or tag == "MENU_UNIT_PARTY"
     or tag == "MENU_UNIT_RAID_PLAYER" or tag == "MENU_FCF_TAB" or tag == "MENU_PROFESSIONS_FILTER") then others[#others + 1] = tag end
 end
-check(#others == 0 and callbacks.MENU_UNIT_FRIEND ~= nil, "no other menu touched (the chat name's: Copy Chat Message; the group's: its loot line; another player's: Add Classic friend; the chat tab's; the professions filter) " .. table.concat(others, ","))
+check(#others == 0 and callbacks.MENU_UNIT_FRIEND ~= nil, "no other menu touched (the chat name's: Copy Chat Message; another player's: Add Classic friend; the chat tab's; the professions filter) " .. table.concat(others, ","))
 
 local GAME = { "Lola", "Target Marker Icon", "Set Focus", "Self Highlight", "Player vs. Player", "Loot Options",
   "Pass on Loot: No", "Instance Options", "Reset all instances", "Other Options", "Edit Mode", "Voice Chat", "Leave Party" }
