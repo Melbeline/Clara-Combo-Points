@@ -823,14 +823,14 @@ end
 -- the application.
 function XToLevel:OnSlashCommand(arg1)
 	if arg1 == "clear kills" then
-		XToLevel.Player:ClearKillList()
+		XToLevel.Player:ClearKills()
 		XToLevel.Player.killAverage = nil
 		XToLevel.Messages:Print("Player kill records cleared.")
 		XToLevel.Average:Update()
         XToLevel.LDB:BuildPattern();
 		XToLevel.LDB:Update()
 	elseif arg1 == "clear quests" then
-		XToLevel.Player:ClearQuestList()
+		XToLevel.Player:ClearQuests()
 		XToLevel.Player.questAverage = nil
 		XToLevel.Messages:Print("Player quests records cleared.")
 		XToLevel.Average:Update()
@@ -844,7 +844,7 @@ function XToLevel:OnSlashCommand(arg1)
         XToLevel.LDB:BuildPattern();
 		XToLevel.LDB:Update()
 	elseif arg1 == "clear bg" then
-		XToLevel.Player:ClearBattlegroundList()
+		XToLevel.Player:ClearBattlegrounds()
 		XToLevel.Player.bgAverage = nil
 		XToLevel.Player.bgObjAverage = nil
 		XToLevel.Messages:Print("Player battleground records cleared.")
