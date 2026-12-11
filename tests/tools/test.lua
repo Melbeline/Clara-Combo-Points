@@ -145,7 +145,11 @@ local okAll, errAll = pcall(function()
     tab:Click()
     for _, f in ipairs(M.frames) do
       if f._kind == "Button" and f:IsVisible() and inPanel(f) and f._scripts and f._scripts.OnClick then
-        local skip = f == panel.CloseButton or f.page
+        -- (the Improvements tab: its own tests, test156 and test226; its Close and Game buttons shut the window)
+        local inView = false
+        local q = f
+        while q do if q == panel.qolView or q == panel.qolTab then inView = true break end q = q:GetParent() end
+        local skip = f == panel.CloseButton or f.page or inView
         if not skip then f:Click(); clicked = clicked + 1 end
         if ColorPickerFrame:IsShown() then M.PickerCancel() end
       end

@@ -2641,22 +2641,60 @@ end
 
 -- the game's options panel (Esc > Options): addon pages registered as canvases
 M.settingsCategories = {}
+-- (the game's categories, SettingsCategoryMixin: their name, their parent, their subcategories in the order they were
+-- registered; its panel keeps each one's layout, SettingsPanel:GetLayout: a canvas's frame, a vertical one's rows)
+M.settingsLayouts = setmetatable({}, { __mode = "k" })
+M.settingsTop = {} -- (the categories of its list's first level, RegisterAddOnCategory)
+function M.CategoryLike(c, parent)
+  c.subcategories = c.subcategories or {}
+  c.parent = parent or c.parent
+  function c:GetID() return self.ID end
+  function c:GetName() return self.name end
+  function c:SetName(name) self.name = name end
+  function c:GetParentCategory() return self.parent end
+  function c:HasParentCategory() return self.parent ~= nil end
+  function c:GetSubcategories() return self.subcategories end
+  function c:HasSubcategories() return #self.subcategories > 0 end
+  function c:IsExpanded() return self.expanded end
+  function c:SetExpanded(on) self.expanded = on end
+  function c:GetCategorySet() return Settings.CategorySet and Settings.CategorySet.AddOns or 2 end
+  if parent then
+    M.CategoryLike(parent)
+    table.insert(parent.subcategories, c)
+  end
+  return c
+end
+function M.CanvasLayout(frame)
+  local anchors = {}
+  return { GetFrame = function() return frame end, GetLayoutType = function() return 2 end,
+    IsVerticalLayout = function() return false end, GetAnchorPoints = function() return anchors end,
+    AddAnchorPoint = function(_, p, x, y) table.insert(anchors, { p = p, x = x, y = y }) end }
+end
 Settings = {
   RegisterCanvasLayoutCategory = function(frame, name)
     assert(type(name) == "string" and frame, "canvas needs a frame and a name")
-    local category = { frame = frame, name = name, ID = #M.settingsCategories + 100 }
-    function category:GetID() return self.ID end
-    return category, { GetFrame = function() return frame end }
+    local category = M.CategoryLike({ frame = frame, name = name, ID = #M.settingsCategories + 100 })
+    local layout = M.CanvasLayout(frame)
+    M.settingsLayouts[category] = layout
+    return category, layout
   end,
-  RegisterAddOnCategory = function(category) table.insert(M.settingsCategories, category) end,
+  RegisterAddOnCategory = function(category)
+    table.insert(M.settingsCategories, category)
+    table.insert(M.settingsTop, category)
+  end,
   RegisterCanvasLayoutSubcategory = function(parent, frame, name)
     assert(parent and frame and type(name) == "string", "subcategory needs a parent, a frame and a name")
-    local category = { frame = frame, name = name, parent = parent, ID = #M.settingsCategories + 100 }
-    function category:GetID() return self.ID end
+    local category = M.CategoryLike({ frame = frame, name = name, ID = #M.settingsCategories + 100 }, parent)
     table.insert(M.settingsCategories, category)
-    return category
+    local layout = M.CanvasLayout(frame)
+    M.settingsLayouts[category] = layout
+    return category, layout
   end,
-  OpenToCategory = function(id) M.openedCategory = id end,
+  -- (C_SettingsUtil.OpenSettingsPanel: the panel's own OpenToCategory, SETTINGS_PANEL_OPEN; this mock does not show it)
+  OpenToCategory = function(id, scrollTo)
+    if SettingsPanel and SettingsPanel.OpenToCategory then return SettingsPanel:OpenToCategory(id, scrollTo) end
+    M.openedCategory = id
+  end,
 }
 function M.ShowSettingsPage(category)
   local f = category.frame
@@ -2717,14 +2755,20 @@ do
 end
 -- the game's options: vertical subcategories and settings it keeps (BuyEmAll's page)
 Settings.VarType = { Boolean = "boolean", Number = "number", String = "string" }
+function M.VerticalLayout(category)
+  local layout = { AddInitializer = function(_, init) table.insert(category.rows, init) end,
+    GetLayoutType = function() return 1 end, IsVerticalLayout = function() return true end,
+    GetInitializers = function() return category.rows end }
+  M.settingsLayouts[category] = layout
+  return layout
+end
 function Settings.RegisterVerticalLayoutSubcategory(parent, name)
-  local category = { name = name, parent = parent, ID = #M.settingsCategories + 200, settings = {}, rows = {} }
-  function category:GetID() return self.ID end
+  local category = M.CategoryLike({ name = name, ID = #M.settingsCategories + 200, settings = {}, rows = {} }, parent)
   M.subcategories = M.subcategories or {}
   M.subcategories[name] = category
   M.subcategoryList = M.subcategoryList or {}
   table.insert(M.subcategoryList, category)
-  return category, { AddInitializer = function(_, init) table.insert(category.rows, init) end }
+  return category, M.VerticalLayout(category)
 end
 -- the rows the game's helpers make (an initializer: its setting, its kind, whether it is on)
 local function Initializer(category, setting, kind, extra)
@@ -2797,10 +2841,10 @@ function Settings.GetSetting(variable) return M.settingsByVariable and M.setting
 function Settings.GetValue(variable) local s = Settings.GetSetting(variable); return s and s:GetValue() end
 function Settings.SetValue(variable, v) local s = Settings.GetSetting(variable); if s then s:SetValue(v) end end
 function Settings.RegisterVerticalLayoutCategory(name)
-  local category = { name = name, ID = #M.settingsCategories + 300, settings = {}, rows = {} }
-  function category:GetID() return self.ID end
-  function category:GetName() return self.name end
-  return category, { AddInitializer = function(_, init) table.insert(category.rows, init) end }
+  local category = M.CategoryLike({ name = name, ID = #M.settingsCategories + 300, settings = {}, rows = {} })
+  M.subcategoryList = M.subcategoryList or {}
+  table.insert(M.subcategoryList, category) -- (found by Settings.GetCategory)
+  return category, M.VerticalLayout(category)
 end
 function Settings.GetCategory(id)
   for _, c in ipairs(M.settingsCategories) do if c.ID == id or c.name == id then return c end end
@@ -3035,6 +3079,22 @@ SettingsPanel = CreateFrame("Frame", "SettingsPanel", UIParent)
 SettingsPanel:SetSize(665, 601); SettingsPanel:SetPoint("CENTER")
 SettingsPanel:Hide()
 function SettingsPanel:Close(skip) self._closedWithSkip = skip; self:Hide() end
+-- (SettingsPanelMixin: a category's layout, the categories of its list's first level, one by its name or id; the page
+-- it was asked to open, SETTINGS_PANEL_OPEN; the list of a vertical page repaired after a change)
+function SettingsPanel:GetLayout(category) return category and M.settingsLayouts[category] end
+function SettingsPanel:GetAllCategories() return M.settingsTop end
+function SettingsPanel:GetCategory(id) return Settings.GetCategory(id) end
+function SettingsPanel:OpenToCategory(id, scrollTo)
+  M.openedCategory, M.openedScrollTo = id, scrollTo
+  return Settings.GetCategory(id) ~= nil
+end
+function SettingsPanel:RepairDisplay() end
+function SettingsPanel:GetCurrentLayout() return nil end
+C_SettingsUtil = C_SettingsUtil or {}
+function C_SettingsUtil.OpenSettingsPanel(id, scrollTo)
+  if id ~= nil then return SettingsPanel:OpenToCategory(id, scrollTo) end
+  M.openedPanel = true
+end
 -- (its parts as the game builds them: the list of a page's settings, its header's title, its scroll box)
 SettingsPanel.Container = CreateFrame("Frame", nil, SettingsPanel)
 SettingsPanel.Container.SettingsList = CreateFrame("Frame", nil, SettingsPanel.Container)
