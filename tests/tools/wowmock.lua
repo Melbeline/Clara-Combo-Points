@@ -877,7 +877,12 @@ function Region:GetWidth() return M.Rect(self) and select(3, M.Rect(self)) or (s
 function Region:GetHeight() local r = { M.Rect(self) } return r[4] or (self._h or 0) end
 function Region:GetSize() return self:GetWidth(), self:GetHeight() end
 function Region:Show() self._shown = true end
-function Region:Hide() self._shown = false; if self._scripts and self._scripts.OnHide then self._scripts.OnHide(self) end end
+-- (as the game: OnHide only as a shown frame hides, not again for one already hidden)
+function Region:Hide()
+  local was = self._shown ~= false
+  self._shown = false
+  if was and self._scripts and self._scripts.OnHide then self._scripts.OnHide(self) end
+end
 function Region:SetShown(v) if v then self:Show() else self:Hide() end end
 function Region:IsShown() return self._shown ~= false end
 function Region:SetAlpha(a) self._alpha = a end
@@ -4949,6 +4954,245 @@ for _, c in pairs(classes) do
       end
     end
   end
+end
+
+-- WoW Forever's value APIs for unit frames (UnitDocumentation, CurveUtil, StringUtil, DurationUtil,
+-- UnitHealPredictionCalculator, as an addon's tainted code sees them): a secret in, a secret out, never readable.
+-- Units: S.units[token].health / healthMax / power / powerMax / powerType (else 1000 / 1000 / 0 / 0), the player's
+-- S.health, S.healthMax as before; S.incomingHeals[token] = amount; secret while S.secret.
+do
+  local realFormat = string.format
+  -- string.format with a secret argument: its text, secret (the game's: format allowed on secrets, the result one)
+  string.format = function(fmt, ...)
+    local n, t, any = select("#", ...), { ... }, issecretvalue(fmt)
+    for i = 1, n do if issecretvalue(t[i]) then any = true; t[i] = reveal(t[i]) end end
+    local out = realFormat(reveal(fmt), unpack(t, 1, n))
+    if any then return M.Secret(out) end
+    return out
+  end
+  format = string.format
+  local function anySecret(...) for i = 1, select("#", ...) do if issecretvalue((select(i, ...))) then return true end end return false end
+  local function out(secret, v) if secret then return M.Secret(v) end return v end
+
+  Enum.LuaCurveType = Enum.LuaCurveType or { Linear = 0, Step = 1, Cosine = 2, Cubic = 3 }
+  local function Lerp(a, b, f) return a + (b - a) * f end
+  local function Points(self) table.sort(self.points, function(x, y) return x[1] < y[1] end) return self.points end
+  local function Around(self, x)
+    local pts = Points(self)
+    if #pts == 0 then return nil end
+    if x <= pts[1][1] then return pts[1], pts[1], 0 end
+    if x >= pts[#pts][1] then return pts[#pts], pts[#pts], 0 end
+    for i = 2, #pts do
+      if x <= pts[i][1] then
+        local a, b = pts[i - 1], pts[i]
+        local f = (x - a[1]) / (b[1] - a[1])
+        if self.type == Enum.LuaCurveType.Step then f = 0 end
+        return a, b, f
+      end
+    end
+  end
+  local curveMT = {}
+  curveMT.__index = curveMT
+  function curveMT:SetType(t) self.type = t end
+  function curveMT:GetType() return self.type end
+  function curveMT:AddPoint(x, y) self.points[#self.points + 1] = { reveal(x), y } end
+  function curveMT:ClearPoints() self.points = {} end
+  function curveMT:GetPointCount() return #self.points end
+  function curveMT:HasSecretValues() return false end
+  function curveMT:Evaluate(x)
+    local secret = issecretvalue(x)
+    local a, b, f = Around(self, reveal(x))
+    if not a then return out(secret, 0) end
+    if self.color then
+      local c = CreateColor(Lerp(a[2].r, b[2].r, f), Lerp(a[2].g, b[2].g, f), Lerp(a[2].b, b[2].b, f), Lerp(a[2].a or 1, b[2].a or 1, f))
+      if secret then return M.SecretTable(c) end
+      return c
+    end
+    return out(secret, Lerp(a[2], b[2], f))
+  end
+  function curveMT:EvaluateUnpacked(x)
+    local c = self:Evaluate(x)
+    return c.r, c.g, c.b, c.a
+  end
+  C_CurveUtil = C_CurveUtil or {}
+  function C_CurveUtil.CreateCurve() return setmetatable({ points = {}, type = Enum.LuaCurveType.Linear }, curveMT) end
+  function C_CurveUtil.CreateColorCurve() return setmetatable({ points = {}, type = Enum.LuaCurveType.Linear, color = true }, curveMT) end
+  function C_CurveUtil.EvaluateColorFromBoolean(b, ifTrue, ifFalse)
+    if issecretvalue(b) then return M.SecretTable(reveal(b) and ifTrue or ifFalse) end
+    return b and ifTrue or ifFalse
+  end
+  function C_CurveUtil.EvaluateColorValueFromBoolean(b, ifTrue, ifFalse) return out(issecretvalue(b), reveal(b) and ifTrue or ifFalse) end
+  CurveConstants = CurveConstants or {}
+  CurveConstants.ZeroToOne = C_CurveUtil.CreateCurve(); CurveConstants.ZeroToOne:AddPoint(0, 0); CurveConstants.ZeroToOne:AddPoint(1, 1)
+  CurveConstants.ScaleTo100 = C_CurveUtil.CreateCurve(); CurveConstants.ScaleTo100:AddPoint(0, 0); CurveConstants.ScaleTo100:AddPoint(1, 100)
+  CurveConstants.Reverse = C_CurveUtil.CreateCurve(); CurveConstants.Reverse:AddPoint(0, 1); CurveConstants.Reverse:AddPoint(1, 0)
+  CurveConstants.ReverseTo100 = C_CurveUtil.CreateCurve(); CurveConstants.ReverseTo100:AddPoint(0, 100); CurveConstants.ReverseTo100:AddPoint(1, 0)
+
+  C_StringUtil = C_StringUtil or {}
+  function C_StringUtil.WrapString(infix, prefix, suffix)
+    local secret = anySecret(infix, prefix, suffix)
+    local i = reveal(infix)
+    if i == nil or i == "" then return out(secret, "") end
+    return out(secret, (reveal(prefix) or "") .. tostring(i) .. (reveal(suffix) or ""))
+  end
+  function C_StringUtil.TruncateWhenZero(n)
+    local v = reveal(n)
+    local text = (type(v) ~= "number" or math.floor(v) == 0) and "" or realFormat("%d", v)
+    return out(issecretvalue(n), text)
+  end
+  function C_StringUtil.RoundToNearestString(n) return out(issecretvalue(n), realFormat("%d", math.floor(reveal(n) + 0.5))) end
+  function C_StringUtil.FloorToNearestString(n) return out(issecretvalue(n), realFormat("%d", math.floor(reveal(n)))) end
+  local formatterMT = { __index = function(t, k)
+    if k == "Format" then return function(self, seconds) return out(issecretvalue(seconds), realFormat("%.1f", reveal(seconds) or 0)) end end
+    if type(k) == "string" and k:match("^Set") then return function(self, v) rawset(self, "_" .. k, v) end end
+    if type(k) == "string" and k:match("^Get") then return function(self) return rawget(self, "_Set" .. k:sub(4)) end end
+    return nil
+  end }
+  function C_StringUtil.CreateSecondsFormatter() return setmetatable({}, formatterMT) end
+  function C_StringUtil.CreateAbbreviatedNumberFormatter() return setmetatable({}, formatterMT) end
+  local function Abbrev(n)
+    local v = reveal(n)
+    if type(v) ~= "number" then return tostring(v) end
+    if v >= 1e6 then return realFormat("%.1fM", v / 1e6) end
+    if v >= 1e4 then return realFormat("%dK", math.floor(v / 1e3)) end
+    return realFormat("%d", v)
+  end
+  AbbreviateNumbers = function(n) return out(issecretvalue(n), Abbrev(n)) end
+  AbbreviateLargeNumbers = AbbreviateNumbers
+  BreakUpLargeNumbers = function(n)
+    local v = reveal(n)
+    local s = realFormat("%d", math.floor(tonumber(v) or 0))
+    local res = s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+    return out(issecretvalue(n), res)
+  end
+
+  C_DurationUtil = C_DurationUtil or {}
+  local durationMT = {}
+  durationMT.__index = durationMT
+  function durationMT:SetTimeFromStart(start, dur, rate) self.start, self.dur, self.rate = start, dur, rate or 1 end
+  function durationMT:SetTimeFromEnd(stop, dur, rate) self.start, self.dur, self.rate = stop - dur, dur, rate or 1 end
+  function durationMT:SetTimeSpan(a, b) self.start, self.dur = a, b - a end
+  function durationMT:Reset() self.start, self.dur = nil, nil end
+  durationMT.SetToDefaults = durationMT.Reset
+  function durationMT:IsZero() return not self.dur or self.dur == 0 end
+  function durationMT:HasSecretValues() return false end
+  function durationMT:GetTotalDuration() return self.dur or 0 end
+  function durationMT:GetStartTime() return self.start or 0 end
+  function durationMT:GetEndTime() return (self.start or 0) + (self.dur or 0) end
+  function durationMT:GetElapsedDuration() return math.max(0, GetTime() - (self.start or GetTime())) end
+  function durationMT:GetRemainingDuration() return math.max(0, self:GetEndTime() - GetTime()) end
+  function durationMT:Assign(o) self.start, self.dur, self.rate = o.start, o.dur, o.rate end
+  function C_DurationUtil.CreateDuration() return setmetatable({}, durationMT) end
+  local bindingMT = { __index = function(t, k)
+    if k == "UpdateFontString" then return function(self) end end
+    if k == "IsEnabled" then return function(self) return rawget(self, "_enabled") ~= false end end
+    if k == "Enable" then return function(self) rawset(self, "_enabled", true) end end
+    if k == "Disable" then return function(self) rawset(self, "_enabled", false) end end
+    if type(k) == "string" and k:match("^Set") then return function(self, v) rawset(self, "_" .. k, v) end end
+    if type(k) == "string" and k:match("^Get") then return function(self) return rawget(self, "_Set" .. k:sub(4)) end end
+    return nil
+  end }
+  function C_DurationUtil.CreateDurationTextBinding() return setmetatable({}, bindingMT) end
+
+  local function U(u) return S.units and S.units[u] end
+  local function HP(u)
+    if u == "player" then return S.health or 1000, S.healthMax or 1000 end
+    local x = U(u)
+    if x then return x.health or 1000, x.healthMax or 1000 end
+    if u == "target" and S.target then return S.target.health or 1000, S.target.healthMax or 1000 end
+    return 0, 0
+  end
+  local oldHealth, oldHealthMax, oldPower, oldPowerMax, oldPowerType = UnitHealth, UnitHealthMax, UnitPower, UnitPowerMax, UnitPowerType
+  function UnitHealth(u) if u == "player" then return oldHealth(u) end local h = HP(u) return out(S.secret, h) end
+  function UnitHealthMax(u) if u == "player" then return oldHealthMax(u) end local _, m = HP(u) return out(S.secret, m) end
+  function UnitHealthMissing(u) local h, m = HP(u) return out(S.secret, m - h) end
+  function UnitHealthPercent(u, usePredicted, curve)
+    local h, m = HP(u)
+    local f = m > 0 and h / m or 0
+    if curve then return out(S.secret, reveal(curve:Evaluate(f))) end
+    return out(S.secret, f)
+  end
+  function UnitPower(u, p)
+    local x = U(u)
+    if x then return out(S.secret, x.power or 0) end
+    return oldPower(u, p)
+  end
+  function UnitPowerMax(u, p)
+    local x = U(u)
+    if x then return out(S.secret, x.powerMax or 0) end
+    return oldPowerMax(u, p)
+  end
+  function UnitPowerType(u)
+    local x = U(u)
+    if x then return x.powerType or 0, nil end
+    return oldPowerType(u)
+  end
+  function UnitPowerMissing(u, p) return out(S.secret, (reveal(UnitPowerMax(u, p)) or 0) - (reveal(UnitPower(u, p)) or 0)) end
+  function UnitPowerPercent(u, p, usePredicted, curve)
+    local cur, max = reveal(UnitPower(u, p)) or 0, reveal(UnitPowerMax(u, p)) or 0
+    local f = max > 0 and cur / max or 0
+    if curve then return out(S.secret, reveal(curve:Evaluate(f))) end
+    return out(S.secret, f)
+  end
+  function UnitGetIncomingHeals(u, healer) return out(true, S.incomingHeals and S.incomingHeals[u] or 0) end
+  function UnitGetTotalAbsorbs(u) return out(true, 0) end
+  function UnitGetTotalHealAbsorbs(u) return out(true, 0) end
+  local calcMT = { __index = function(t, k)
+    if k == "GetIncomingHeals" then return function(self) local a = rawget(self, "_heals") or 0 return out(true, a), out(true, 0), out(true, a), false end end
+    if k == "GetDamageAbsorbs" or k == "GetHealAbsorbs" then return function(self) return out(true, 0), false end end
+    if k == "HasSecretValues" then return function() return true end end
+    if type(k) == "string" and (k:match("^Set") or k == "Reset" or k == "ResetPredictedValues") then return function() end end
+    if type(k) == "string" and k:match("^Get") then return function() return out(true, 0) end end
+    if type(k) == "string" and k:match("^Evaluate") then return function() return out(true, 0) end end
+    return nil
+  end }
+  function CreateUnitHealPredictionCalculator() return setmetatable({}, calcMT) end
+  function UnitGetDetailedHealPrediction(u, healer, calc) if calc then rawset(calc, "_heals", S.incomingHeals and S.incomingHeals[u] or 0) end end
+
+  -- the debuff types' display (Blizzard_FrameXMLUtil/AuraUtil.lua's DEBUFF_DISPLAY_INFO, its colors the client's)
+  AuraUtil = AuraUtil or {}
+  local debuffInfo
+  AuraUtil.GetDebuffDisplayInfoTable = function()
+    debuffInfo = debuffInfo or {
+      Magic = { color = DEBUFF_TYPE_MAGIC_COLOR, abbreviation = DEBUFF_SYMBOL_MAGIC, dispelIconAtlas = "RaidFrame-Icon-DebuffMagic" },
+      Curse = { color = DEBUFF_TYPE_CURSE_COLOR, abbreviation = DEBUFF_SYMBOL_CURSE, dispelIconAtlas = "RaidFrame-Icon-DebuffCurse" },
+      Disease = { color = DEBUFF_TYPE_DISEASE_COLOR, abbreviation = DEBUFF_SYMBOL_DISEASE, dispelIconAtlas = "RaidFrame-Icon-DebuffDisease" },
+      Poison = { color = DEBUFF_TYPE_POISON_COLOR, abbreviation = DEBUFF_SYMBOL_POISON, dispelIconAtlas = "RaidFrame-Icon-DebuffPoison" },
+      Bleed = { color = DEBUFF_TYPE_BLEED_COLOR, abbreviation = DEBUFF_SYMBOL_BLEED, dispelIconAtlas = "RaidFrame-Icon-DebuffBleed" },
+      None = { color = DEBUFF_TYPE_NONE_COLOR, abbreviation = "" },
+    }
+    return debuffInfo
+  end
+
+  -- the PvP icon's secret-safe setter (Blizzard_UnitFrame/Shared/UnitFrameUtil.lua, defined where C_PvP.GetHonorRewardInfo
+  -- is, as in Forever): its icon (Camelot's atlases) shown while the unit is flagged
+  UnitFrameUtil = UnitFrameUtil or {}
+  local PVP_ATLAS = { Horde = "UI-HUD-UnitFrame-SmallCircle-Horde", Alliance = "UI-HUD-UnitFrame-SmallCircle-Alliance", FFA = "UI-HUD-UnitFrame-Player-PVP-FFAIcon" }
+  function UnitFrameUtil.GetUnitPvPIndicatorDisplayInfo(unit)
+    local ffa = UnitIsPVPFreeForAll and UnitIsPVPFreeForAll(unit)
+    local faction = UnitFactionGroup and UnitFactionGroup(unit)
+    local flagged = UnitIsPVP and UnitIsPVP(unit)
+    local atlas = ffa and PVP_ATLAS.FFA or PVP_ATLAS[faction or ""]
+    return { showPvPIcon = (ffa or flagged) and atlas ~= nil or false, pvpIconAtlas = atlas, showPrestigePortrait = false, showPrestigeBadge = false }
+  end
+  function UnitFrameUtil.UpdateUnitPvPIndicator(elements, unit)
+    local icon = type(elements) == "table" and rawget(elements, "pvpIcon")
+    if type(icon) ~= "table" or not icon.SetShown then return end
+    local info = UnitFrameUtil.GetUnitPvPIndicatorDisplayInfo(unit)
+    if info.showPvPIcon then icon:SetAtlas(info.pvpIconAtlas, true) end
+    icon:SetShown(info.showPvPIcon)
+  end
+
+  C_PetInfo = C_PetInfo or {}
+  C_PetInfo.GetPetHappiness = C_PetInfo.GetPetHappiness or function() if S.pet then return S.pet.happiness or 3, 125, 1 end end
+  C_PetInfo.GetPetLoyalty = C_PetInfo.GetPetLoyalty or function() return S.pet and S.pet.loyalty or nil end
+  C_PetInfo.GetPetTrainingPoints = C_PetInfo.GetPetTrainingPoints or function() return 0, 0 end
+  C_PvP = C_PvP or {}
+  C_PvP.GetHonorRewardInfo = C_PvP.GetHonorRewardInfo or function() return nil end
+  C_UIFileAsset = C_UIFileAsset or {}
+  C_UIFileAsset.IsKnownFile = C_UIFileAsset.IsKnownFile or function(asset) return type(asset) == "number" or (type(asset) == "string" and asset ~= "") end
+  C_UIFileAsset.IsLooseFile = C_UIFileAsset.IsLooseFile or function(asset) return type(asset) == "string" and asset:lower():find("^interface\\addons") ~= nil end
+  C_UIFileAsset.GetFileID = C_UIFileAsset.GetFileID or function(asset) return type(asset) == "number" and asset or 1 end
 end
 
 function HideUIPanel(f) if f then f:Hide() end end
