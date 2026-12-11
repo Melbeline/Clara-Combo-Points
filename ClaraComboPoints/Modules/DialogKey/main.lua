@@ -25,6 +25,50 @@ local defaultPopupBlacklist = { -- If a popup dialog contains one of these strin
 
 local FrameType = ns.API.Enum.FrameType
 
+---------------------------------------------------------------------------
+-- (Clara Combo Points) Auctionator's purchase confirmation ("Paying 2g 29s 61c for one item": its Accept, the dialog
+-- of its Shopping tab's item list, AuctionatorBuyItemFrame.BuyDialog.Buy) taken by the key, like a popup's first
+-- button. On by default on the owner's own accounts (ICKSTU, WANJ and their WoW1: Clara's ns.OwnersAccount), off on
+-- the others'; a box in DialogKey's options (kept true or false once changed). The key pressed is the player's: the
+-- purchase is the button's own click (the game's rule for a bid). Auctionator's search box keeping the keyboard (the
+-- key would be typed into it): its focus dropped as the dialog shows.
+---------------------------------------------------------------------------
+function ns.AuctionatorBuyOn()
+    local db = DialogKey.db
+    local v = db and db.auctionatorBuy
+    if v == nil then return ClaraNS.OwnersAccount and ClaraNS.OwnersAccount() == true or false end
+    return v == true
+end
+function ns.SetAuctionatorBuy(on) DialogKey.db.auctionatorBuy = on and true or false end
+
+local function AuctionatorBuyDialog()
+    local f = _G.AuctionatorBuyItemFrame
+    local dialog = type(f) == "table" and f.BuyDialog
+    if type(dialog) == "table" and dialog.IsVisible and type(dialog.Buy) == "table" then return dialog end
+end
+ns.AuctionatorBuyDialog = AuctionatorBuyDialog -- (for the tests)
+
+local buyHooked
+local function HookAuctionatorBuy()
+    local dialog = AuctionatorBuyDialog()
+    if buyHooked or not dialog then return end
+    buyHooked = true
+    dialog:HookScript("OnShow", function(self)
+        if not ns.AuctionatorBuyOn() or InCombatLockdown() then return end
+        local focus = GetCurrentKeyBoardFocus()
+        if focus and focus.ClearFocus and focus.GetObjectType and focus:GetObjectType() == "EditBox" then
+            -- (only Auctionator's own box, in the auction house's window: never the chat's)
+            local p, n = focus, 0
+            while p and n < 30 do
+                if p == _G.AuctionHouseFrame or p == _G.AuctionatorShoppingFrame then focus:ClearFocus() break end
+                p = p.GetParent and p:GetParent() or nil
+                n = n + 1
+            end
+        end
+    end)
+end
+ns.HookAuctionatorBuy = HookAuctionatorBuy
+
 local function callFrameMethod(frame, method, ...)
     local functionRef = frame[method] or GetFrameMetatable().__index[method] or nop;
     local ok, result = pcall(functionRef, frame, ...);
@@ -81,6 +125,14 @@ function DialogKey:OnInitialize()
     GossipFrame.GreetingPanel.ScrollBox:RegisterCallback(ScrollBoxListMixin.Event.OnDataProviderReassigned, self.OnGossipDataProviderChange, self)
 
     ns:RegisterOptions()
+
+    -- (Clara Combo Points) Auctionator's purchase confirmation: its Accept by the key (made when the auction house opens)
+    self:RegisterAddonFrame(FrameType.Popup, function()
+        if not ns.AuctionatorBuyOn() then return nil end
+        local dialog = AuctionatorBuyDialog()
+        if dialog and dialog:IsVisible() then return dialog.Buy end
+    end)
+    self:RegisterEvent("AUCTION_HOUSE_SHOW", function() HookAuctionatorBuy(); C_Timer.After(0, HookAuctionatorBuy) end)
 
     _G.SLASH_DIALOGKEY1 = '/dialogkey'
     _G.SLASH_DIALOGKEY2 = '/dkey'
@@ -576,8 +628,9 @@ function DialogKey:HandleKey(key)
     if doAction then
         for frameType, _ in pairs(self.addonFrameRegistry) do
             if self:IsFrameTypeEnabled(frameType) then
-                hasAddonFrame = true
                 addonFrames[frameType] = self:GetFirstVisibleAddonFrame(frameType)
+                -- (Clara Combo Points: only a registered frame shown counts, never a registration alone: the key free otherwise)
+                if addonFrames[frameType] then hasAddonFrame = true end
             end
         end
     end
