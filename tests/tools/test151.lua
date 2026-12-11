@@ -1,9 +1,12 @@
 -- The mail recipients arranged by dragging (Modules/Mail): a name dragged, a copy of its button following the mouse,
 -- the list showing where it would go (the name there faint and lit, the others moved aside); dropped on the names:
--- the player's arrangement kept, Last sent becoming My order; dropped away or where it was: nothing changed; held below
--- the names: the list scrolls; the click of the release not taken as a click; Last sent: newest first again, the
--- arrangement kept; the name mailed last: always first in My order (top left), the others in the arrangement; By category: its blocks in that order; the box off: no
--- drag; My order and By category kept through a reload (Clean).
+-- the player's arrangement kept, the sort chosen kept (no My order any more); dropped away or where it was: nothing
+-- changed; held below the names: the list scrolls; the click of the release not taken as a click. The newest keeps the
+-- priority: a mail sent puts its name first, top left, and moves every other one place on, the names placed by hand
+-- too (never two names swapped: the user's Lia Moon / Clara Moon); a name mailed from another account's character
+-- (the sync) first too. By category: its blocks in that order; the box off: no drag; the arrangement kept through a
+-- reload (Clean); an earlier version's My order: its arrangement kept, the name mailed last first, sorted by Last
+-- sent; its Last sent with an arrangement: newest first, the arrangement dropped.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -78,7 +81,7 @@ local from = Start("Ana Sun")
 check(ghost and ghost:IsShown() and ghost:GetText() == "Ana Sun", "a copy of its button follows the mouse")
 check(Cell("Ana Sun"):GetAlpha() < 1, "at its place: faint")
 Move(1)
-check(Shown():sub(1, 26) == "Lia Moon,Ana Sun,Lola Elle", "over the first place: second, the name mailed last staying first (" .. Shown():sub(1, 30) .. ")")
+check(Shown():sub(1, 26) == "Ana Sun,Lia Moon,Lola Elle", "over the first place: first, the others moved one place on (" .. Shown():sub(1, 30) .. ")")
 check(Cell("Ana Sun"):GetAlpha() < 1, "where it would go: faint")
 check(Mail.db.sort == "last" and #Mail.db.order == 0, "nothing kept yet")
 Move(3)
@@ -90,7 +93,8 @@ out("== dropped")
 Drop(from)
 check(not ghost:IsShown(), "the copy gone")
 check(Shown():sub(1, 35) == "Lia Moon,Lola Elle,Bea Star,Ana Sun", "it stays there")
-check(Mail.db.sort == "custom" and Mail.db.order[4] == "ana sun", "kept: My order (" .. tostring(Mail.db.sort) .. ")")
+check(Mail.db.sort == "last" and Mail.db.order[4] == "ana sun", "kept, still sorted by Last sent (" .. tostring(Mail.db.sort) .. ")")
+check(L.MAIL_SORT_CUSTOM == nil, "no My order any more")
 check(Cell("Ana Sun"):GetAlpha() == 1, "no longer faint")
 local chosen = SendMailNameEditBox:GetText()
 Cell("Bea Star"):Click()
@@ -121,38 +125,76 @@ M.mouseDown = false; Mail.DragFollow(ghost, 0.01) -- (let go: seen by the copy)
 check(not ghost:IsShown(), "let go: the drag over")
 check(Mail.db.order[1] ~= "lia moon", "dropped further down: moved")
 
-out("== the sorts")
-Mail.db.sort = "last"; Mail.OnShow() -- (the mailbox opened again: at the top)
-local top = Shown():sub(1, 26)
-check(top == "Lia Moon,Lola Elle,Ana Sun", "Last sent: newest first again (" .. top .. ")")
-check(#Mail.db.order >= #NAMES, "the arrangement kept")
-Mail.db.sort = "custom"; Mail.Changed()
-check(Shown():sub(1, 18) == "Lia Moon,Lola Elle", "My order: the name mailed last first (moved down by hand all the same), then the arrangement (" .. Shown():sub(1, 30) .. ")")
-Mail.Record("Zed New"); Mail.Changed()
-check(Shown():sub(1, 17) == "Zed New,Lola Elle", "a name mailed since: first, the one before back in its place (" .. Shown():sub(1, 30) .. ")")
-Mail.Record("Bea Star"); Mail.Changed()
-local mine = Shown()
-check(mine:sub(1, 8) == "Bea Star" and mine:find("Zed New", 1, true) > 9, "a name already in the arrangement, mailed: first (" .. mine:sub(1, 30) .. ")")
-Mail.db.sort = "bycat"; Mail.Changed()
-local s = Shown()
-check(s:find("Ana Sun,Eve Rain", 1, true) or s:find("Eve Rain,Ana Sun", 1, true), "By category: its block")
-Mail.db.order = Mail.Moved(Mail.db.order, "ana sun", "eve rain", true); Mail.Changed()
-check(Shown():find("Eve Rain,Ana Sun", 1, true), "its names in the arrangement's order")
-
-out("== kept through a reload")
+out("== a mail sent: first, the others one place on")
 if not Mail.Clean then -- (a version without the saved data's check exposed)
   Mail.Clean = function(t) local saved = ClaraMailDB; ClaraMailDB = t; Mail.Init(); local c = Mail.db; ClaraMailDB = saved; Mail.Init(); return c end
 end
-for _, sort in ipairs({ "custom", "bycat" }) do
-  local c = Mail.Clean({ recipients = Mail.db.recipients, categories = Mail.db.categories, sort = sort, order = Mail.db.order })
-  check(c.sort == sort, sort .. " kept")
+Mail.db.sort = "last"; Mail.OnShow() -- (the mailbox opened again: at the top)
+local function Names(n)
+  local t = {}
+  for name in Shown():gmatch("[^,]+") do t[#t + 1] = name; if #t == n then break end end
+  return table.concat(t, ",")
 end
-local c = Mail.Clean({ recipients = Mail.db.recipients, order = { "ana sun", 12, "nobody", "ana sun", "lia moon" } })
-check(#c.order == 2 and c.order[1] == "ana sun" and c.order[2] == "lia moon", "the arrangement checked: unknown and twice out")
+local before = Names(6)
+check(#Mail.db.order >= #NAMES and Mail.db.order[1] ~= "lia moon", "the arrangement as dropped (" .. before .. ")")
+local third = before:match("^[^,]+,[^,]+,([^,]+)")
+local one, two = before:match("^([^,]+),([^,]+)")
+Mail.Record(third); Mail.Changed()
+check(Names(4) == third .. "," .. one .. "," .. two .. "," .. before:match("^[^,]+,[^,]+,[^,]+,([^,]+)"),
+  "the third mailed: first, the first two moved one place on, the fourth where it was (" .. Names(4) .. ")")
+check(Mail.db.sort == "last", "still Last sent")
+Mail.Record("Zed New"); Mail.Changed()
+check(Names(4) == "Zed New," .. third .. "," .. one .. "," .. two, "a new name mailed: first, every other one place on (" .. Names(4) .. ")")
+-- the user's case: Clara Moon first, Charlotte Moon, Lia Moon; a mail to Lia Moon: Lia, Clara, Charlotte (no swap)
+local recip = {}
+for i, n in ipairs({ "Clara Moon", "Charlotte Moon", "Lia Moon", "Lola Elle", "Xxjeanne Darkxx", "Satella Moon" }) do
+  recip[n:lower()] = { name = n, last = 500 - i, cats = {} }
+end
+local c = Mail.Clean({ recipients = recip, sort = "custom",
+  order = { "charlotte moon", "lia moon", "clara moon", "lola elle", "xxjeanne darkxx", "satella moon" } })
+check(c.sort == "last" and c.order[1] == "clara moon" and c.order[2] == "charlotte moon" and c.order[3] == "lia moon",
+  "an earlier My order: kept as it was shown, the name mailed last first, sorted by Last sent")
+check(type(c.orderAt) == "number" and c.orderAt == 499, "its time: the newest mail's")
+local saved = Mail.db
+Mail.db = c
+Mail.Record("Lia Moon")
+local o = Mail.Arrangement()
+check(table.concat(o, ",", 1, 4) == "lia moon,clara moon,charlotte moon,lola elle",
+  "a mail to Lia Moon: Lia Moon first, Clara Moon one place right, no swap (" .. table.concat(o, ",", 1, 4) .. ")")
+-- a mail from another account's character (the sync): its name first too, newest first
+c.recipients["satella moon"].last = c.orderAt + 10
+o = Mail.Arrangement()
+check(o[1] == "satella moon" and o[2] == "lia moon", "a name mailed from another account: first (" .. table.concat(o, ",", 1, 3) .. ")")
+Mail.Record("Lola Elle")
+o = Mail.Arrangement()
+check(table.concat(o, ",", 1, 3) == "lola elle,satella moon,lia moon", "then a mail here: first, the other account's second")
+Mail.db = saved
+local c2 = Mail.Clean({ recipients = recip, sort = "last", order = { "lia moon", "clara moon" } })
+check(#c2.order == 0 and c2.orderAt == nil, "an earlier Last sent with an arrangement: newest first, the arrangement dropped")
+
+out("== by category")
+Mail.db.sort = "bycat"; Mail.Changed()
+local s = Shown()
+check(s:find("Ana Sun,Eve Rain", 1, true) or s:find("Eve Rain,Ana Sun", 1, true), "By category: its block")
+Mail.Arrange(Mail.Moved(Mail.db.order, "ana sun", "eve rain", true)); Mail.Changed()
+check(Shown():find("Eve Rain,Ana Sun", 1, true), "its names in the arrangement's order")
+Mail.Record("Ana Sun"); Mail.Changed()
+check(Shown():find("Ana Sun,Eve Rain", 1, true), "a mail: first in its block too")
+
+out("== kept through a reload")
+for _, sort in ipairs({ "last", "bycat" }) do
+  local k = Mail.Clean({ recipients = Mail.db.recipients, categories = Mail.db.categories, sort = sort,
+    order = Mail.db.order, orderAt = Mail.db.orderAt })
+  check(k.sort == sort and #k.order == #Mail.db.order and k.orderAt == Mail.db.orderAt, sort .. ": the sort and the arrangement kept")
+end
+local k = Mail.Clean({ recipients = Mail.db.recipients, order = { "ana sun", 12, "nobody", "ana sun", "lia moon" }, orderAt = 5 })
+check(#k.order == 2 and k.order[1] == "ana sun" and k.order[2] == "lia moon", "the arrangement checked: unknown and twice out")
+local back = Mail.ReadExport(Mail.Export())
+check(back and #back.order == #Mail.db.order and back.orderAt == Mail.db.orderAt, "exported and imported: the arrangement kept")
 
 out("== the box off")
 Mail.db.fixed = true
-Mail.db.sort = "custom"; Mail.Changed()
+Mail.db.sort = "last"; Mail.Changed()
 order = table.concat(Mail.db.order, ",")
 from = Start(Cell(cells[1].entry.name).entry.name)
 check(not (ghost and ghost:IsShown()), "no drag")

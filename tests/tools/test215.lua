@@ -13,7 +13,7 @@ ClaraMailDB = {
   items = { [2589] = { cat = "c1", who = "bob" }, [2592] = { cat = "c1", who = "lia moon" } },
   own = { ["zed"] = true, ["lia moon"] = true },
   guids = { ["Player-1-0000AAAA"] = "zed" },
-  order = { "bob", "lia moon" },
+  order = { "bob", "lia moon" }, orderAt = 1, -- (an arrangement of this version: its time saved)
 }
 local ns = {}
 M.LoadAddon(ADDON_DIR, ns)
