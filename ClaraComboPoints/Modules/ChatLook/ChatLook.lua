@@ -42,6 +42,7 @@ local function OwnersAccount()
   return false
 end
 ns.ChatLookOwners = OwnersAccount -- (for the tests)
+ns.OwnersAccount = OwnersAccount -- (the other modules' defaults by account: DialogKey's Auctionator purchases)
 
 -- (the head: its default by account, a choice kept as true or false; the others on by default, kept false unticked)
 local function On(key)
