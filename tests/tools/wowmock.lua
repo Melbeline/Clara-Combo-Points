@@ -926,6 +926,9 @@ function ColorMixin:GenerateHexColor() return C_ColorUtil.GenerateTextColorCode(
 function ColorMixin:GenerateHexColorNoAlpha() return ("%.2X%.2X%.2X"):format(self:GetRGBAsBytes()) end
 function ColorMixin:GenerateHexColorMarkup() return "|c" .. self:GenerateHexColor() end
 function ColorMixin:WrapTextInColorCode(text) return C_ColorUtil.WrapTextInColor(text, self) end
+-- (Color.lua: the game's named colors from its database at run time, C_UIColor.GetColors; the flat panels' background,
+-- FlatPanelBackgroundTemplate, the options panel's: its value not in the game's code, this one for the tests only)
+PANEL_BACKGROUND_COLOR = CreateColor(.06, .07, .08, .85)
 C_ColorUtil = C_ColorUtil or {}
 local function byte01(v) v = math.floor((v or 1) * 255 + .5); return v < 0 and 0 or v > 255 and 255 or v end
 function C_ColorUtil.GenerateTextColorCode(c) return ("%02x%02x%02x%02x"):format(byte01(c.a), byte01(c.r), byte01(c.g), byte01(c.b)) end
@@ -1230,7 +1233,8 @@ function Frame:SetDontSavePosition() end
 function Frame:SetFrameLevel(l) self._level = l end
 function Frame:GetFrameLevel() return self._level or 1 end
 function Frame:SetFrameStrata(s) self._strata = s end
-function Frame:SetToplevel() end
+function Frame:SetToplevel(on) self._toplevel = on and true or nil end
+function Frame:IsToplevel() return self._toplevel == true end
 function Frame:EnableKeyboard(on) self._keyboard = on end
 function Frame:SetPropagateKeyboardInput(on)
   if M.Locked() then error("SetPropagateKeyboardInput in combat") end
@@ -2699,8 +2703,10 @@ Settings = {
 }
 function M.ShowSettingsPage(category)
   local f = category.frame
-  f:SetParent(SettingsPanel); f:SetAllPoints(SettingsPanel)
-  SettingsPanel:Show(); f:Show()
+  SettingsPanel:Show()
+  if SettingsPanel._current ~= category then SettingsPanel:ClearCurrentCategoryCanvas() end -- (the page shown before off)
+  f:SetParent(SettingsPanel); f:SetAllPoints(SettingsPanel); f:Show()
+  SettingsPanel._current = category -- (the page it shows now)
   if f.OnRefresh then f:OnRefresh() end
 end
 
@@ -3091,6 +3097,38 @@ function SettingsPanel:OpenToCategory(id, scrollTo)
 end
 function SettingsPanel:RepairDisplay() end
 function SettingsPanel:GetCurrentLayout() return nil end
+-- (Blizzard_SettingsPanel.xml/.lua: toplevel, HIGH; a page chosen: the canvas of the one shown before taken off
+-- (ClearCurrentCategoryCanvas: no parent, hidden), the new one's frame put in its canvas (DisplayLayout); shown: on its
+-- Game tab's first page again, forced (OnShow: SelectFirstCategory))
+SettingsPanel:SetFrameStrata("HIGH"); SettingsPanel:SetToplevel(true)
+M.gameFirstCategory = M.CategoryLike({ name = "Controls", ID = 1 })
+function M.gameFirstCategory:GetCategorySet() return Settings.CategorySet and Settings.CategorySet.Game or 1 end
+M.settingsLayouts[M.gameFirstCategory] = { GetLayoutType = function() return 1 end, IsVerticalLayout = function() return true end,
+  GetInitializers = function() return {} end }
+function SettingsPanel:GetCurrentCategory() return self._current end
+function SettingsPanel:ClearCurrentCategoryCanvas()
+  local layout = self._current and self:GetLayout(self._current)
+  if layout and layout:GetLayoutType() == 2 then
+    local f = layout:GetFrame()
+    f:SetParent(nil); f:ClearAllPoints(); f:Hide()
+  end
+end
+function SettingsPanel:DisplayLayout(layout)
+  if not layout then return end
+  if layout:GetLayoutType() == 2 then
+    local f, canvas = layout:GetFrame(), self.Container.SettingsCanvas
+    f:SetParent(canvas); f:ClearAllPoints(); f:SetAllPoints(canvas); f:Show()
+    if f.OnRefresh then pcall(f.OnRefresh, f) end
+  end
+end
+function SettingsPanel:SelectCategory(category, force)
+  if force or self._current ~= category then
+    self:ClearCurrentCategoryCanvas()
+    self._current = category
+    self:DisplayLayout(self:GetLayout(category))
+  end
+end
+SettingsPanel:SetScript("OnShow", function(self) self:SelectCategory(M.gameFirstCategory, true) end)
 C_SettingsUtil = C_SettingsUtil or {}
 function C_SettingsUtil.OpenSettingsPanel(id, scrollTo)
   if id ~= nil then return SettingsPanel:OpenToCategory(id, scrollTo) end
@@ -3098,6 +3136,7 @@ function C_SettingsUtil.OpenSettingsPanel(id, scrollTo)
 end
 -- (its parts as the game builds them: the list of a page's settings, its header's title, its scroll box)
 SettingsPanel.Container = CreateFrame("Frame", nil, SettingsPanel)
+SettingsPanel.Container.SettingsCanvas = CreateFrame("Frame", nil, SettingsPanel.Container)
 SettingsPanel.Container.SettingsList = CreateFrame("Frame", nil, SettingsPanel.Container)
 SettingsPanel.Container.SettingsList.Header = CreateFrame("Frame", nil, SettingsPanel.Container.SettingsList)
 SettingsPanel.Container.SettingsList.Header.Title = SettingsPanel.Container.SettingsList.Header:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")

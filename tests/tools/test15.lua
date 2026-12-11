@@ -399,8 +399,10 @@ check(sv.window.scale == nil, "default size: fits the screen again")
 findButton("Réinitialiser l'addon..."):Click()
 check(M.popup and M.popup.text:find("Tous tes réglages", 1, true), "reset asks first")
 M.PopupClick(2)
+local raised0 = panel._raised or 0
 findButton("Ouvrir les options (/cl)"):Click()
-check(not SettingsPanel:IsShown() and SettingsPanel._closedWithSkip == true and panel:IsShown(), "open the options: the game's options close, the window opens")
+check(SettingsPanel:IsShown() and panel:IsShown() and (panel._raised or 0) > raised0,
+  "open the options: the window opens in front, the game's options kept open (both open, a click brings one forward)")
 panel:Hide()
 M.ShowSettingsPage(cat)
 S.inCombat = true
