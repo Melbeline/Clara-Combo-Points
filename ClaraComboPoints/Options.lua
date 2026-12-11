@@ -92,8 +92,10 @@ local function HostSize(i)
   local size = select(i, host:GetSize())
   if type(size) == "number" and size > 0 then return size end
 end
-local function WinW() return host and HostSize(1) or ns.sv.window.w or PANEL_W end
-local function WinH() return host and HostSize(2) or ns.sv.window.h or PANEL_H end
+-- (on the Improvements tab, in its own window: the game's options panel's size, Clara's header above it: SettingsView.lua)
+local function Qol() return panel and panel.qolActive and not host and ns.QOL_W end
+local function WinW() return host and HostSize(1) or Qol() and ns.QOL_W or ns.sv.window.w or PANEL_W end
+local function WinH() return host and HostSize(2) or Qol() and ns.QOL_H or ns.sv.window.h or PANEL_H end
 local function CatW() return ns.sv.catalog.w or SIDE_W end
 local function CatH() return ns.sv.catalog.h or WinH() end
 local function OnRelabel(fn)
@@ -2518,6 +2520,16 @@ local function PlaceWindow()
     return
   end
   local w = ns.sv.window
+  panel.placedQol = Qol() and true or nil
+  if panel.placedQol and ns.QolPlace then -- (the Improvements tab: where the game's options panel opens)
+    local s, bottom = ns.QolPlace()
+    panel:SetScale(s)
+    panel:ClearAllPoints()
+    panel:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, bottom)
+    panel:Resize()
+    PlaceCatalog()
+    return
+  end
   local s = w.scale or AutoScale()
   panel:SetScale(s)
   panel:ClearAllPoints()
@@ -3532,189 +3544,6 @@ function ns.QolTabLabel() -- (on ns: Build is at its 60 upvalues)
     L.QOL_TAB)
 end
 
--- A module's words in Clara's window (its page there: name, line in the list, what it does, its switches; not its own
--- options pages), as a search key
-local function QolWords(m)
-  local K = m.key:upper()
-  local words = { m.name or "", L["QOL_NAV_" .. K] or "", L["QOL_NAVDESC_" .. K] or "", L["QOL_ABOUT_" .. K] or "" }
-  for _, sw in ipairs(ns.qolSwitches and ns.qolSwitches[m.key] or {}) do words[#words + 1] = L[sw.label] or sw.label or "" end
-  local text = table.concat(words, " "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|[TA].-|[ta]", "")
-  return " " .. ns:SearchKey(text) .. " "
-end
-
-function ns.BuildQolView(p, OnRefresh)
-  local mods = ns.QOL_MODULES or {}
-  local view = CreateFrame("Frame", nil, p)
-  view:SetPoint("TOPLEFT", 12, NAV_TOP)
-  view:SetPoint("BOTTOMRIGHT", -12, 40)
-  view:Hide()
-  -- over the list, a search: the modules whose words (in Clara's window) hold every word typed, as it is typed
-  local SEARCH_H = 28
-  local search = CreateFrame("EditBox", "ClaraComboPointsQolSearch", view, "SearchBoxTemplate")
-  search:SetSize(NAV_W - 16 - 8, 20)
-  search:SetPoint("TOPLEFT", 6, -2)
-  search:SetAutoFocus(false)
-  search:SetMaxLetters(40)
-  local list = Box(view)
-  list:SetPoint("TOPLEFT", 0, -SEARCH_H)
-  list:SetPoint("BOTTOMLEFT")
-  list:SetWidth(NAV_W - 16)
-  -- the list scrolls (the wheel, or its two arrows) while the window is shorter than it
-  local scroller = CreateFrame("ScrollFrame", nil, list)
-  scroller:SetPoint("TOPLEFT", 0, -2)
-  scroller:SetPoint("BOTTOMRIGHT", 0, 2)
-  local rows = CreateFrame("Frame", nil, scroller)
-  rows:SetSize(NAV_W - 16, #mods * NAV_ROW_H + 4)
-  scroller:SetScrollChild(rows)
-  local function Arrow(dir, delta)
-    local a = CreateFrame("Button", nil, list)
-    a:SetSize(18, 18)
-    a:SetFrameLevel(scroller:GetFrameLevel() + 10)
-    a:SetPoint(dir == "Up" and "TOPRIGHT" or "BOTTOMRIGHT", list, dir == "Up" and "TOPRIGHT" or "BOTTOMRIGHT", -3,
-      dir == "Up" and -3 or 3)
-    a:SetNormalTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. dir .. "Button-Up")
-    a:SetPushedTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. dir .. "Button-Down")
-    a:SetHighlightTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. dir .. "Button-Highlight", "ADD")
-    a:SetScript("OnClick", function() ClickSound(); scroller:Scroll(delta) end)
-    a:Hide()
-    return a
-  end
-  local up, down = Arrow("Up", 1), Arrow("Down", -1)
-  function scroller:Place(y)
-    local range = max(0, rows:GetHeight() - (self:GetHeight() or 0))
-    y = max(0, min(range, y))
-    self:SetVerticalScroll(y)
-    up:SetShown(y > 0)
-    down:SetShown(y < range - .5)
-  end
-  function scroller:Scroll(delta) self:Place(self:GetVerticalScroll() - delta * NAV_ROW_H) end
-  scroller:EnableMouseWheel(true)
-  scroller:SetScript("OnMouseWheel", scroller.Scroll)
-  scroller:SetScript("OnSizeChanged", function(self) self:Place(self:GetVerticalScroll()) end)
-
-  -- the module shown: the one shown last (sv.window.qol), else the first
-  local shown = 1
-  for i, m in ipairs(mods) do if m.key == ns.sv.window.qol then shown = i end end
-  local buttons, sheets, lays = {}, {}, {}
-  for i, m in ipairs(mods) do
-    local b = NavButton(rows, i, "QOL_NAV_" .. m.key:upper(), "QOL_NAVDESC_" .. m.key:upper(), function()
-      shown = i
-      ns.sv.window.qol = m.key -- (opened again on it)
-      p:Refresh()
-    end)
-    b.page = nil -- (not one of a class's pages)
-    if not L["QOL_NAV_" .. m.key:upper()] then b.name:SetText(m.name) end
-    b:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -2 - (i - 1) * NAV_ROW_H)
-    buttons[i] = b
-    -- its page: the module in a group box, the line on the boxes and Reload UI under it
-    local sheet = CreateFrame("Frame", nil, view)
-    sheet:SetPoint("TOPLEFT", view, "TOPLEFT", NAV_W - 16 + 14, 0)
-    sheet:SetPoint("BOTTOMRIGHT")
-    sheet:Hide()
-    local box = CreateFrame("Frame", nil, sheet, "BackdropTemplate")
-    box:SetPoint("TOPLEFT")
-    box:SetPoint("TOPRIGHT")
-    GroupLook(box)
-    local inner = CreateFrame("Frame", nil, sheet)
-    inner:SetFrameLevel(box:GetFrameLevel() + 4)
-    inner:SetPoint("TOPLEFT", box, "TOPLEFT", PAD, -PAD)
-    inner:SetPoint("TOPRIGHT", box, "TOPRIGHT", -PAD, -PAD)
-    inner:SetHeight(1)
-    local lay = ns.QolBlock(inner, m, {})
-    for _, child in ipairs(inner.GetChildren and { inner:GetChildren() } or {}) do -- (ClassicUI's look on its boxes and button)
-      if child.GetObjectType and child:GetObjectType() == "CheckButton" then ns:DressCheck(child) else ns:DressButton(child) end
-    end
-    local hint = Wrapped(sheet, Tr("QOL_HINT"), 100)
-    hint:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 4, -10)
-    hint:SetPoint("RIGHT", sheet, "RIGHT", -4, 0)
-    local reload = Button(sheet, Tr("RELOAD_UI"), 200, 24, function()
-      if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
-    end)
-    reload:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", -4, -10)
-    sheets[i] = sheet
-    lays[i] = function()
-      local width = (sheet:GetWidth() or 0) - 2 * PAD
-      if width <= 0 then width = COL_W end
-      local y = lay(-4, width)
-      inner:SetHeight(max(1, -y))
-      box:SetHeight(-y + 2 * PAD - 10)
-      local now = ns:QolState(m.key)
-      reload:SetShown(((now == "on") ~= ns:QolEnabled(m.key) and now ~= "standalone" and now ~= "unavailable")
-        or ns:QolTakesOver(m.key)) -- (its own addon runs this session: the built-in one from the next reload)
-    end
-  end
-  local function Lay()
-    if not view:IsShown() then return end
-    if lays[shown] then lays[shown]() end
-  end
-
-  -- The search: the modules found, one under the other in the list (none: said); the module shown not among them:
-  -- the first found shown
-  local none = list:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  none:SetPoint("TOPLEFT", 10, -10)
-  none:SetPoint("RIGHT", -8, 0)
-  none:SetJustifyH("LEFT")
-  none:SetWordWrap(true)
-  none:Hide()
-  local found = {} -- the modules listed, in order
-  local function Filter()
-    local key = ns:SearchKey(search:GetText() or "")
-    local n, kept = 0, false
-    wipe(found)
-    for i, m in ipairs(mods) do
-      local on = true
-      if key ~= "" then
-        local words = QolWords(m)
-        for word in key:gmatch("%S+") do
-          if not words:find(word, 1, true) then on = false break end
-        end
-      end
-      buttons[i]:SetShown(on)
-      if on then
-        buttons[i]:ClearAllPoints()
-        buttons[i]:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -2 - n * NAV_ROW_H)
-        n = n + 1
-        found[n] = i
-        if i == shown then kept = true end
-      end
-    end
-    rows:SetHeight(math.max(1, n) * NAV_ROW_H + 4)
-    none:SetText(L.QOL_SEARCH_NONE or "")
-    none:SetShown(n == 0)
-    scroller:Place(0)
-    if n > 0 and not kept then
-      shown = found[1]
-      ns.sv.window.qol = mods[shown].key
-      p:Refresh()
-    end
-  end
-  search:HookScript("OnTextChanged", Filter)
-  search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-  view.search, view.Filter = search, Filter -- (for the tests)
-  if ns.OnQolRefresh then ns:OnQolRefresh(Lay) end -- (a box or a switch clicked)
-  view:SetScript("OnSizeChanged", Lay)
-  OnRefresh(function()
-    view:SetShown(p.qolActive == true)
-    for i, b in ipairs(buttons) do
-      b:SetActive(i == shown)
-      sheets[i]:SetShown(i == shown)
-    end
-    if p.qolActive then
-      Lay()
-      scroller:Place(scroller:GetVerticalScroll())
-    end
-  end)
-  -- the module shown in the list's view (opened again on it, far down the list)
-  function view:ShowChosen()
-    local h = scroller:GetHeight() or 0
-    local at = shown
-    for n, i in ipairs(found) do if i == shown then at = n end end
-    if h > 0 then scroller:Place((at - 1) * NAV_ROW_H - h / 2 + NAV_ROW_H / 2) end
-  end
-  p.qolView = view
-  return view
-end
-
 local function Build()
   relabels = {}
   local p = CreateFrame("Frame", "ClaraComboPointsOptions", UIParent, "PortraitFrameTemplate")
@@ -3735,6 +3564,7 @@ local function Build()
   p:SetScript("OnDragStop", function(self)
     if ns.optionsHost then return end
     self:StopMovingOrSizing()
+    if self.placedQol then return end -- (the Improvements tab: where the game's options panel opens, each time)
     SaveWindowPlace()
   end)
   tinsert(UISpecialFrames, p:GetName()) -- Esc closes it
@@ -3785,10 +3615,15 @@ local function Build()
   -- after them, the Improvements tab: the modules built in (BuildQolView)
   local qolTab = Tab(p, ns.QolTabLabel, function()
     ns:EndTyping()
-    p.qolActive = true
     ns.sv.window.tab = "QOL" -- (opened again on it)
     specMenu:Hide()
     ClosePicker()
+    if ns.optionsHost then -- (in the game's options: in its own window, the game's panel shut)
+      ns:ShowOptions()
+      if HideUIPanel and SettingsPanel and SettingsPanel:IsShown() and not InCombatLockdown() then HideUIPanel(SettingsPanel) end
+      return
+    end
+    p.qolActive = true
     p:Refresh()
   end)
   qolTab:SetPoint("LEFT", tabs[#tabs], "RIGHT", 4, 0)
@@ -3798,6 +3633,11 @@ local function Build()
   qolTab:HookScript("OnEvent", KeepQol)
   tabs[#tabs + 1] = qolTab
   p.qolTab = qolTab
+  -- back on a class's tab (Clara Combo Points in the Improvements tab's list): this character's, else the one edited
+  function p.ShowClassTab(class)
+    class = class or editing or ns.homeClass
+    for _, t in ipairs(tabs) do if t.class == class then t:Click() return end end
+  end
   ns:DressWindow(p, { backing = false }) -- (Look.lua: ClassicUI's old window with ClassicUI, our dark background kept)
   -- all as wide as the widest if the row still fits; else each at its own width; if even that
   -- is too wide (a long language, a narrow window), all narrowed alike (the game's tab shortens
@@ -3970,9 +3810,18 @@ local function Build()
     if portrait then portrait:SetTexture(PortraitIcon(editing)) end
   end)
   OnRefresh(function()
-    local classTab = not p.qolActive -- (the Improvements tab has its own pages: BuildQolView)
+    local classTab = not p.qolActive -- (the Improvements tab has its own pages: BuildQolView, SettingsView.lua)
     nav:SetShown(classTab)
     body:SetShown(classTab)
+    local qol = p.qolActive and not ns.optionsHost
+    commands:SetShown(not qol)
+    opacity:SetShown(not qol and not ns.optionsHost)
+    opacityLabel:SetShown(not qol and not ns.optionsHost)
+    if p.grip then p.grip:SetShown(not qol and not ns.optionsHost) end
+    if p:IsShown() and not ns.optionsHost and (qol and true or nil) ~= p.placedQol then
+      p:SetAlpha(qol and 1 or ns.sv.window.alpha)
+      PlaceWindow() -- (its size and place: the game's panel's on the Improvements tab, the one kept on a class's)
+    end
     for i, content in ipairs(pages) do
       content:SetShown(classTab and i == page)
       content.back:SetShown(classTab and i == page)
@@ -4050,11 +3899,11 @@ local function Build()
   -- Opening the options shows the tab and page shown last (else this character's tab, its first page),
   -- with everything lit so colour changes are visible straight away.
   p:SetScript("OnShow", function(self)
-    PlaceWindow()
-    self:SetAlpha(ns.optionsHost and 1 or ns.sv.window.alpha)
     local tab = ns.sv.window.tab
-    self.qolActive = tab == "QOL" or nil -- (the Improvements tab: on the class of this character behind it)
-    editing = (not self.qolActive and tab) or ns.homeClass or "ROGUE"
+    self.qolActive = (tab == "QOL" and not ns.optionsHost) or nil -- (the Improvements tab: on the class of this character behind it)
+    PlaceWindow()
+    self:SetAlpha((ns.optionsHost or self.qolActive) and 1 or ns.sv.window.alpha)
+    editing = (tab ~= "QOL" and tab) or ns.homeClass or "ROGUE"
     if ns.sv.window.page and pages[ns.sv.window.page] then page = ns.sv.window.page end
     resetAll.armed = nil
     status:SetText("")
@@ -4062,9 +3911,6 @@ local function Build()
     ns:SetActiveProfile(editing)
     ns:SetOptionsOpen(true)
     if InCombatLockdown() then self:Refresh() else ns:SetPreview(true) end
-    if self.qolActive and C_Timer and C_Timer.After then -- (once the list has its height)
-      C_Timer.After(0, function() if self:IsShown() and self.qolActive then self.qolView:ShowChosen() end end)
-    end
   end)
   p:SetScript("OnHide", function()
     ns:EndTyping()
@@ -4108,6 +3954,11 @@ end
 
 -- The options (the portrait menu's More... > Options): the window
 function ns:OpenOptions() self:ShowOptions() end
+
+-- Back on a class's tab of the window (from the Improvements tab: its Clara Combo Points)
+function ns:ShowClassTab(class)
+  if panel and panel.ShowClassTab then panel.ShowClassTab(class) end
+end
 
 ---------------------------------------------------------------------------
 -- In the game's options too (Esc > Options > AddOns > Clara Combo Points > the bar): the same window,

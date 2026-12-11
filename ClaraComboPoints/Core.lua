@@ -1763,10 +1763,22 @@ local function CleanWindow(sv)
     PALADIN = true, WARRIOR = true, QOL = true }
   if not TABS[w.tab] then w.tab = nil end
   if not (Finite(w.page) and w.page >= 1 and w.page <= 10 and w.page == math.floor(w.page)) then w.page = nil end
-  if type(w.qol) ~= "string" or #w.qol > 40 then w.qol = nil end
+  w.qol = nil -- (the earlier Improvements tab's module shown: its pages now, qolPage)
+  -- the Improvements tab (SettingsView.lua): the page shown last (its name and its parents', in a line); the pages
+  -- opened or closed by hand in its list
+  if type(w.qolPage) ~= "string" or #w.qolPage > 400 then w.qolPage = nil end
+  if type(w.qolFold) == "table" then
+    local n = 0
+    for k, v in pairs(w.qolFold) do
+      n = n + 1
+      if type(k) ~= "string" or #k > 400 or type(v) ~= "boolean" or n > 300 then w.qolFold[k] = nil end
+    end
+  else
+    w.qolFold = nil
+  end
   for k in pairs(w) do
     if k ~= "left" and k ~= "top" and k ~= "scale" and k ~= "alpha" and k ~= "w" and k ~= "h" and k ~= "tab" and k ~= "page"
-      and k ~= "qol" then w[k] = nil end
+      and k ~= "qolPage" and k ~= "qolFold" then w[k] = nil end
   end
 end
 
