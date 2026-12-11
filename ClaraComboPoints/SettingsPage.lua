@@ -194,6 +194,8 @@ local function Build()
   Check("SP_NO_BLINK", ns.NoBlink, ns.SetNoBlink, "noBlink")
   -- A spell just learned not put on the action bars (GameFixes.lua)
   Check("SP_NO_SPELL_PUSH", ns.NoSpellPush, ns.SetNoSpellPush, "noSpellPush")
+  -- The game's Interact Key tutorial bubble not shown (GameFixes.lua)
+  Check("SP_NO_INTERACT_TIP", ns.NoInteractTip, ns.SetNoInteractTip, "noInteractTip")
   -- Character Models (Standard or High Definition) kept for each character (GameFixes.lua); shown when the game offers
   -- the choice
   Check("SP_MODELS_PER_CHAR", ns.ModelsPerChar, ns.SetModelsPerChar, "modelsPerChar", function() return ns.ModelsOffered() end)

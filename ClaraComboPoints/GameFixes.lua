@@ -107,6 +107,43 @@ function ns:SetNoSpellPush(on)
 end
 
 ---------------------------------------------------------------------------
+-- The game's Interact Key tutorial bubble ("Press <key> to Interact with nearby NPCs and objects, 0/2", Blizzard_Tutorials)
+-- never shown: the game shows it at each soft-targeted NPC or object until it has counted two interactions with the key
+-- (softTargetInteractionTutorialTotalInteractions), and its "no key assigned" one until interactKeyWarningTutorial is
+-- set. Ticked (by default): both counted as done at each login (after the fight if it is a reload in one); unticked:
+-- left as they are (the game's own)
+---------------------------------------------------------------------------
+local INTERACT_COUNT, INTERACT_DONE = "softTargetInteractionTutorialTotalInteractions", 2 -- (the tutorial's own count)
+local INTERACT_WARNED = "interactKeyWarningTutorial"
+
+function ns:NoInteractTip() return not self.sv or self.sv.noInteractTip ~= false end
+
+local interactWait
+local function QuietInteractTip()
+  local cvar = C_CVar
+  if not (cvar and cvar.GetCVar and cvar.SetCVar) then return end
+  if InCombatLockdown and InCombatLockdown() then -- (a reload in a fight: once it is over)
+    if not interactWait then
+      interactWait = CreateFrame("Frame")
+      interactWait:SetScript("OnEvent", function(self)
+        self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+        if ns:NoInteractTip() then QuietInteractTip() end
+      end)
+    end
+    interactWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+    return
+  end
+  local count = tonumber(cvar.GetCVar(INTERACT_COUNT))
+  if count and count < INTERACT_DONE then cvar.SetCVar(INTERACT_COUNT, tostring(INTERACT_DONE)) end
+  local warned = cvar.GetCVar(INTERACT_WARNED)
+  if warned ~= nil and warned ~= "1" then cvar.SetCVar(INTERACT_WARNED, "1") end
+end
+
+function ns:SetNoInteractTip(on)
+  if on then self.sv.noInteractTip = nil; QuietInteractTip() else self.sv.noInteractTip = false end
+end
+
+---------------------------------------------------------------------------
 -- Character Models (Escape > Options > System > Preset: Standard Definition or High Definition) kept for each
 -- character: the game keeps one choice for the whole account (C_GameRules), changed live, without a reload. The choice
 -- made on a character (the game's options, the barber shop, anywhere the game sets it) is remembered for it, by its
@@ -286,6 +323,7 @@ login:SetScript("OnEvent", function(self)
   self:UnregisterEvent("PLAYER_LOGIN")
   if ns:NoBlink() then SetBlink("0") end
   if ns:NoSpellPush() then SetPush("0") end
+  if ns:NoInteractTip() then QuietInteractTip() end
   ns:ApplyGameDefaults()
   ns:ApplyModels()
   HookPvpTimer()
