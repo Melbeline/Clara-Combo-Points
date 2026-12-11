@@ -97,13 +97,12 @@ local function Update()
   Layout()
 end
 
--- The options window (the game's options closed first, out of combat: they would cover it).
+-- The options window, in front (the game's options kept open: both open, a click brings one forward).
 local function OpenOptions()
   if ns.QolViewShows and ns:QolViewShows() then -- (this page in Clara's window, its Improvements tab: its class tab)
     ns:ShowClassTab()
     return
   end
-  if SettingsPanel and SettingsPanel:IsShown() and not InCombatLockdown() then SettingsPanel:Close(true) end
   ns:ShowOptions()
 end
 
