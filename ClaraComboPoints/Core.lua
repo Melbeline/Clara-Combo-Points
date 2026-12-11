@@ -1878,6 +1878,14 @@ local function InitDB()
   if sv.whoNames ~= false then sv.whoNames = nil end -- (on unless turned off: Who.lua)
   if sv.noBlink ~= false then sv.noBlink = nil end -- (on unless turned off: GameFixes.lua)
   if sv.noSpellPush ~= false then sv.noSpellPush = nil end -- (the same: new spells not put on the bars)
+  if sv.modelsPerChar ~= false then sv.modelsPerChar = nil end -- (Character Models kept per character: GameFixes.lua)
+  if type(sv.modelsChars) == "table" then -- (each character's, by its GUID: true Standard, false High Definition)
+    for who, v in pairs(sv.modelsChars) do
+      if type(who) ~= "string" or type(v) ~= "boolean" then sv.modelsChars[who] = nil end
+    end
+  else
+    sv.modelsChars = nil
+  end
   -- the game's options Clara sets once (GameFixes.lua): for the account, and each character's
   if type(sv.gameDefaults) ~= "number" then sv.gameDefaults = nil end
   -- the action bars', micro menu's and bags' scale (Modules/BarScale): 0.5 to 2, nil the game's
