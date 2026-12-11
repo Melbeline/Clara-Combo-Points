@@ -99,6 +99,10 @@ end
 
 -- The options window (the game's options closed first, out of combat: they would cover it).
 local function OpenOptions()
+  if ns.QolViewShows and ns:QolViewShows() then -- (this page in Clara's window, its Improvements tab: its class tab)
+    ns:ShowClassTab()
+    return
+  end
   if SettingsPanel and SettingsPanel:IsShown() and not InCombatLockdown() then SettingsPanel:Close(true) end
   ns:ShowOptions()
 end
