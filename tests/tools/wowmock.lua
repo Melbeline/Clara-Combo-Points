@@ -99,7 +99,18 @@ C_GameRules = { IsGameRuleActive = function(rule)
   if rule == 902 then return w == "RP" or w == "RPPvP" end
   if rule == 903 then return w == "PvP" or w == "RPPvP" end
   return false
-end, GetActiveGameMode = function() return 0 end }
+end, GetActiveGameMode = function() return 0 end,
+  -- Character Models (Options > System > Preset): one choice for the whole account, changed live (S.sd: true Standard
+  -- Definition; S.sdOffered false: the game offers no choice); M.sdSets: each change, { value, where }
+  IsSDHDToggleEnabled = function() return S.sdOffered ~= false end,
+  AccountHasSDEnabled = function() return S.sd ~= false end,
+  SetSDHDToggleValue = function(sd, where)
+    if type(sd) ~= "boolean" or type(where) ~= "number" then error("SetSDHDToggleValue: bad arguments", 2) end
+    S.sd = sd
+    M.sdSets = M.sdSets or {}
+    M.sdSets[#M.sdSets + 1] = { sd, where }
+  end }
+Enum.SdToggleUsageLocationUI = { BeforeLogin = 0, CharacterCreation = 1, BarberShop = 2, OptionsMenu = 3 }
 function UnitRace(u) return "Human", "Human" end
 function GetCurrentRegion() return 3 end
 -- Hardware events: a click, a key, a menu entry or a dialog's button the player uses (M.Press, M.Key, M.MenuPick,
