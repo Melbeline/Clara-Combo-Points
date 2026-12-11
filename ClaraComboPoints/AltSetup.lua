@@ -23,6 +23,8 @@ local EXPORT_PREFIX = "CCPA1:" -- (a class tab's profiles: CCP1, Profiles.lua)
 local MAX_IMPORT = 4194304 -- (the addons' settings with it: a long line)
 local KEEP_DEPTH = 4 -- an addon's settings kept when no deeper than this (5 levels of tables: under the export's 4,
                      -- 9 in all; an import reads 12 at most, Profiles.lua)
+local SETTINGS_MAX = 32768 -- an addon's settings kept when their text stays under this: settings take a few thousand
+                           -- letters, an addon's stored data far more (RestedXP's guides: 2 MB), never handed down
 -- Clara's modules' settings kept for each character (their SavedVariablesPerCharacter), whole
 local CHAR_TABLES = { "ClaraClassicUICharDB", "ClaraLFGForeverCharDB", "WT_IgnoredSpells", "WT_HideWeaponSkillSwitcher",
   "WT_PriceFaction" }
@@ -32,6 +34,30 @@ local NOT_SETTINGS = { "^last", "^cameraSaved", "Tracked", "^lastTransmog" }
 ---------------------------------------------------------------------------
 -- Saved data
 ---------------------------------------------------------------------------
+-- Whether an addon's settings stay under SETTINGS_MAX letters of keys and values (the count stops once past it: a huge
+-- table is never walked whole)
+local function Fits(v)
+  local left = SETTINGS_MAX
+  local function Walk(x, d)
+    if type(x) == "string" then
+      left = left - #x - 3
+    elseif type(x) ~= "table" then
+      left = left - 8
+    elseif d > 12 then
+      left = -1
+    else
+      left = left - 2
+      for k, value in pairs(x) do
+        Walk(k, d + 1)
+        Walk(value, d + 1)
+        if left < 0 then return end
+      end
+    end
+  end
+  Walk(v, 0)
+  return left >= 0
+end
+
 -- How many tables deep a value goes (nil past the limit)
 local function Depth(v, limit, d)
   d = d or 0
@@ -109,7 +135,7 @@ local function CleanProfile(p)
   if type(p.ace) == "table" then
     for name, a in pairs(p.ace) do
       if type(name) == "string" and type(a) == "table" and type(a.key) == "string" and type(a.data) == "table"
-        and Depth(a.data, KEEP_DEPTH + 1) then
+        and Fits(a.data) and Depth(a.data, KEEP_DEPTH + 1) then
         ace[name] = { key = a.key, mine = a.mine and true or nil, data = Copy(a.data) }
       end
     end
@@ -232,7 +258,7 @@ local function ReadAce()
       if type(keys) == "table" and type(profiles) == "table" then
         local key = rawget(keys, me)
         local data = type(key) == "string" and rawget(profiles, key)
-        if type(data) == "table" and Depth(data, KEEP_DEPTH + 1) then
+        if type(data) == "table" and Fits(data) and Depth(data, KEEP_DEPTH + 1) then
           out[name] = { key = key, mine = key == me or nil, data = Copy(data) }
         end
       end
