@@ -21,6 +21,7 @@ local ADDON, ns = ...
 if not ns:QolRuns("soloraidframe") then return end
 
 local events = CreateFrame("Frame")
+local wanted = not ns:QolRuns("luna") -- (armed: Luna's own raid frame does not show the player alone, Glue.lua)
 
 -- The handler's restricted code, at each of the manager's passes once armed
 local ARM = [[
@@ -58,7 +59,8 @@ local function Drive()
   driver:SetAttribute("x", type(x) == "number" and x or 2)
   -- Registered here, applied at once from this code: not armed yet, so its handler does nothing then
   RegisterStateDriver(driver, "arm", "go")
-  driver:SetAttribute("armed", true)
+  -- (Luna running: not armed until Luna says whether its own raid frame shows the player alone, Glue.lua)
+  driver:SetAttribute("armed", wanted)
   -- Its state set back by hand: the manager finds "go" again at its next pass and sets it itself (secure)
   driver:SetAttribute("state-arm", "wait")
 end
@@ -76,6 +78,18 @@ events:SetScript("OnEvent", function(self)
   if driver then self:UnregisterAllEvents() end
 end)
 if not driver then for _, e in ipairs(WAIT) do events:RegisterEvent(e) end end
+
+-- Luna's own raid frame showing the player alone (Glue.lua): this one steps aside (out of a fight; the game hides the
+-- party frame again at its next visibility update), and comes back when Luna's does not
+function ns.SoloRaidFrameArm(on)
+  wanted = on and true or false
+  if driver and not InCombatLockdown() then driver:SetAttribute("armed", wanted) end
+end
+local later = CreateFrame("Frame")
+later:RegisterEvent("PLAYER_REGEN_ENABLED")
+later:SetScript("OnEvent", function()
+  if driver and driver:GetAttribute("armed") ~= wanted then driver:SetAttribute("armed", wanted) end
+end)
 
 -- Where it stands, for /cl souris: the handler, the frame (shown, drawn, placed), the group, the Edit Mode option
 function ns:SoloRaidFrameReport()

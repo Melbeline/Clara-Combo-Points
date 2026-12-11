@@ -6,5 +6,5 @@
 -- takes DynamicCam's AceConsole, AceEvent, AceLocale and AceSerializer, and DialogKey's AceHook
 -- (each loaded once, for whichever of them runs).
 local _, ns = ...
-ns.AceModulesRun = ns:QolRuns("dynamiccam") or ns:QolRuns("dialogkey") or ns:QolRuns("xtolevel")
+ns.AceModulesRun = ns:QolRuns("dynamiccam") or ns:QolRuns("dialogkey") or ns:QolRuns("xtolevel") or ns:QolRuns("luna")
 ns.AceDBModulesRun = ns:QolRuns("dynamiccam") or ns:QolRuns("xtolevel")

@@ -66,10 +66,9 @@ local function Overlay(frame)
   return tex
 end
 
--- The frame's unit's threat status, nil while there is none to show; secret: false (the game's reading stands)
-local function Status(frame)
+-- A unit's threat status, nil while there is none to show; secret: false (the game's reading stands)
+local function Status(unit)
   if not Yes(IsInGroup()) then return nil end -- (alone: none, Solo Raid Frame's frame included)
-  local unit = frame.displayedUnit
   if type(unit) ~= "string" or issecret(unit) then return false end
   if unit:find("target$") then return nil end -- (the main tanks' and assists' targets: none, as ClassicAggroHighlight)
   local exists = UnitExists(unit)
@@ -83,7 +82,7 @@ end
 
 local function Update(frame)
   if not GroupFrame(frame) then return end
-  local status = Status(frame)
+  local status = Status(frame.displayedUnit)
   local tex = overlays[frame]
   if status == false then -- (secret: the game's own highlight, as it set it)
     if tex then tex:Hide() end
@@ -99,6 +98,21 @@ local function Update(frame)
   end
 end
 ns.AggroHighlightUpdate = Update -- (for the tests)
+
+-- Luna's party and raid frames (Glue.lua, when Luna runs): the same highlight on them, for the unit they show
+-- (no highlight of the game's there to hide; a hidden threat: none)
+function ns.AggroHighlightPaint(frame, unit)
+  if type(frame) ~= "table" or not frame.CreateTexture then return end
+  local status = Status(unit)
+  local tex = overlays[frame]
+  if status then
+    tex = tex or Overlay(frame)
+    tex:SetVertexColor(Color(status))
+    tex:Show()
+  elseif tex then
+    tex:Hide()
+  end
+end
 ns.AggroHighlightOverlay = function(frame) return overlays[frame] end
 
 if type(CompactUnitFrame_UpdateAggroHighlight) == "function" then
@@ -110,7 +124,7 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("GROUP_ROSTER_UPDATE")
 events:RegisterEvent("GROUP_LEFT")
 events:SetScript("OnEvent", function()
-  for frame in pairs(overlays) do Update(frame) end
+  for frame in pairs(overlays) do Update(frame) end -- (Luna's frames: Glue.lua's own events)
 end)
 
 -- For the report (/cl souris): the frames that have Clara's highlight, those showing it

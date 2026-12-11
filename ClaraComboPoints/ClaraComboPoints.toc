@@ -5,10 +5,10 @@
 ## Notes-deDE: Clara Combo Points (Combopunkte, Energie, Wut, Mana und Gesundheit mit Buff-/Debuff-Symbolen, für alle Klassen) und eingebaute Funktionen anderer Addons (WoW Forever). /clara oder /cl
 ## Author: Melbeline
 ## Version: 1.7.0
-## SavedVariables: ClaraComboPointsDB, ClaraLeaPlusDB, ClaraWSTDB, ClaraDynamicCamDB, ClaraDialogKeyDB, ClaraXToLevelDB, ClaraMinimapDrawerDB, ClaraMailDB, ClaraTullaRangeDB, ClaraTooltipAnchorDB, ClaraIdTipDB, ClaraCraftDB, ClaraSyncDB, ClaraSyncIncoming, ClaraMoneyDB, ClaraLFGForeverDB, ClaraPricesDB, ClaraPriceHistoryDB, ClaraWaterShieldDB
+## SavedVariables: ClaraComboPointsDB, ClaraLeaPlusDB, ClaraWSTDB, ClaraDynamicCamDB, ClaraDialogKeyDB, ClaraXToLevelDB, ClaraMinimapDrawerDB, ClaraMailDB, ClaraTullaRangeDB, ClaraTooltipAnchorDB, ClaraIdTipDB, ClaraCraftDB, ClaraSyncDB, ClaraSyncIncoming, ClaraMoneyDB, ClaraLFGForeverDB, ClaraPricesDB, ClaraPriceHistoryDB, ClaraWaterShieldDB, ClaraLunaDB
 ## SavedVariablesPerCharacter: ClaraLFGForeverCharDB, ClaraChatHistoryDB
 ## LoadSavedVariablesFirst: true
-## OptionalDeps: Leatrix_Plus, TipTac, Cheese, WeaponSwingTimer, BuyEmAllClassic, DynamicCam, DialogKey_Numy, XToLevel, MinimapDrawer, tullaRange, idTip, SoloRaidFrameNV, ClassicAggroHighlight, LFGForever, Auctionator, ReverseEngineering, ElvUI, EasyFrames, Glass, WaterShieldTracker
+## OptionalDeps: Leatrix_Plus, TipTac, Cheese, WeaponSwingTimer, BuyEmAllClassic, DynamicCam, DialogKey_Numy, XToLevel, MinimapDrawer, tullaRange, idTip, SoloRaidFrameNV, ClassicAggroHighlight, LFGForever, Auctionator, ReverseEngineering, ElvUI, EasyFrames, Glass, WaterShieldTracker, LunaUnitFrames
 ## Category: UI
 ## IconTexture: Interface\Icons\Ability_Rogue_Eviscerate
 
@@ -193,6 +193,46 @@ Modules\TooltipTarget\TooltipTarget.lua
 Modules\WaterShieldTracker\WaterShieldTracker.lua
 Modules\SoloRaidFrame\SoloRaidFrame.lua
 Modules\AggroHighlight\AggroHighlight.lua
+Modules\Luna\Bootstrap.lua
+Modules\Luna\Libs\LibSharedMedia-3.0.lua
+Modules\Luna\Media.lua
+Modules\Luna\oUF\init.lua
+Modules\Luna\oUF\enums.lua
+Modules\Luna\oUF\private.lua
+Modules\Luna\oUF\ouf.lua
+Modules\Luna\oUF\events.lua
+Modules\Luna\oUF\factory.lua
+Modules\Luna\oUF\blizzard.lua
+Modules\Luna\oUF\units.lua
+Modules\Luna\oUF\colors.lua
+Modules\Luna\oUF\elements\additionalpower.lua
+Modules\Luna\oUF\elements\castbar.lua
+Modules\Luna\oUF\elements\happiness.lua
+Modules\Luna\oUF\elements\health.lua
+Modules\Luna\oUF\elements\leaderindicator.lua
+Modules\Luna\oUF\elements\masterlooterindicator.lua
+Modules\Luna\oUF\elements\power.lua
+Modules\Luna\oUF\elements\pvpindicator.lua
+Modules\Luna\oUF\elements\raidroleindicator.lua
+Modules\Luna\oUF\elements\raidtargetindicator.lua
+Modules\Luna\oUF\elements\range.lua
+Modules\Luna\oUF\elements\readycheckindicator.lua
+Modules\Luna\oUF\elements\resurrectindicator.lua
+Modules\Luna\oUF\elements\totems.lua
+Modules\Luna\Tags.lua
+Modules\Luna\oUF\finalize.lua
+Modules\Luna\Plugins\Bars.lua
+Modules\Luna\Plugins\Indicators.lua
+Modules\Luna\Plugins\Auras.lua
+Modules\Luna\Locales\enUS.lua
+Modules\Luna\Locales\deDE.lua
+Modules\Luna\Options.lua
+Modules\Luna\Overrides.lua
+Modules\Luna\Defaults.lua
+Modules\Luna\Movers.lua
+Modules\Luna\Layout.lua
+Modules\Luna\LunaUnitFrames.lua
+Modules\Luna\Glue.lua
 Modules\EnemyCasts\EnemyCasts.lua
 Modules\LFGForever\Bootstrap.lua
 Modules\LFGForever\Locale_Clara.lua

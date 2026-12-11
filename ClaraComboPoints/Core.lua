@@ -1927,9 +1927,13 @@ local function InitDB()
       sv[key] = nil
     end
   end
-  -- the interface improvements turned off (QoL.lua): only "false" is kept
+  -- the interface improvements turned off (QoL.lua): only "false" is kept, and "true" for one off by default
   if type(sv.qol) == "table" then
-    for key, v in pairs(sv.qol) do if v ~= false or type(key) ~= "string" then sv.qol[key] = nil end end
+    local offByDefault = {}
+    for _, m in ipairs(ns.QOL_MODULES or {}) do if m.default then offByDefault[m.key] = true end end
+    for key, v in pairs(sv.qol) do
+      if type(key) ~= "string" or not (v == false or (v == true and offByDefault[key])) then sv.qol[key] = nil end
+    end
     if next(sv.qol) == nil then sv.qol = nil end
   else
     sv.qol = nil

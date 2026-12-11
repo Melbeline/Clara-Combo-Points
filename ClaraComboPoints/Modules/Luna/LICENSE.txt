@@ -1,0 +1,20 @@
+Luna Unit Frames 4.330, by Aviana (https://github.com/Aviana/LunaUnitFrames), under the WTFPL
+(its .toc: "## X-License: WTFPL (http://www.wtfpl.net/about/)"), rewritten here for WoW Forever as a module of
+Clara Combo Points.
+
+            DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
+                    Version 2, December 2004
+
+ Copyright (C) 2004 Sam Hocevar <sam@hocevar.net>
+
+ Everyone is permitted to copy and distribute verbatim or modified
+ copies of this license document, and changing it is allowed as long
+ as the name is changed.
+
+            DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
+   TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
+
+  0. You just DO WHAT THE FUCK YOU WANT TO.
+
+oUF (Modules/Luna/oUF, its LICENSE.txt) and LibSharedMedia-3.0 (Modules/Luna/Libs, LGPL v2.1, its header) keep
+their own licenses.
