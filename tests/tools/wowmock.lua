@@ -2561,7 +2561,8 @@ end
 M.TEMPLATES.AutoCompleteEditBoxTemplate = function(e) end
 -- (the game's insecure action button: the same OnClick as the secure one, SecureActionButton_OnClick, but not protected)
 M.TEMPLATES.InsecureActionButtonTemplate = function(b) M.TEMPLATES.SecureActionButtonTemplate(b); b._secure = nil end
-M.TEMPLATES.SecureUnitButtonTemplate = function(b) end
+-- (SecureTemplates.xml: its OnClick SecureUnitButton_OnClick, the same attributes' action as a secure action button's)
+M.TEMPLATES.SecureUnitButtonTemplate = function(b) M.TEMPLATES.SecureActionButtonTemplate(b) end
 M.TEMPLATES.PortraitFrameTemplateNoCloseButton = function(f)
   M.TEMPLATES.PortraitFrameTemplate(f)
   f.CloseButton:Hide(); f.CloseButton = nil
@@ -4421,6 +4422,13 @@ do
   M.mixinCalls = {}
   -- (what a mixin's OnLoad does that a test may read: the chat frames' font)
   M.mixinOnLoad = { ChatFrameMixin = function(f) f:SetFontObject(ChatFontNormal) end,
+    -- (PartyFrame.lua:20: its pool of member frames, made by its OnLoad; none acquired here, the game's layout not run)
+    PartyFrameMixin = function(f)
+      if rawget(f, "PartyMemberFramePool") == nil then
+        f.PartyMemberFramePool = { EnumerateActive = function() return function() end end, ReleaseAll = function() end,
+          GetNumActive = function() return 0 end }
+      end
+    end,
     -- (TabSystemOwner.lua: a tab owner's tracker, made by its OnLoad, FriendsTabHeader's as the others)
     TabSystemOwnerMixin = function(f) if rawget(f, "internalTabTracker") == nil then TabSystemOwnerMixin.OnLoad(f) end end,
     -- (NineSlicePanelMixin:OnLoad: its layout, its own layoutType or its parent's, lays its border pieces)
@@ -5190,9 +5198,331 @@ do
   C_PvP = C_PvP or {}
   C_PvP.GetHonorRewardInfo = C_PvP.GetHonorRewardInfo or function() return nil end
   C_UIFileAsset = C_UIFileAsset or {}
-  C_UIFileAsset.IsKnownFile = C_UIFileAsset.IsKnownFile or function(asset) return type(asset) == "number" or (type(asset) == "string" and asset ~= "") end
+  -- (a file the client knows: the game's own, or an addon's file there on disk as it started; the addon's folder here
+  -- is ADDON_DIR, another addon's files unknown)
+  C_UIFileAsset.IsKnownFile = function(asset)
+    if type(asset) == "number" then return asset > 0 end
+    if type(asset) ~= "string" or asset == "" then return false end
+    local path = asset:gsub("/", "\\")
+    local lower = path:lower()
+    if not lower:find("^interface\\addons\\") then return true end
+    local addon, rest = path:match("^[^\\]+\\[^\\]+\\([^\\]+)\\(.+)$")
+    local dir = rawget(_G, "ADDON_DIR")
+    if not (addon and rest and dir) then return false end
+    local mine = dir:gsub("[/\\]+$", ""):match("([^/\\]+)$")
+    if not mine or mine:lower() ~= addon:lower() then return false end
+    local f = io.open(dir .. "/" .. rest:gsub("\\", "/"), "rb")
+    if f then f:close() return true end
+    return false
+  end
   C_UIFileAsset.IsLooseFile = C_UIFileAsset.IsLooseFile or function(asset) return type(asset) == "string" and asset:lower():find("^interface\\addons") ~= nil end
   C_UIFileAsset.GetFileID = C_UIFileAsset.GetFileID or function(asset) return type(asset) == "number" and asset or 1 end
+end
+
+-- Attributes, as the game sets them: each set runs the frame's OnAttributeChanged (name, value), an addon's or the game's
+do
+  local set = classes.Frame.SetAttribute -- (the guarded one: refused on a protected frame in a fight)
+  local function raw(self, k, v) self._attrs = self._attrs or {}; self._attrs[k] = v end
+  M.RawSetAttribute = raw
+  local function changed(self, k, v)
+    local s = self._scripts and self._scripts.OnAttributeChanged
+    if s then s(self, k, v) end
+  end
+  function classes.Frame:SetAttribute(k, v)
+    if M.Locked() and (self._secure or self._protected) and not M.secureCode then
+      M.Block("SetAttribute on " .. tostring(self._name or self._kind))
+      return
+    end
+    raw(self, k, v)
+    changed(self, k, v)
+  end
+  M.SecureSetAttribute = function(f, k, v) raw(f, k, v) changed(f, k, v) end
+  -- (the game's own secure code: never refused in a fight; M.Locked false while it runs)
+  local locked = M.Locked
+  function M.Locked() if M.secureCode then return false end return locked() end
+  function M.Secure(fn, ...)
+    local old = M.secureCode
+    M.secureCode = true
+    local r = { pcall(fn, ...) }
+    M.secureCode = old
+    if not r[1] then error(r[2], 0) end
+    return unpack(r, 2, table.maxn(r))
+  end
+end
+
+-- The restricted environment of secure snippets (RestrictedEnvironment.lua, RestrictedFrames.lua): a snippet gets frame
+-- handles, never the frames; the few functions the game gives it; its own globals kept in its frame's environment
+do
+  local HANDLE, FRAME = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+  local Handle
+  local function wrap(v) if type(v) == "table" and rawget(v, "_kind") then return Handle(v) end return v end
+  local function unwrap(v) return FRAME[v] or v end
+  local function unwrapAll(...)
+    local t = { ... }
+    for i = 1, select("#", ...) do t[i] = unwrap(t[i]) end
+    return unpack(t, 1, select("#", ...))
+  end
+  local METHODS = {
+    GetParent = function(f) return wrap(f:GetParent()) end,
+    GetChildren = function(f)
+      local out = {}
+      for _, k in ipairs({ f:GetChildren() }) do out[#out + 1] = Handle(k) end
+      return unpack(out)
+    end,
+    GetChildList = function(f, t) for _, k in ipairs({ f:GetChildren() }) do t[#t + 1] = Handle(k) end return t end,
+    GetFrameRef = function(f, name) return wrap(f:GetAttribute("frameref-" .. name)) end,
+    GetAttribute = function(f, k) return wrap(f:GetAttribute(k)) end,
+    SetAttribute = function(f, k, v) M.SecureSetAttribute(f, k, unwrap(v)) end,
+    Run = function(f, body, ...) return M.RunSnippet(f, f, body, ...) end,
+    RunAttribute = function(f, name, ...) return M.RunSnippet(f, f, f:GetAttribute(name), ...) end,
+    CallMethod = function(f, name, ...) local fn = f[name] if type(fn) == "function" then fn(f, unwrapAll(...)) end end,
+    IsProtected = function(f) return f._protected == true or f._secure == true end,
+  }
+  function Handle(f)
+    local h = HANDLE[f]
+    if h then return h end
+    h = setmetatable({}, { __index = function(_, k)
+      local m = METHODS[k]
+      if m then return function(_, ...) return m(f, ...) end end
+      local v = f[k]
+      if type(v) == "function" then return function(_, ...) return wrap(v(f, unwrapAll(...))) end end
+      return nil
+    end })
+    HANDLE[f], FRAME[h] = h, f
+    return h
+  end
+  M.FrameHandle = Handle
+  -- (RestrictedEnvironment.lua's RESTRICTED_FUNCTIONS_SCOPE and ENV, RestrictedExecution.lua's table functions: only these)
+  local SAFE = { math = math, string = string, select = select, tonumber = tonumber, tostring = tostring, rawtype = type,
+    format = string.format, gmatch = string.gmatch, gsub = string.gsub, strbyte = string.byte, strchar = string.char,
+    strfind = string.find, strlen = string.len, strlower = string.lower, strmatch = string.match, strrep = string.rep,
+    strrev = string.reverse, strsub = string.sub, strupper = string.upper, abs = math.abs, ceil = math.ceil,
+    floor = math.floor, max = math.max, min = math.min, mod = math.fmod, random = math.random,
+    newtable = function(...) return { ... } end, pairs = pairs, ipairs = ipairs, next = next, unpack = unpack,
+    wipe = function(t) for k in pairs(t) do t[k] = nil end return t end, tinsert = table.insert, tremove = table.remove,
+    type = function(v) if FRAME[v] then return "userdata" end return type(v) end,
+    table = { maxn = table.maxn, insert = table.insert, remove = table.remove, sort = table.sort, concat = table.concat,
+      wipe = function(t) for k in pairs(t) do t[k] = nil end return t end, new = function(...) return { ... } end },
+    PlayerInCombat = function() return S.inCombat == true end,
+    PlayerInGroup = function() return (IsInRaid() and "raid") or (IsInGroup() and "party") or nil end,
+    UnitHasVehicleUI = function() return false end,
+    print = function(...) return print(...) end,
+  }
+  for _, n in ipairs({ "strsplit", "strjoin", "strtrim", "strconcat", "SecureCmdOptionParse", "GetShapeshiftForm",
+    "IsStealthed", "UnitExists", "UnitIsDead", "UnitIsGhost", "UnitPlayerOrPetInParty", "UnitPlayerOrPetInRaid",
+    "IsAltKeyDown", "IsControlKeyDown", "IsShiftKeyDown", "IsModifierKeyDown", "IsModifiedClick", "GetMouseButtonClicked",
+    "IsMounted", "IsSwimming", "IsFlying", "IsIndoors", "IsOutdoors", "GetBindingKey" }) do
+    SAFE[n] = function(...) return _G[n](...) end -- (as the mock has it when called)
+  end
+  -- (the drivers and unit watches: the game's functions, on the frame of the handle given)
+  for _, n in ipairs({ "RegisterStateDriver", "UnregisterStateDriver", "RegisterAttributeDriver",
+    "UnregisterAttributeDriver" }) do
+    SAFE[n] = function(h, ...) local fn = _G[n] if fn then return fn(unwrap(h), ...) end end
+  end
+  M.unitWatched = M.unitWatched or setmetatable({}, { __mode = "k" })
+  SAFE.RegisterUnitWatch = function(h, asState) M.unitWatched[unwrap(h)] = asState and "state" or true end
+  SAFE.UnregisterUnitWatch = function(h) M.unitWatched[unwrap(h)] = nil end
+  SAFE.UnitWatchRegistered = function(h) local w = M.unitWatched[unwrap(h)] return w ~= nil, w == "state" end
+  M.SnippetGlobals = SAFE
+  local ENVS = setmetatable({}, { __mode = "k" })
+  local function Env(owner)
+    local e = ENVS[owner]
+    if not e then
+      e = setmetatable({}, { __index = function(_, k)
+        if SAFE[k] ~= nil then return SAFE[k] end
+        error("not in the restricted environment: " .. tostring(k), 2)
+      end })
+      ENVS[owner] = e
+    end
+    return e
+  end
+  M.SnippetEnv = Env
+  -- (CallRestrictedClosure: the body run as function(self, ...) in owner's environment, self the frame's handle)
+  function M.RunSnippet(owner, f, body, ...)
+    if type(body) ~= "string" then return end
+    local chunk = assert(loadstring("return function(self, ...) " .. body .. "\nend", "=snippet"))
+    setfenv(chunk, Env(owner))
+    local fn = chunk()
+    local args = { ... }
+    for i = 1, select("#", ...) do args[i] = wrap(args[i]) end
+    return M.Secure(fn, Handle(f), unpack(args, 1, select("#", ...)))
+  end
+end
+
+-- The game's group headers (Blizzard_RestrictedAddOnEnvironment/SecureGroupHeaders.lua): shown, or an attribute set while
+-- shown, or a roster change, the header lists its units (solo, party or raid; its group filter; pets for a pet header),
+-- makes its buttons ("<name>UnitButton<i>" from its "template" attribute, at least one even with no unit), each set up by
+-- its "initialConfigFunction" snippet and its "_initialAttribute-" copies, gives each its unit, shows it, and hides the
+-- ones left over. (Its sorting by name or role is not followed: by index.)
+do
+  local function Units(h, pets)
+    local kind
+    if IsInRaid() and h:GetAttribute("showRaid") then kind = "RAID"
+    elseif IsInGroup() and h:GetAttribute("showParty") then kind = "PARTY"
+    elseif h:GetAttribute("showSolo") then kind = "SOLO" end
+    local list = {}
+    if not kind then return list end
+    local tokens = {}
+    local filter = h:GetAttribute("groupFilter")
+    if not filter and not h:GetAttribute("roleFilter") and not h:GetAttribute("nameList") then filter = "1,2,3,4,5,6,7,8" end
+    for t in (filter or ""):gmatch("[^,]+") do tokens[t] = true end
+    local names = {}
+    for n in (h:GetAttribute("nameList") or ""):gmatch("[^,]+") do names[n] = true end
+    local owner = h:GetAttribute("useOwnerUnit")
+    local function add(unit, petUnit, subgroup, class)
+      local name = UnitName(unit)
+      if not name then return end
+      if pets and not UnitExists(petUnit) then return end
+      local ok = tokens[tostring(subgroup)] or tokens[class or ""] or names[name]
+      if ok then list[#list + 1] = (pets and not owner) and petUnit or unit end
+    end
+    if kind == "RAID" then
+      for i = 1, 40 do
+        local u = S.units and S.units["raid" .. i]
+        if u then add("raid" .. i, "raidpet" .. i, u.subgroup or math.ceil(i / 5), u.class) end
+      end
+    else
+      local start = (kind == "SOLO" or h:GetAttribute("showPlayer")) and 0 or 1
+      local stop = kind == "SOLO" and 0 or GetNumSubgroupMembers()
+      for i = start, stop do
+        local unit = i == 0 and "player" or "party" .. i
+        local _, class = UnitClass(unit)
+        add(unit, i == 0 and "pet" or "partypet" .. i, 1, class)
+      end
+    end
+    return list
+  end
+  local ANCHOR = { TOP = { "BOTTOM", 0, -1 }, BOTTOM = { "TOP", 0, 1 }, LEFT = { "RIGHT", 1, 0 }, RIGHT = { "LEFT", -1, 0 } }
+  local function Configure(h, list)
+    local point = h:GetAttribute("point") or "TOP"
+    local rel = ANCHOR[point] or ANCHOR.TOP
+    local xOff, yOff = h:GetAttribute("xOffset") or 0, h:GetAttribute("yOffset") or 0
+    local start = h:GetAttribute("startingIndex") or 1
+    local count = #list
+    local shown = count - (start - 1)
+    local perColumn = h:GetAttribute("unitsPerColumn")
+    local columns = 1
+    if perColumn and shown > perColumn then columns = math.min(math.ceil(shown / perColumn), h:GetAttribute("maxColumns") or 1)
+    else perColumn = shown end
+    local finish = math.min((start - 1) + perColumn * columns, count)
+    shown = finish - (start - 1)
+    local need = math.max(1, shown)
+    if not h:GetAttribute("child" .. need) then
+      local template, kind, name = h:GetAttribute("template"), h:GetAttribute("templateType") or "Button", h:GetName()
+      for i = 1, need do
+        if not h:GetAttribute("child" .. i) then
+          local b = CreateFrame(kind, name and (name .. "UnitButton" .. i), h, template)
+          rawset(h, i, b)
+          M.RunSnippet(h, b, h:GetAttribute("initialConfigFunction"))
+          local copy = h:GetAttribute("_initialAttributeNames")
+          if type(copy) == "string" then
+            for n in copy:gmatch("[^,]+") do M.SecureSetAttribute(b, n, h:GetAttribute("_initialAttribute-" .. n)) end
+          end
+          M.RawSetAttribute(h, "child" .. i, b)
+          M.RawSetAttribute(h, "frameref-child" .. i, b)
+        end
+      end
+    end
+    local n, prev = 0, h
+    for i = start, finish do
+      n = n + 1
+      local b = h:GetAttribute("child" .. n)
+      b:ClearAllPoints()
+      if n == 1 then b:SetPoint(point, h, point, 0, 0)
+      else b:SetPoint(point, prev, rel[1], math.abs(rel[2]) * xOff, math.abs(rel[3]) * yOff) end
+      M.SecureSetAttribute(b, "unit", list[i])
+      M.RunSnippet(b, b, b:GetAttribute("refreshUnitChange"))
+      if not b:GetAttribute("statehidden") then b:Show() end
+      prev = b
+    end
+    repeat
+      n = n + 1
+      local b = h:GetAttribute("child" .. n)
+      if b then b:Hide(); b:ClearAllPoints(); M.SecureSetAttribute(b, "unit", nil) end
+    until not b
+  end
+  local function Update(h)
+    if h:GetAttribute("_ignore") then return end
+    M.headerUpdates = (M.headerUpdates or 0) + 1
+    M.Secure(Configure, h, Units(h, h._groupHeader == "pet"))
+  end
+  M.HeaderUpdate = Update
+  local function Header(kind)
+    return function(h)
+      h._protected, h._groupHeader, h._shown = true, kind, false
+      h:SetScript("OnShow", Update)
+      h:SetScript("OnAttributeChanged", function(self, name)
+        if name == "_ignore" or self:GetAttribute("_ignore") then return end
+        if self:IsVisible() then Update(self) end
+      end)
+      h:SetScript("OnEvent", function(self) if self:IsVisible() then Update(self) end end)
+      h:RegisterEvent("GROUP_ROSTER_UPDATE")
+      h:RegisterEvent("UNIT_NAME_UPDATE")
+    end
+  end
+  M.TEMPLATES.SecureGroupHeaderTemplate = Header("group")
+  M.TEMPLATES.SecureGroupPetHeaderTemplate = Header("pet")
+  M.TEMPLATES.SecurePartyHeaderTemplate = function(h) Header("group")(h); M.RawSetAttribute(h, "showParty", true) end
+  M.TEMPLATES.SecureRaidGroupHeaderTemplate = function(h) Header("group")(h); M.RawSetAttribute(h, "showRaid", true) end
+end
+
+-- The game's secure button helpers (Blizzard_FrameXML/SecureTemplates.lua), as its code writes them: a button's
+-- attribute for the modifiers held and the mouse button (frame:GetAttribute(prefix, name, suffix): the exact one, then
+-- "*" for the modifiers, then "*" for the button, then both, then the plain name), its unit with its suffix
+do
+  local function Attr4(frame, prefix, name, suffix)
+    for _, k in ipairs({ prefix .. name .. suffix, "*" .. name .. suffix, prefix .. name .. "*", "*" .. name .. "*", name }) do
+      local v = frame:GetAttribute(k)
+      if v ~= nil then return v end
+    end
+  end
+  function SecureButton_GetModifierPrefix(frame)
+    local prefix = ""
+    if IsShiftKeyDown() then prefix = "shift-" .. prefix end
+    if IsControlKeyDown() then prefix = "ctrl-" .. prefix end
+    if IsAltKeyDown() then prefix = "alt-" .. prefix end
+    return prefix
+  end
+  function SecureButton_GetButtonSuffix(button)
+    if button == "LeftButton" then return "1" elseif button == "RightButton" then return "2"
+    elseif button == "MiddleButton" then return "3" elseif button and button ~= "" then return "-" .. tostring(button) end
+    return ""
+  end
+  function SecureButton_GetModifiedAttribute(frame, name, button, prefix, suffix)
+    prefix = prefix or SecureButton_GetModifierPrefix(frame)
+    suffix = suffix or SecureButton_GetButtonSuffix(button)
+    local value = Attr4(frame, prefix, name, suffix)
+    if not value and (frame:GetAttribute("useparent-" .. name) or frame:GetAttribute("useparent*")) then
+      local parent = frame.bar or frame:GetParent()
+      if parent then value = SecureButton_GetModifiedAttribute(parent, name, button, prefix, suffix) end
+    end
+    if value == ATTRIBUTE_NOOP then value = nil end
+    return value
+  end
+  function SecureButton_GetAttribute(frame, name) return SecureButton_GetModifiedAttribute(frame, name, nil, "", "") end
+  function SecureButton_GetModifiedUnit(self, button)
+    local unit = SecureButton_GetModifiedAttribute(self, "unit", button)
+    if unit then
+      local unitsuffix = SecureButton_GetModifiedAttribute(self, "unitsuffix", button)
+      if unitsuffix then
+        unit = unit .. unitsuffix
+        unit = unit:gsub("^([^%d]+)([%d]+)[pP][eE][tT]", "%1pet%2")
+        unit = unit:gsub("^[pP][lL][aA][yY][eE][rR][pP][eE][tT]", "pet")
+      end
+      return unit -- (no vehicles in WoW Forever's world: UnitHasVehicleUI false)
+    end
+  end
+  function SecureButton_GetUnit(self)
+    local unit = SecureButton_GetAttribute(self, "unit")
+    if unit then
+      local unitsuffix = SecureButton_GetAttribute(self, "unitsuffix")
+      if unitsuffix then
+        unit = unit .. unitsuffix
+        unit = unit:gsub("^([^%d]+)([%d]+)[pP][eE][tT]", "%1pet%2")
+      end
+      return unit
+    end
+  end
 end
 
 function HideUIPanel(f) if f then f:Hide() end end
