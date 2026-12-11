@@ -1,5 +1,6 @@
 -- Clara Combo Points - the mail module's data (MailUI.lua shows it): the characters mail was sent
--- to, newest first (or as the player arranged them, the names dragged), and the categories each is
+-- to, newest first (the names the player dragged kept where they were put, each mail sent putting
+-- its name first again), and the categories each is
 -- in (several at once); the account's own characters join the list as Main/alt once they reach
 -- level 3. Categories: four to start with (Main/alt, Bank alt, Friend, Customer), the player's own
 -- added or deleted. Items given to a category, or to a
@@ -28,6 +29,15 @@ local function DefaultCategories()
   local list = {}
   for i, id in ipairs(DEFAULTS) do list[i] = { id = id } end
   return list
+end
+
+-- The time of the newest mail in the list
+local function Latest(recipients)
+  local t = 0
+  for _, r in pairs(recipients) do
+    if type(r.last) == "number" and r.last > t then t = r.last end
+  end
+  return t
 end
 
 -- the saved data checked: what is not as it should be is dropped
@@ -78,15 +88,36 @@ local function Clean(db)
   local sort = type(db.sort) == "string"
     and (db.sort == "last" or db.sort == "bycat" or db.sort == "custom" or known[db.sort]) and db.sort or "last"
   local nextId = type(db.nextId) == "number" and db.nextId >= 1 and math.floor(db.nextId) or 1
-  -- the player's own arrangement of the names (dragged in the window): their keys, in order
+  -- the player's own arrangement of the names (dragged in the window): their keys, in order, and the time of the
+  -- newest mail when it was last set (a name mailed later from another account's character: first, Order below)
   local order, seen = {}, {}
   if type(db.order) == "table" then
     for _, key in ipairs(db.order) do
       if type(key) == "string" and recipients[key] and not seen[key] then seen[key] = true; order[#order + 1] = key end
     end
   end
+  local orderAt = type(db.orderAt) == "number" and db.orderAt or nil
+  -- (an earlier version: My order, the arrangement with the name mailed last first, beside Last sent, newest first,
+  -- the arrangement unused. One order now: the list kept as it was shown. Sorted by Last sent, newest first: the
+  -- arrangement dropped; else the arrangement, the name mailed last first in it.)
+  if #order > 0 and not orderAt then
+    if sort == "last" then
+      order = {}
+    else
+      local newest, at = nil, 0
+      for key, r in pairs(recipients) do if r.last > at then newest, at = key, r.last end end
+      if newest then
+        local list = { newest }
+        for _, key in ipairs(order) do if key ~= newest then list[#list + 1] = key end end
+        order = list
+      end
+      orderAt = Latest(recipients)
+    end
+  end
+  if sort == "custom" then sort = "last" end
+  if #order == 0 then orderAt = nil end
   return { categories = categories, recipients = recipients, items = items, own = own, sort = sort, nextId = nextId,
-    open = db.open == true or nil, guids = guids, order = order, fixed = db.fixed == true or nil }
+    open = db.open == true or nil, guids = guids, order = order, orderAt = orderAt, fixed = db.fixed == true or nil }
 end
 
 function M.Init()
@@ -195,14 +226,21 @@ function M.Recipient(name)
   return key and M.db.recipients[key]
 end
 
--- A mail sent: that name first in Last sent.
+-- A mail sent: that name first, top left, the others moved one place on (the names the player dragged too: a mail
+-- always puts its name first).
 local clock = 0 -- (two mails in the same second keep their order)
 function M.Record(name)
-  local r = Entry(name)
+  local r, key = Entry(name)
   if not r then return end
   local now = time and time() or 0
   clock = math.max(clock + 0.001, now)
+  if #M.db.order > 0 then
+    local order = M.Arrangement() -- (the list as it is shown, this name first)
+    if order[1] ~= key then order = M.Moved(order, key, order[1]) end
+    M.db.order = order
+  end
   r.last = clock
+  if #M.db.order > 0 then M.db.orderAt = Latest(M.db.recipients) end
 end
 
 function M.SetCategory(name, id, on)
@@ -248,8 +286,8 @@ function M.Members(id)
   return list
 end
 
--- The list as shown: newest first (never mailed: by name); sorted by a category, its characters
--- first (newest first among them); the character logged in left out. Returns the list and how many of
+-- The list as shown: newest first (never mailed: by name), the names the player dragged where they were put;
+-- sorted by a category, its characters first (in that order among them); the character logged in left out. Returns the list and how many of
 -- it are that category's.
 -- (the character logged in is left out: the game sends no mail to oneself)
 local function Me()
@@ -270,29 +308,25 @@ local function Places()
   return at
 end
 
--- The name mailed last (this character left out): always first
-local function Newest()
-  local me, best = Me(), nil
-  for key, r in pairs(M.db.recipients) do
-    if not me[key] and (tonumber(r.last) or 0) > 0 and (not best or r.last > best.last) then best = r end
+-- The order of the list: newest first, top left (never mailed: by name). Once the player dragged a name: their
+-- arrangement (each mail sent putting its name first in it, M.Record), the names mailed since it was set and not
+-- placed in it before it, newest first, and the names not in it after it. While a name is
+-- dragged: the arrangement as it would be, dropped there (every name of the list in it).
+local function Order()
+  local at = Places()
+  if not at then
+    return function(a, b)
+      if a.last ~= b.last then return a.last > b.last end
+      return a.name:lower() < b.name:lower()
+    end
   end
-  return best
-end
-M.Newest = Newest
-
--- The order of the list: Last sent, newest first (never mailed: by name); any other sort, the name mailed last first
--- (top left, in its block), then the player's arrangement when there is one (the names not placed in it, mailed
--- since: before the others, newest first), else newest first.
-local function Order(sort)
-  local at = sort ~= "last" and Places() or nil
+  local since = M.preview and math.huge or (M.db.orderAt or 0)
   local place = {}
-  if at then
-    for key, r in pairs(M.db.recipients) do place[r] = at[key] or 0 end
-  end
-  local newest = at and Newest() or nil
+  for key, r in pairs(M.db.recipients) do place[r] = at[key] or math.huge end
   return function(a, b)
-    if newest and (a == newest) ~= (b == newest) then return a == newest end
-    if at and place[a] ~= place[b] then return place[a] < place[b] end
+    local na, nb = a.last > since, b.last > since
+    if na ~= nb then return na end
+    if not na and place[a] ~= place[b] then return place[a] < place[b] end
     if a.last ~= b.last then return a.last > b.last end
     return a.name:lower() < b.name:lower()
   end
@@ -307,7 +341,7 @@ function M.Sorted(sort)
       if sort ~= "last" and r.cats[sort] then first[#first + 1] = r else rest[#rest + 1] = r end
     end
   end
-  local Newer = Order(sort)
+  local Newer = Order()
   table.sort(first, Newer)
   table.sort(rest, Newer)
   local n = #first
@@ -320,10 +354,9 @@ function M.KeyOf(r)
   for key, e in pairs(M.db.recipients) do if e == r then return key end end
 end
 
--- The arrangement as it is (every name of the list, this character's too), its keys in order; newest: as Last sent
--- shows them
-function M.Arrangement(newest)
-  local list, Before = {}, Order(newest and "last" or "custom")
+-- The arrangement as it is shown (every name of the list, this character's too), its keys in order
+function M.Arrangement()
+  local list, Before = {}, Order()
   for _, r in pairs(M.db.recipients) do list[#list + 1] = r end
   table.sort(list, Before)
   for i, r in ipairs(list) do list[i] = M.KeyOf(r) end
@@ -344,10 +377,10 @@ function M.Moved(order, key, target, after)
   return list
 end
 
--- A name dropped: the arrangement kept; Last sent becomes My order (the names as the player put them)
+-- A name dropped: the arrangement kept (the sort chosen kept too), until the next mail puts its name first
 function M.Arrange(order)
   M.db.order = order
-  if M.db.sort == "last" then M.db.sort = "custom" end
+  M.db.orderAt = Latest(M.db.recipients)
 end
 
 -- One character listed twice (its first name alone, from when the game's settings hid its surname,
@@ -438,7 +471,7 @@ M.OWN_LEVEL = OWN_LEVEL
 function M.Export()
   local d = M.db
   return EXPORT_PREFIX .. ns.Encode64(ns.Serialize({ v = 1, categories = d.categories, recipients = d.recipients,
-    items = d.items, own = d.own, sort = d.sort, nextId = d.nextId, order = d.order }))
+    items = d.items, own = d.own, sort = d.sort, nextId = d.nextId, order = d.order, orderAt = d.orderAt }))
 end
 
 -- The data in a line of text, checked; nil and why when it is not one of ours.
