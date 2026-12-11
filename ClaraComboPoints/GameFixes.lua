@@ -107,6 +107,95 @@ function ns:SetNoSpellPush(on)
 end
 
 ---------------------------------------------------------------------------
+-- Character Models (Escape > Options > System > Preset: Standard Definition or High Definition) kept for each
+-- character: the game keeps one choice for the whole account (C_GameRules), changed live, without a reload. The choice
+-- made on a character (the game's options, the barber shop, anywhere the game sets it) is remembered for it, by its
+-- GUID, and set again when it logs in. A character never seen: High Definition for the Skyborne (High Order and
+-- Windshaper, the race the game names "Skyborne"), Standard Definition for every other race. Ticked by default;
+-- unticked: the game's own, one choice for the account.
+---------------------------------------------------------------------------
+function ns:ModelsPerChar() return not self.sv or self.sv.modelsPerChar ~= false end
+
+-- The game's functions, when it offers the choice
+local function Models()
+  local rules = C_GameRules
+  if not (rules and rules.IsSDHDToggleEnabled and rules.AccountHasSDEnabled and rules.SetSDHDToggleValue) then return end
+  local ok, on = pcall(rules.IsSDHDToggleEnabled)
+  if ok and on == true then return rules end
+end
+ns.ModelsOffered = function() return Models() ~= nil end
+
+-- This character's choice remembered (true: Standard Definition); sd: the one just set, else the account's now
+local function KeepModels(sd)
+  local sv, rules = ns.sv, Models()
+  local me = UnitGUID and UnitGUID("player")
+  if not (sv and rules and type(me) == "string" and ns:ModelsPerChar()) then return end
+  if sd == nil then
+    local ok, now = pcall(rules.AccountHasSDEnabled)
+    if ok and type(now) == "boolean" then sd = now end
+  end
+  if type(sd) ~= "boolean" then return end
+  sv.modelsChars = type(sv.modelsChars) == "table" and sv.modelsChars or {}
+  sv.modelsChars[me] = sd
+end
+
+-- A character's first choice, by its race: High Definition (false) for the Skyborne, Standard (true) for the others
+local function RaceModels()
+  local name, race
+  if UnitRace then name, race = UnitRace("player") end -- (its name, then the game's own word for it)
+  for _, word in ipairs({ race, name }) do
+    local w = type(word) == "string" and word:lower():gsub("[%s%-']", "") or ""
+    if w:find("skyborne", 1, true) or w:find("highorder", 1, true) or w:find("windshaper", 1, true) then return false end
+  end
+  return true
+end
+ns.RaceModels = RaceModels
+
+-- This character's choice set again (at the login); what was done, for /cl souris
+local modelsDone
+function ns:ApplyModels()
+  local sv, rules = self.sv, Models()
+  local me = UnitGUID and UnitGUID("player")
+  if not (sv and rules and type(me) == "string" and self:ModelsPerChar()) then modelsDone = "off" return modelsDone end
+  local want = type(sv.modelsChars) == "table" and sv.modelsChars[me]
+  local first = type(want) ~= "boolean"
+  if first then want = RaceModels() end -- (never seen: its race's)
+  local ok, now = pcall(rules.AccountHasSDEnabled)
+  if ok and now == want then
+    if first then KeepModels(want) end
+    modelsDone = first and "already its race's" or "already"
+    return modelsDone
+  end
+  local where = Enum and Enum.SdToggleUsageLocationUI and Enum.SdToggleUsageLocationUI.OptionsMenu or 3
+  local done = pcall(rules.SetSDHDToggleValue, want, where)
+  if done and first then KeepModels(want) end
+  modelsDone = (done and "set" or "refused") .. (first and " (its race's)" or "")
+  return modelsDone
+end
+function ns:ModelsReport()
+  local sv = self.sv
+  local me = UnitGUID and UnitGUID("player")
+  local want = sv and type(sv.modelsChars) == "table" and me and sv.modelsChars[me]
+  return ("character models: %s, this character's %s, at the login %s"):format(
+    Models() and (self:ModelsPerChar() and "kept per character" or "the account's (unticked)") or "not offered by the game",
+    want == true and "Standard Definition" or want == false and "High Definition" or "not known yet",
+    tostring(modelsDone or "not looked at"))
+end
+
+function ns:SetModelsPerChar(on)
+  if on then self.sv.modelsPerChar = nil; KeepModels() else self.sv.modelsPerChar = false end
+end
+
+-- the game's own setting followed: each choice the game makes, kept for this character (a hook after it: the game's
+-- call itself untouched); and the account's as it is at the logout (a change the hook would not see)
+if C_GameRules and C_GameRules.SetSDHDToggleValue and hooksecurefunc then
+  hooksecurefunc(C_GameRules, "SetSDHDToggleValue", function(sd) KeepModels(sd == true) end)
+end
+local modelsWatch = CreateFrame("Frame")
+modelsWatch:RegisterEvent("PLAYER_LOGOUT")
+modelsWatch:SetScript("OnEvent", function() if modelsDone and modelsDone ~= "off" then KeepModels() end end)
+
+---------------------------------------------------------------------------
 -- The game's options set once (Clara's defaults)
 ---------------------------------------------------------------------------
 -- Each with the version that brought it: set once, when that version is new to the account (or the character, for an
@@ -166,6 +255,7 @@ login:SetScript("OnEvent", function(self)
   if ns:NoBlink() then SetBlink("0") end
   if ns:NoSpellPush() then SetPush("0") end
   ns:ApplyGameDefaults()
+  ns:ApplyModels()
 end)
 
 ---------------------------------------------------------------------------
@@ -709,6 +799,10 @@ function ns:MouseReport()
   end
   if ns.ComprehendReport then
     local ok, line = pcall(ns.ComprehendReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
+  if ns.ModelsReport then
+    local ok, line = pcall(ns.ModelsReport, ns)
     if ok and line then out[#out + 1] = line end
   end
   if ns.SpecSwapReport then
