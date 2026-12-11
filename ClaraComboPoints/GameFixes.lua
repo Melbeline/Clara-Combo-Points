@@ -265,6 +265,57 @@ end
 ns.HookPvpTimer = HookPvpTimer -- (for the tests)
 
 ---------------------------------------------------------------------------
+-- The inspect window kept open while it still shows the same player. The game's own (Blizzard_InspectUI, WoW
+-- Forever's) closes it at every change of the group (GROUP_ROSTER_UPDATE) when the player was inspected from a
+-- party or raid frame ("party2", "raid7": the menu's Inspect), and at every PLAYER_TARGET_CHANGED when from the
+-- target: in a group the roster changes all the time (a member online or off, a role, the loot method...), so it
+-- closed by itself while one read it. Its two events are taken from it here, and the same rule applied with one more
+-- check: closed only when that unit now is someone else (another player moved into "raid7", the target changed) or
+-- can't be told (a hidden identity). Its other events (the inspect's answer, the name, the portrait) left to it.
+---------------------------------------------------------------------------
+local inspectGUID, inspectKept
+local function InspectedUnit()
+  local f = _G.InspectFrame
+  local unit = f and rawget(f, "unit")
+  if type(unit) == "string" and not (issecretvalue and issecretvalue(unit)) then return unit end
+  return nil
+end
+local function GUIDOf(unit)
+  if not unit then return nil end
+  local ok, guid = pcall(UnitGUID, unit)
+  if ok and type(guid) == "string" and not (issecretvalue and issecretvalue(guid)) then return guid end
+  return nil
+end
+local inspectEvents = CreateFrame("Frame")
+local function KeepInspect()
+  local f = _G.InspectFrame
+  if inspectKept or type(f) ~= "table" or not (f.UnregisterEvent and f.HookScript) then return end
+  inspectKept = true
+  f:UnregisterEvent("GROUP_ROSTER_UPDATE")
+  f:UnregisterEvent("PLAYER_TARGET_CHANGED")
+  f:HookScript("OnShow", function() inspectGUID = GUIDOf(InspectedUnit()) end)
+  if f:IsShown() then inspectGUID = GUIDOf(InspectedUnit()) end
+  inspectEvents:RegisterEvent("GROUP_ROSTER_UPDATE")
+  inspectEvents:RegisterEvent("PLAYER_TARGET_CHANGED")
+end
+inspectEvents:RegisterEvent("ADDON_LOADED")
+inspectEvents:SetScript("OnEvent", function(_, event, name)
+  if event == "ADDON_LOADED" then
+    if name == "Blizzard_InspectUI" then KeepInspect() end
+    return
+  end
+  local f = _G.InspectFrame
+  if not (f and f:IsShown()) then return end
+  local unit = InspectedUnit()
+  -- (the game's rule: the target's change for the target, the group's for a member)
+  if (event == "PLAYER_TARGET_CHANGED") ~= (unit == "target") then return end
+  local now = GUIDOf(unit)
+  if not (inspectGUID and now and now == inspectGUID) then HideUIPanel(f) end
+end)
+KeepInspect() -- (already loaded: a /reload)
+ns.KeepInspect = KeepInspect -- (for its test)
+
+---------------------------------------------------------------------------
 -- The game's options set once (Clara's defaults)
 ---------------------------------------------------------------------------
 -- Each with the version that brought it: set once, when that version is new to the account (or the character, for an
