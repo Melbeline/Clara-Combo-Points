@@ -289,6 +289,14 @@ function ns:GetOptionsTable()
                         desc = "Post Auctions",
                         descStyle = "inline", width = "full", type = "toggle",
                     },
+                    auctionatorBuy = { -- (Clara Combo Points: Auctionator's purchase window, on by default on the owner's accounts)
+                        order = increment(),
+                        name = wrapName(ClaraNS.L and ClaraNS.L.DK_AUCTIONATOR_BUY or "Auctionator purchase"),
+                        desc = ClaraNS.L and ClaraNS.L.DK_AUCTIONATOR_BUY_DESC or "",
+                        descStyle = "inline", width = "full", type = "toggle",
+                        get = function() return ns.AuctionatorBuyOn() end,
+                        set = function(_, value) ns.SetAuctionatorBuy(value) end,
+                    },
                     handleCraftingOrders = {
                         order = increment(),
                         name = wrapName("Crafting Orders"),
