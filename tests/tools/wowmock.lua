@@ -2550,7 +2550,8 @@ M.TEMPLATES.InputBoxScriptTemplate = function(e)
   e:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
 end
 M.TEMPLATES.AutoCompleteEditBoxTemplate = function(e) end
-M.TEMPLATES.InsecureActionButtonTemplate = function(b) end
+-- (the game's insecure action button: the same OnClick as the secure one, SecureActionButton_OnClick, but not protected)
+M.TEMPLATES.InsecureActionButtonTemplate = function(b) M.TEMPLATES.SecureActionButtonTemplate(b); b._secure = nil end
 M.TEMPLATES.SecureUnitButtonTemplate = function(b) end
 M.TEMPLATES.PortraitFrameTemplateNoCloseButton = function(f)
   M.TEMPLATES.PortraitFrameTemplate(f)
