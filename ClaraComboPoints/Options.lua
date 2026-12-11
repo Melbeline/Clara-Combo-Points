@@ -2574,6 +2574,30 @@ function FitSidePanel()
   end
 end
 
+-- The Improvements tab's background (PortraitControls): the game's options panel's colour (PANEL_BACKGROUND_COLOR, the
+-- game's own value) and its opacity, the game's unless the player moved the header's slider (sv.window.qolBack).
+function ns:QolBackColor()
+  local c = _G.PANEL_BACKGROUND_COLOR
+  if type(c) == "table" and c.GetRGBA then
+    local r, g, b, a = c:GetRGBA()
+    if type(r) == "number" and type(g) == "number" and type(b) == "number" then
+      return r, g, b, type(a) == "number" and a or 1
+    end
+  end
+  return .055, .055, .055, .9 -- (not found: near the game's)
+end
+function ns:QolBackAlpha()
+  local a = self.sv and self.sv.window and self.sv.window.qolBack
+  if type(a) == "number" then return a end
+  return (select(4, self:QolBackColor()))
+end
+function ns:SetQolBackAlpha(a)
+  a = min(1, max(0, tonumber(a) or 1))
+  if math.abs(a - select(4, self:QolBackColor())) < .005 then a = nil end -- (the game's own: kept as the game's)
+  self.sv.window.qolBack = a
+  if panel and panel.ApplyQolBack then panel.ApplyQolBack() end
+end
+
 function ns:SetWindowAlpha(alpha)
   alpha = min(1, max(self.MIN_WINDOW_ALPHA, alpha))
   self.sv.window.alpha = alpha
@@ -3490,6 +3514,35 @@ local function PortraitControls(p, portrait)
   end)
   saveBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
+  -- On the Improvements tab: the window's background the game's options panel's (Blizzard_SettingsPanel.xml: its
+  -- FlatPanelBackgroundTemplate in PANEL_BACKGROUND_COLOR, the world seen through it), not the class tabs' dark rock;
+  -- its opacity on a slider at the header's right (sv.window.qolBack, nil: the game's), its label's tooltip saying so.
+  local OP_SLIDER_W, OP_BOX_W = 80, 32
+  local back = p:CreateTexture(nil, "BACKGROUND", nil, -5)
+  if p.Bg then back:SetAllPoints(p.Bg) else back:SetPoint("TOPLEFT", 2, -21) back:SetPoint("BOTTOMRIGHT", -2, 2) end
+  back:Hide()
+  local opBox = HeaderGroup(p)
+  local opLabel = Text(p, Tr("QOL_BACK_OPACITY"), "GameFontNormal")
+  local opSlider = Slider(p, OP_SLIDER_W, 0, 100, 1, Percent, function(v) ns:SetQolBackAlpha(v / 100) end, OP_BOX_W)
+  opBox:SetPoint("LEFT", altsBox, "RIGHT", HEADER_GAP, 0)
+  opLabel:SetPoint("LEFT", opBox, "LEFT", HEADER_PAD + 2, 0)
+  opSlider:SetPoint("LEFT", opLabel, "RIGHT", 8, 0)
+  opSlider:SetFrameLevel(opBox:GetFrameLevel() + 2)
+  opSlider.box.holder:SetFrameLevel(opBox:GetFrameLevel() + 2)
+  local opTip = CreateFrame("Frame", nil, opBox) -- (a text takes no mouse: a frame over it for its tooltip)
+  opTip:SetAllPoints(opLabel)
+  opTip:EnableMouse(true)
+  opTip:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L.QOL_BACK_OPACITY)
+    GameTooltip:AddLine(L.QOL_BACK_OPACITY_TIP, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  opTip:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  p.qolBack, p.qolOpacity, p.qolOpacityLabel, p.qolOpacityTip = back, opSlider, opLabel, opTip
+  local opParts = { opBox, opLabel, opSlider, opSlider.box.holder, opSlider.unit }
+
   -- Its widths: as the labels need, narrower when the window is (the profile's list first).
   local measure = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   measure:Hide()
@@ -3504,7 +3557,15 @@ local function PortraitControls(p, portrait)
     local pickW = HEADER_PICK_W
     local posFixed = HEADER_PAD + 2 + labelW + 8 + 6 + HEADER_PAD
     local altsFixed = HEADER_PAD + 6 + HEADER_PAD
-    local over = HEADER_X + posFixed + HEADER_GAP + altsFixed + 2 * posW + saveW + pickW + 14 - p:GetWidth()
+    -- (the opacity of the Improvements tab's background, on its right while that tab shows)
+    local opW = 0
+    if p.qolBackShown then
+      opW = HEADER_PAD + 2 + ceil(opLabel:GetStringWidth() or 0) + 8 + OP_SLIDER_W + 6 + OP_BOX_W + 3
+        + ceil(opSlider.unit and opSlider.unit:GetStringWidth() or 0) + HEADER_PAD
+      opBox:SetWidth(opW)
+      opW = opW + HEADER_GAP
+    end
+    local over = HEADER_X + posFixed + HEADER_GAP + altsFixed + 2 * posW + saveW + pickW + opW + 14 - p:GetWidth()
     local function Cut(v, low, n)
       n = n or 1
       local cut = max(0, min(over, (v - low) * n))
@@ -3524,6 +3585,27 @@ local function PortraitControls(p, portrait)
     altsBox:SetWidth(altsFixed + saveW + pickW)
   end
   OnRelabel(p.FitHeader)
+  -- the Improvements tab's background and its slider shown (on: that tab), or the class tabs' rock
+  function p.ApplyQolBack()
+    local r, g, b = ns:QolBackColor()
+    back:SetColorTexture(r, g, b, ns:QolBackAlpha())
+  end
+  function p.ShowQolChrome(on)
+    on = on and true or false
+    back:SetShown(on)
+    if p.Bg then p.Bg:SetShown(not on and not ns.optionsHost) end -- (in the game's page: no background of its own)
+    if p.TopTileStreaks then p.TopTileStreaks:SetShown(not on) end
+    for _, f in ipairs(opParts) do f:SetShown(on) end
+    if on then
+      p.ApplyQolBack()
+      opSlider:Set(floor(ns:QolBackAlpha() * 100 + .5))
+    end
+    if p.qolBackShown ~= on then
+      p.qolBackShown = on
+      p.FitHeader()
+    end
+  end
+  p.ShowQolChrome(false)
   function p.RefreshHeader()
     lockBtn:SetLabel(ns.db.locked and L.UNLOCK or L.LOCK)
     lockBtn:SetActive(not ns.db.locked)
@@ -3618,9 +3700,8 @@ local function Build()
     ns.sv.window.tab = "QOL" -- (opened again on it)
     specMenu:Hide()
     ClosePicker()
-    if ns.optionsHost then -- (in the game's options: in its own window, the game's panel shut)
+    if ns.optionsHost then -- (in the game's options: in its own window, in front; the game's options kept open)
       ns:ShowOptions()
-      if HideUIPanel and SettingsPanel and SettingsPanel:IsShown() and not InCombatLockdown() then HideUIPanel(SettingsPanel) end
       return
     end
     p.qolActive = true
@@ -3817,6 +3898,7 @@ local function Build()
     commands:SetShown(not qol)
     opacity:SetShown(not qol and not ns.optionsHost)
     opacityLabel:SetShown(not qol and not ns.optionsHost)
+    p.ShowQolChrome(qol)
     if p.grip then p.grip:SetShown(not qol and not ns.optionsHost) end
     if p:IsShown() and not ns.optionsHost and (qol and true or nil) ~= p.placedQol then
       p:SetAlpha(qol and 1 or ns.sv.window.alpha)
@@ -3991,6 +4073,33 @@ local function EscCloses(on)
   if on then tinsert(UISpecialFrames, name) end
 end
 
+-- The page while the window shows in its own (both open, the game's options and this window): a word, and a button that
+-- brings the window forward; the window closed, the page takes it again
+local function CoreNote(page, on)
+  if on and not page.note then
+    local t = page:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    t:SetPoint("TOPLEFT", 20, -40)
+    t:SetPoint("RIGHT", page, "RIGHT", -20, 0)
+    t:SetJustifyH("LEFT")
+    t:SetWordWrap(true)
+    local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    b:SetSize(260, 24)
+    b:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -12)
+    b:SetScript("OnClick", function()
+      ClickSound()
+      if panel and panel:IsShown() then panel:Raise() end
+    end)
+    if ns.DressButton then ns:DressButton(b) end
+    page.note, page.raise = t, b
+  end
+  if page.note then
+    page.note:SetText(L.CORE_IN_WINDOW)
+    page.raise:SetText(L.CORE_RAISE)
+    page.note:SetShown(on)
+    page.raise:SetShown(on)
+  end
+end
+
 local function Detach()
   if not host then return end
   host, ns.optionsHost = nil, nil
@@ -4003,6 +4112,7 @@ end
 
 local function Embed(page)
   panel = panel or Build()
+  CoreNote(page, false)
   if host == page and panel:IsShown() then return end
   panel:Hide() -- (open in its window: closed there, its state put away)
   host, ns.optionsHost = page, page -- (ns.optionsHost: for the window's own code)
@@ -4016,8 +4126,7 @@ local function Embed(page)
     b:SetScript("OnClick", function()
       ClickSound()
       Detach()
-      ns:ShowOptions()
-      if HideUIPanel and SettingsPanel and SettingsPanel:IsShown() and not InCombatLockdown() then HideUIPanel(SettingsPanel) end
+      ns:ShowOptions() -- (the game's options kept open: this page says where the window went)
     end)
     panel.relabels[#panel.relabels + 1] = function() b:SetText(L.CORE_DETACH) end
     panel.detach = b
@@ -4031,8 +4140,18 @@ end
 function ns.CorePage()
   local page = CreateFrame("Frame")
   page:Hide()
-  page:SetScript("OnShow", function(self) if ns.sv then Embed(self) end end)
-  page:SetScript("OnHide", function(self) if host == self and panel then panel:Hide() end end)
+  page:SetScript("OnShow", function(self)
+    if not ns.sv then return end
+    if panel and panel:IsShown() and host ~= self then -- (the window open in its own: left there)
+      CoreNote(self, true)
+    else
+      Embed(self)
+    end
+  end)
+  page:SetScript("OnHide", function(self)
+    CoreNote(self, false)
+    if host == self and panel then panel:Hide() end
+  end)
   page:SetScript("OnSizeChanged", function(self)
     if host == self and panel and panel:IsShown() then panel:Resize() end
   end)
@@ -4043,6 +4162,18 @@ end
 function ns:ShowOptions()
   Detach()
   panel = panel or Build()
+  if not panel.coreHooked then
+    panel.coreHooked = true
+    -- (the window in its own closed while the game's options show its page: the page takes it, next frame)
+    panel:HookScript("OnHide", function()
+      local page = ns.corePage
+      if host or not (page and page:IsVisible()) then return end
+      C_Timer.After(0, function()
+        if not host and page:IsVisible() and not panel:IsShown() then Embed(page) end
+      end)
+    end)
+  end
   panel:Show()
   panel:Raise()
+  if ns.corePage and ns.corePage:IsVisible() then CoreNote(ns.corePage, true) end
 end
