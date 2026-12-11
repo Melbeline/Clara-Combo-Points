@@ -144,6 +144,7 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Maj + Espace** pour s'asseoir ou se relever, activé par défaut.
 - **Chronomètre gardé** d'une session à l'autre, par personnage.
 - **Modèles de personnage (SD ou HD) gardés par personnage** et remis à sa connexion, en direct ; un personnage jamais vu : HD pour les Skyborne, SD pour les autres races.
+- **Minuteur JcJ avec ses secondes** : le temps restant avant de repasser en JcE, à côté de l'icône de faction de ton portrait, s'affiche « 4 m 32 » au lieu de « 4 m » (les secondes en chiffres seuls ; « 32 » sous la minute). Une case sur la page de Clara, cochée par défaut.
 
 ### Cadres d'unités et infobulles
 
