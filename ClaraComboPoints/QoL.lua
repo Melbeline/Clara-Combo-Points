@@ -51,6 +51,10 @@ ns.QOL_MODULES = {
   { key = "enhancedraidframes", name = "Enhanced Raid Frames", standalone = "EnhancedRaidFrames", theme = "combat" },
   { key = "doesitdie", name = "DoesItDie", standalone = "DoesItDie", theme = "combat" },
   { key = "whatstraining", name = "What's Training?", standalone = "WhatsTraining", theme = "quests" },
+  -- (Aviana's LunaUnitFrames, on WoW Forever's game code: off by default, except on the WoW account of Xxjeanne Darkxx
+  -- and Gauffre Bleue; default = "account")
+  { key = "luna", name = "Luna Unit Frames", standalone = "LunaUnitFrames", theme = "combat", default = "account",
+    reloadAsk = true }, -- (its box asks to reload at once: one click turns the whole module on or off)
   { key = "lfgforever", name = "LFG Forever", standalone = "LFGForever", theme = "quests" },
   { key = "enemycasts", name = "Enemy Casts", theme = "combat" }, -- (Clara's own)
   -- its own addon running: the text list is that one's, the rest (icons, search, filter) still ours
@@ -79,11 +83,54 @@ function ns:StandaloneRuns(name)
   return A.IsAddOnLoadable(name, who) == true
 end
 
--- Turned off by hand? (the switches are saved with Clara's settings: sv.qol[key] == false)
+local modules = {}
+for _, m in ipairs(ns.QOL_MODULES) do modules[m.key] = m end
+
+-- A module on by default only on some WoW accounts (default = "account"): the accounts where one of these characters
+-- plays (this account's characters are in its own saved variables, Clara's settings being saved per WoW account)
+local DEFAULT_ACCOUNT = { ["xxjeanne darkxx"] = true, ["gauffre bleue"] = true }
+local function Lowered(text)
+  if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return nil end
+  return (text:match("^([^%-]+)") or text):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+end
+local function ThisAccount(sv)
+  if type(sv) == "table" and type(sv.accountChars) == "table" then
+    for name in pairs(sv.accountChars) do
+      if DEFAULT_ACCOUNT[Lowered(name) or ""] then return true end
+    end
+  end
+  -- (this character, at its first login: not among them yet)
+  if ns.Id and ns.Id.Me then
+    local ok, _, _, whole = pcall(ns.Id.Me)
+    if ok and DEFAULT_ACCOUNT[Lowered(whole) or ""] then return true end
+  end
+  -- (the gold tracker's characters of this account)
+  local money = type(ClaraMoneyDB) == "table" and ClaraMoneyDB or nil
+  if money and type(money.me) == "string" and type(money.chars) == "table" then
+    for _, rec in pairs(money.chars) do
+      if type(rec) == "table" and rec.a == money.me and type(rec.n) == "string" then
+        local whole = rec.n
+        if type(rec.s) == "string" and rec.s ~= "" and not whole:lower():find(" " .. rec.s:lower(), 1, true) then
+          whole = whole .. " " .. rec.s
+        end
+        if DEFAULT_ACCOUNT[Lowered(whole) or ""] then return true end
+      end
+    end
+  end
+  return false
+end
+ns.QolThisAccount = ThisAccount -- (for the tests)
+
+-- Wanted? Turned off (sv.qol[key] == false) or on (true, for a module off by default) by hand, else its default
 local function Wanted(key)
   local sv = type(ClaraComboPointsDB) == "table" and ClaraComboPointsDB or nil
   local qol = sv and type(sv.qol) == "table" and sv.qol or nil
-  return not (qol and qol[key] == false)
+  local set = qol and qol[key]
+  if set == false then return false end
+  if set == true then return true end
+  local m = modules[key]
+  if m and m.default == "account" then return ThisAccount(sv) end
+  return true
 end
 
 -- Where each module stands this session: "on" (built in, running), "standalone" (its addon runs
@@ -103,9 +150,6 @@ end
 
 function ns:QolState(key) return state[key] end
 function ns:QolRuns(key) return state[key] == "on" end
-
-local modules = {}
-for _, m in ipairs(ns.QOL_MODULES) do modules[m.key] = m end
 
 -- Its own addon runs this session, and the built-in one takes over from the next reload?
 function ns:QolTakesOver(key)
@@ -170,12 +214,16 @@ end)
 -- Turned on or off: from the next session (a module cannot be loaded or unloaded midway). A
 -- module that takes over: its own addon turned off with it on (while that one runs), back on
 -- with it off.
-function ns:QolEnabled(key) return not (self.sv and self.sv.qol and self.sv.qol[key] == false) end
+function ns:QolEnabled(key) return Wanted(key) end
 function ns:SetQolEnabled(key, on)
   self.sv.qol = self.sv.qol or {}
-  if on then self.sv.qol[key] = nil else self.sv.qol[key] = false end
-  if next(self.sv.qol) == nil then self.sv.qol = nil end
   local m = modules[key]
+  if on then
+    self.sv.qol[key] = (m and m.default) and true or nil -- (a module off by default: on kept)
+  else
+    self.sv.qol[key] = false
+  end
+  if next(self.sv.qol) == nil then self.sv.qol = nil end
   if m.standalone and not m.keep and state[key] ~= "unavailable" then
     if not on then
       StandaloneOn(m, true)
@@ -253,6 +301,10 @@ local function Block(sheet, m, page)
   check:SetScript("OnClick", function(self)
     Click()
     ns:SetQolEnabled(m.key, self:GetChecked())
+    if m.reloadAsk and ns.Ask then -- (Luna: one click, then the reload it needs, offered at once)
+      ns:Ask(L.QOL_RELOAD_NOW:format(m.name), false,
+        { L.RELOAD_UI, function() if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end end }, { L.ALTS_NOT_NOW })
+    end
   end)
   local open = CreateFrame("Button", nil, sheet, "UIPanelButtonTemplate")
   open:SetSize(150, 22)

@@ -243,11 +243,12 @@ ns.TargetMacroClick = OnUp -- (for its test)
 -- after a first plain left click on the portrait, for half a second the frame's next plain left click runs "/follow"
 -- (its "type1" a macro), as the game's menu Follow; then the frame as it was (what another addon put there, Clique's,
 -- given back). The game lets no frame of its change in a fight: none then (undone as one starts).
+-- (Luna's target frame too, when it runs: Glue.lua hooks it; armed is the frame armed, or false)
 local armed, armGen, saved = false, 0, nil
 local function Disarm()
   if not armed then return end
   if InCombatLockdown and InCombatLockdown() then return end
-  local f = _G.TargetFrame
+  local f = armed
   armed = false
   if type(f) == "table" and f.SetAttribute then
     f:SetAttribute("type1", saved and saved.type or nil)
@@ -255,13 +256,14 @@ local function Disarm()
   end
   saved = nil
 end
-local function Arm()
+local function Arm(f)
   if not ns:FollowClick() then return end
   if InCombatLockdown and InCombatLockdown() then followWhat = "in a fight: the target frame can't be changed" return end
-  local f = _G.TargetFrame
+  f = f or _G.TargetFrame
   if not (type(f) == "table" and f.SetAttribute and f.GetAttribute) then return end
-  if not armed then saved = { type = f:GetAttribute("type1"), text = f:GetAttribute("macrotext1") } end
-  armed = true
+  if armed and armed ~= f then Disarm() end
+  if armed ~= f then saved = { type = f:GetAttribute("type1"), text = f:GetAttribute("macrotext1") } end
+  armed = f
   armGen = armGen + 1
   local gen = armGen
   f:SetAttribute("type1", "macro")
@@ -269,13 +271,13 @@ local function Arm()
   local function Later() if gen == armGen then Disarm() end end
   if C_Timer and C_Timer.After then C_Timer.After(DOUBLE, Later) end
 end
-ns.TargetFollowArmed = function() return armed end -- (for its test)
+ns.TargetFollowArmed = function() return armed ~= false end -- (for its test)
 
 -- On the portrait: a plain double left click follows it (the frame's own click, armed by the first); Shift + double
 -- left click: its first word in ClaraFollow; Shift + double right click: its whole name
 local portraitClicks = Clicks()
 local PORTRAIT_BUTTONS = { LeftButton = true, RightButton = true }
-local function OnPortraitUp(_, button, from)
+local function OnPortraitUp(frame, button, from)
   if not ns:FollowClick() then return end
   local shift = IsShiftKeyDown and IsShiftKeyDown() and true or false
   local double, first = portraitClicks.Double(button, from, PORTRAIT_BUTTONS)
@@ -283,7 +285,7 @@ local function OnPortraitUp(_, button, from)
     followWhat = "one " .. tostring(button) .. " release, waiting for the second"
     -- (armed on the next frame: this release's own click, its target, done first)
     if button == "LeftButton" and not shift and not (IsControlKeyDown and IsControlKeyDown()) and not (IsAltKeyDown and IsAltKeyDown()) then
-      if C_Timer and C_Timer.After then C_Timer.After(0, Arm) else Arm() end
+      if C_Timer and C_Timer.After then C_Timer.After(0, function() Arm(frame) end) else Arm(frame) end
     end
   end
   if not double then return end
@@ -295,10 +297,19 @@ local function OnPortraitUp(_, button, from)
     return
   end
   if button == "LeftButton" then
-    followWhat = armed and "followed (the target frame's own click: /follow)" or "not followed: the frame was not ready (" .. tostring(followWhat) .. ")"
+    followWhat = armed and armed == (frame or _G.TargetFrame) and "followed (the target frame's own click: /follow)" or "not followed: the frame was not ready (" .. tostring(followWhat) .. ")"
   end
 end
 ns.FollowClickUp = OnPortraitUp -- (for its test)
+
+-- Luna's target frame (Glue.lua, when Luna runs): its own releases, anywhere on it, as the portrait's (the game's
+-- target frame hidden then, so the game's event finds neither spot)
+local lunaTarget = setmetatable({}, { __mode = "k" })
+function ns.HookTargetFollow(frame)
+  if type(frame) ~= "table" or lunaTarget[frame] or not frame.HookScript then return end
+  lunaTarget[frame] = true
+  frame:HookScript("OnMouseUp", function(self, button) OnPortraitUp(self, button, "button") end)
+end
 
 -- The game's raid and party frames (CompactUnitFrame): Shift + double left click on a member follows them; on another
 -- member, the follow goes to them. As the portrait (FollowUnit refused to an addon): a first Shift + left click on a
@@ -391,6 +402,9 @@ local function HookRaid(frame, known)
   raidHooked[frame] = true
   frame:HookScript("OnMouseUp", OnRaidUp)
 end
+-- Another addon's party and raid frames (Luna's: Glue.lua), its own unit buttons: hooked the same way
+function ns.HookRaidFollow(frame) HookRaid(frame, true) end
+ns.RaidFollowHooked = function(frame) return raidHooked[frame] == true end -- (for its test)
 local function ScanRaid()
   for i = 1, 5 do HookRaid(_G["CompactPartyFrameMember" .. i]) end
   for i = 1, 40 do HookRaid(_G["CompactRaidFrame" .. i]) end
