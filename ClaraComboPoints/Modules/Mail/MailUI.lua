@@ -80,7 +80,6 @@ local Refresh, Anchor
 
 local function SortName(id)
   if id == "last" then return L.MAIL_SORT_LAST end
-  if id == "custom" then return L.MAIL_SORT_CUSTOM end
   if id == "bycat" then return L.MAIL_SORT_BYCAT end
   return M.CategoryName(id) or L.MAIL_SORT_LAST
 end
@@ -100,11 +99,7 @@ local function Shown(r) return Matches(r) and (not filter or r.cats[filter] == t
 -- category: each category's in a block of its own, its name above it, then the others; the category button: that
 -- category's alone; the search: the names holding the text. without: that name left out (a name dragged: the
 -- places the mouse points at, below).
--- The sort shown: My order while a name is dragged in Last sent (dropped, the list is the player's arrangement)
-local function Sort()
-  if drag and M.db.sort == "last" then return "custom" end
-  return M.db.sort
-end
+local function Sort() return M.db.sort end
 
 local function Layout(without)
   local lines = {}
@@ -460,11 +455,6 @@ local function SortMenu(self)
   ToggleMenu(self, function(_, root)
     root:CreateRadio(L.MAIL_SORT_LAST, function() return M.db.sort == "last" end, function()
       M.db.sort = "last"
-      first = 0
-      Refresh()
-    end)
-    root:CreateRadio(L.MAIL_SORT_CUSTOM, function() return M.db.sort == "custom" end, function()
-      M.db.sort = "custom"
       first = 0
       Refresh()
     end)
@@ -889,8 +879,8 @@ function M.DragStart(cell)
   if not key then return end
   if GameTooltip then GameTooltip:Hide() end
   drag = { entry = cell.entry, key = key }
-  -- the arrangement the drag starts from: the list as seen (Last sent: newest first)
-  drag.order = M.Arrangement(M.db.sort == "last")
+  -- the arrangement the drag starts from: the list as seen
+  drag.order = M.Arrangement()
   M.preview = drag.order
   drag.base = Layout(cell.entry)
   if not ghost then MakeGhost() end
