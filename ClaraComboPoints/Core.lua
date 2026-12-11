@@ -1885,6 +1885,7 @@ local function InitDB()
   if sv.noBlink ~= false then sv.noBlink = nil end -- (on unless turned off: GameFixes.lua)
   if sv.noSpellPush ~= false then sv.noSpellPush = nil end -- (the same: new spells not put on the bars)
   if sv.modelsPerChar ~= false then sv.modelsPerChar = nil end -- (Character Models kept per character: GameFixes.lua)
+  if sv.pvpSeconds ~= false then sv.pvpSeconds = nil end -- (the PvP timer with its seconds: GameFixes.lua)
   if type(sv.modelsChars) == "table" then -- (each character's, by its GUID: true Standard, false High Definition)
     for who, v in pairs(sv.modelsChars) do
       if type(who) ~= "string" or type(v) ~= "boolean" then sv.modelsChars[who] = nil end
