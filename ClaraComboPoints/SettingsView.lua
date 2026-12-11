@@ -386,6 +386,7 @@ function ns.BuildQolView(p, OnRefresh)
   local held -- the canvas shown (the page's frame, ours while it is in the container)
   local vlist -- the game's list of settings, for the pages made of one (made the first time: false if it cannot be)
   local heldLayout -- (the vertical page shown: its list repaired as the game repairs its own)
+  local lent -- (the page shown by the game's options open beside: its frame theirs while they show it)
   local note = container:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   note:SetPoint("TOPLEFT", container, "TOPLEFT", 20, -40)
   note:SetPoint("RIGHT", container, "RIGHT", -20, 0)
@@ -421,12 +422,18 @@ function ns.BuildQolView(p, OnRefresh)
       held:ClearAllPoints()
       held:SetParent(nil)
     end
-    held, heldLayout = nil, nil
+    held, heldLayout, lent = nil, nil, nil
     if vlist then vlist:Hide() end
     note:Hide()
     inGame:Hide()
   end
   view.Release = Release
+
+  -- The game's options open beside, on this page (a canvas: one frame, in one place)
+  local function GameHolds(c)
+    if not (c and SettingsPanel and SettingsPanel:IsShown()) then return false end
+    return Call(SettingsPanel, "GetCurrentCategory") == c
+  end
 
   local function Display(c)
     Release()
@@ -444,6 +451,14 @@ function ns.BuildQolView(p, OnRefresh)
         heldLayout = layout
         return
       end
+    elseif layout and GameHolds(c) then
+      -- (the game's options show it: a word and a button to bring them forward; back here once they leave it)
+      lent = c
+      note:SetText(L.QOL_PAGE_SHOWN_IN_GAME:format(Shown(Name(c))))
+      note:Show()
+      inGame:SetText(L.QOL_GAME_FORWARD)
+      inGame:Show()
+      return
     elseif layout then
       local frame = Call(layout, "GetFrame")
       if frame then
@@ -464,8 +479,27 @@ function ns.BuildQolView(p, OnRefresh)
     -- (a page this tab cannot show: in the game's options)
     note:SetText(L.QOL_PAGE_IN_GAME:format(Shown(Name(c))))
     note:Show()
+    inGame:SetText(L.QOL_OPEN_IN_GAME)
     inGame:Show()
   end
+
+  -- The game's options open beside this window: a page they take shown there (a word here), given back once they show
+  -- another or shut (their page left: its frame hidden by the game, shown here again)
+  local function Recheck()
+    if not (view:IsVisible() and current) or view.searching then return end
+    if held then
+      if held:GetParent() ~= container or GameHolds(current) then Display(current) end
+    elseif lent then
+      if not GameHolds(lent) then Display(current) end
+    end
+  end
+  if SettingsPanel and hooksecurefunc and SettingsPanel.DisplayLayout then
+    hooksecurefunc(SettingsPanel, "DisplayLayout", Recheck)
+  end
+  if SettingsPanel and SettingsPanel.HookScript then
+    SettingsPanel:HookScript("OnHide", Recheck)
+  end
+  view.Recheck = Recheck
 
   -- A setting changed on a page made of a list: the list shown again as the game shows its own (lines shown or hidden)
   if SettingsPanel and hooksecurefunc and SettingsPanel.RepairDisplay then
@@ -477,11 +511,6 @@ function ns.BuildQolView(p, OnRefresh)
   ---------------------------------------------------------------------------
   -- Choosing a page
   ---------------------------------------------------------------------------
-  -- The game's options panel shut while this tab shows (out of a fight): one page in one place
-  local function ShutGamePanel()
-    if SettingsPanel and SettingsPanel:IsShown() and not InCombatLockdown() and HideUIPanel then HideUIPanel(SettingsPanel) end
-  end
-
   local function Find(path)
     if type(path) ~= "string" or path == "" then return nil end
     local found
@@ -536,7 +565,6 @@ function ns.BuildQolView(p, OnRefresh)
       if p.ShowClassTab then p.ShowClassTab() end
       return true
     end
-    ShutGamePanel()
     self.searching = nil
     current = c
     ns.sv.window.qolPage = PathOf(c)
@@ -559,13 +587,16 @@ function ns.BuildQolView(p, OnRefresh)
 
   function view:Current() return current end
 
-  -- The game's options: on its Game tab (or on a page), this window shut
+  -- The game's options: on its Game tab (or on a page), in front of this window (both open: a click brings one forward)
   function view:OpenGame(c)
     if InCombatLockdown() then
       if UIErrorsFrame and ERR_NOT_IN_COMBAT then UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, 1, .1, .1) end
       return
     end
-    p:Hide()
+    if c and c == lent and SettingsPanel and SettingsPanel:IsShown() then -- (already on it there: brought forward)
+      SettingsPanel:Raise()
+      return
+    end
     local id = c and Call(c, "GetID")
     if not id then
       for _, top in ipairs(TopCategories()) do
@@ -580,6 +611,7 @@ function ns.BuildQolView(p, OnRefresh)
     elseif SettingsPanel and SettingsPanel.Open then
       pcall(SettingsPanel.Open, SettingsPanel)
     end
+    if SettingsPanel and SettingsPanel:IsShown() then SettingsPanel:Raise() end
   end
 
   ---------------------------------------------------------------------------
@@ -893,7 +925,6 @@ function ns.BuildQolView(p, OnRefresh)
   -- Shown, hidden
   ---------------------------------------------------------------------------
   view:SetScript("OnShow", function(self)
-    ShutGamePanel()
     self.dirty = true
     current = Chosen()
     Unfold(current)
@@ -911,13 +942,6 @@ function ns.BuildQolView(p, OnRefresh)
     glow:Hide()
   end)
 
-  -- The game's options opened while this tab shows: this window shut (the game's panel shows the same pages)
-  if SettingsPanel and SettingsPanel.HookScript then
-    SettingsPanel:HookScript("OnShow", function()
-      if view:IsVisible() and not view.opening then p:Hide() end
-    end)
-  end
-
   OnRefresh(function()
     local on = p.qolActive == true and not ns.optionsHost
     view:SetShown(on)
@@ -933,7 +957,8 @@ function ns.BuildQolView(p, OnRefresh)
       gameTab:SetWidth((gameTab.Text:GetStringWidth() or 60) + 40)
       addonsTab:SetWidth((addonsTab.Text:GetStringWidth() or 60) + 40)
       close:SetText(_G.CLOSE or L.QOL_CLOSE)
-      inGame:SetText(L.QOL_OPEN_IN_GAME)
+      inGame:SetText(lent and L.QOL_GAME_FORWARD or L.QOL_OPEN_IN_GAME)
+      if lent then note:SetText(L.QOL_PAGE_SHOWN_IN_GAME:format(Shown(Name(lent)))) end
       view.dirty = true
       if view:IsVisible() then
         if view.searching then view:Search() else view:Relist() end

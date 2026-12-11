@@ -439,8 +439,32 @@ local function Watch(frame)
     SortList(provider)
   end)
 end
+-- Its rows' third line (the zone, or the guild or race picked for that column, and the guild) in white, as their level
+-- and race above it (WhoList.xml: FRIENDS_GRAY_COLOR, set once when a row is made; the game's InitButton leaves it)
+local function Whiten(row)
+  if type(row) ~= "table" then return end
+  local r, g, b = 1, 1, 1
+  local c = HIGHLIGHT_FONT_COLOR
+  if type(c) == "table" and c.GetRGB then r, g, b = c:GetRGB() end
+  for _, key in ipairs({ "Variable", "GuildName" }) do
+    local fs = row[key]
+    if type(fs) == "table" and fs.SetTextColor then fs:SetTextColor(r, g, b) end
+  end
+end
+local rowsOwner, whitened = {}, {}
+local function WatchRows(frame)
+  local box = type(frame) == "table" and frame.ScrollBox
+  if type(box) ~= "table" or whitened[box] or type(box.RegisterCallback) ~= "function" then return end
+  if not (ScrollUtil and ScrollUtil.AddInitializedFrameCallback) then return end
+  whitened[box] = true
+  ScrollUtil.AddInitializedFrameCallback(box, function(_, row) Whiten(row) end, rowsOwner)
+  if type(box.ForEachFrame) == "function" then box:ForEachFrame(Whiten) end -- (the rows already made)
+end
+ns.WhoWhiten = Whiten -- (for the tests)
+
 local function WatchAll()
   Watch(_G.LFGWhoListFrame) -- (WoW Forever: the Who list is the group finder's third tab)
+  WatchRows(_G.LFGWhoListFrame)
   MakeExact(_G.LFGWhoListFrame)
   HookSort()
   Watch(_G.WhoFrame)

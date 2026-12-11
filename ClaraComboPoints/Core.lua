@@ -1755,6 +1755,7 @@ local function CleanWindow(sv)
   if not (Finite(w.left) and Finite(w.top)) then w.left, w.top = nil, nil end
   if not (Finite(w.scale) and w.scale >= ns.MIN_WINDOW_SCALE and w.scale <= ns.MAX_WINDOW_SCALE) then w.scale = nil end
   if not (Finite(w.alpha) and w.alpha >= ns.MIN_WINDOW_ALPHA and w.alpha <= 1) then w.alpha = 1 end
+  if w.qolBack ~= nil and not (Finite(w.qolBack) and w.qolBack >= 0 and w.qolBack <= 1) then w.qolBack = nil end -- (the Improvements tab's background)
   if not (Finite(w.w) and w.w >= ns.MIN_WINDOW_W and w.w <= ns.MAX_WINDOW_W) then w.w = nil end
   if not (Finite(w.h) and w.h >= ns.MIN_WINDOW_H and w.h <= ns.MAX_WINDOW_H) then w.h = nil end
   -- the tab and the page shown last (Options.lua: opened again on them); QOL: the Improvements
