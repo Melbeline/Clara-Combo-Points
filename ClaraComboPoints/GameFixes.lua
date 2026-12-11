@@ -196,6 +196,38 @@ modelsWatch:RegisterEvent("PLAYER_LOGOUT")
 modelsWatch:SetScript("OnEvent", function() if modelsDone and modelsDone ~= "off" then KeepModels() end end)
 
 ---------------------------------------------------------------------------
+-- The PvP timer by the faction icon of the player's portrait (the game's PlayerPVPTimerText: "4 m", the minutes only
+-- above 90 seconds): its seconds too, as a bare number, "4 m 32" ("4 m 05"; "32" under a minute). The game writes it at
+-- each frame (PlayerFrame_OnUpdate, from its own count of the time left); Clara writes it again just after, from that
+-- same count, the minutes in the game's own word. Ticked by default; unticked: the game's text from its next frame.
+---------------------------------------------------------------------------
+function ns:PvpSeconds() return not self.sv or self.sv.pvpSeconds ~= false end
+function ns:SetPvpSeconds(on) if on then self.sv.pvpSeconds = nil else self.sv.pvpSeconds = false end end
+
+-- the time left (milliseconds, as the game counts it) in minutes and seconds
+function ns.PvpTimerText(ms)
+  if type(ms) ~= "number" or (issecretvalue and issecretvalue(ms)) or ms < 0 then return nil end
+  local seconds = math.floor(ms / 1000) -- (as the game: its own text rounds the same way)
+  local minutes = math.floor(seconds / 60)
+  seconds = seconds - minutes * 60
+  if minutes > 0 then return (_G.MINUTE_ONELETTER_ABBR or "%d m"):format(minutes) .. (" %02d"):format(seconds) end
+  return tostring(seconds)
+end
+
+local pvpHooked
+local function HookPvpTimer()
+  local frame, text = _G.PlayerFrame, _G.PlayerPVPTimerText
+  if pvpHooked or not (frame and frame.HookScript and text and text.SetText) then return end
+  pvpHooked = true
+  frame:HookScript("OnUpdate", function()
+    if not ns:PvpSeconds() or not text:IsShown() then return end
+    local shown = ns.PvpTimerText(rawget(text, "timeLeft"))
+    if shown then text:SetText(shown) end
+  end)
+end
+ns.HookPvpTimer = HookPvpTimer -- (for the tests)
+
+---------------------------------------------------------------------------
 -- The game's options set once (Clara's defaults)
 ---------------------------------------------------------------------------
 -- Each with the version that brought it: set once, when that version is new to the account (or the character, for an
@@ -256,6 +288,7 @@ login:SetScript("OnEvent", function(self)
   if ns:NoSpellPush() then SetPush("0") end
   ns:ApplyGameDefaults()
   ns:ApplyModels()
+  HookPvpTimer()
 end)
 
 ---------------------------------------------------------------------------
