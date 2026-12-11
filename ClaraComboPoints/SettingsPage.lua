@@ -191,6 +191,9 @@ local function Build()
   Check("SP_NO_BLINK", ns.NoBlink, ns.SetNoBlink, "noBlink")
   -- A spell just learned not put on the action bars (GameFixes.lua)
   Check("SP_NO_SPELL_PUSH", ns.NoSpellPush, ns.SetNoSpellPush, "noSpellPush")
+  -- Character Models (Standard or High Definition) kept for each character (GameFixes.lua); shown when the game offers
+  -- the choice
+  Check("SP_MODELS_PER_CHAR", ns.ModelsPerChar, ns.SetModelsPerChar, "modelsPerChar", function() return ns.ModelsOffered() end)
   -- The threat percent over the game's target and focus frames (UnitBoxes.lua)
   Check("SP_THREAT_BOX", ns.ThreatBox, ns.SetThreatBox, "threatBox")
   -- Alt + left click in the bags: Disenchant (Disenchant.lua)
