@@ -647,7 +647,15 @@ local function Build(holder, asTab)
   end
   local timer
   box:HookScript("OnTextChanged", function(self, user)
-    if not user or not ui.frame then return end
+    if not ui.frame then return end
+    if not user then
+      -- (emptied by its clear cross: the search over, its count and "Not found" gone, the window back at its bottom)
+      if (self:GetText() or "") == "" then
+        if timer then timer:Cancel(); timer = nil end
+        if ns:SearchKey(Search(ui.frame).query or "") ~= "" then Count(ui, Typed(ui.frame, "")) end
+      end
+      return
+    end
     if timer then timer:Cancel() end
     local frame, text = ui.frame, self:GetText() or ""
     timer = C_Timer.NewTimer(WAIT, function()
@@ -764,7 +772,8 @@ local function Watch(self, elapsed)
   end
 end
 
--- A chat tab's images, as the game's (ChatTabArtTemplate): its back, the selected tab's look, the mouse's light
+-- A chat tab's images, as the game's (ChatTabArtTemplate): its back, the selected tab's look (no light under the mouse:
+-- a yellow sheet over the whole tab)
 local TAB = "Interface\\ChatFrame\\ChatFrameTab-"
 local function TabArt(tab)
   local function Part(layer, file, point, x, add)
@@ -785,9 +794,8 @@ local function TabArt(tab)
   end
   tab.back = Row("BACKGROUND", "BG")
   tab.active = Row("BORDER", "Selected", true)
-  tab.light = Row("HIGHLIGHT", "Highlight", true)
   local gold = NORMAL_FONT_COLOR or { r = 1, g = 0.82, b = 0 }
-  for _, row in ipairs({ tab.active, tab.light }) do
+  for _, row in ipairs({ tab.active }) do
     for _, t in ipairs(row) do if t.SetVertexColor then t:SetVertexColor(gold.r, gold.g, gold.b) end end
   end
   for _, t in ipairs(tab.active) do t:Hide() end

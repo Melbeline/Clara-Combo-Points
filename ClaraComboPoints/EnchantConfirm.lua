@@ -2,7 +2,11 @@
 -- for an enchant), unticked by default, the account's. Ticked, the game's "Do you want to replace X with Y?" is
 -- answered Yes for the player as it opens: the enchant the player chose put on over the one there, by the game's own
 -- call (the one its Yes button makes), its window taken away. For an enchant put on an item from the professions
--- window, from the bags, or in the trade window (each one the player's own Enchant).
+-- window, from the bags, or in the trade window (each one the player's own Enchant). Answered, the enchant is cast
+-- within a moment (the game's cast starts, ends or fails): when nothing is cast, the game took no notice of Clara's
+-- answer (an armor kit from the bags left on the item it was used on, the question gone): the game's window is shown
+-- again for the player to answer, and for the rest of the session that question is left to the player. Its state in
+-- /cl souris (the "enchant replace" line).
 
 local ADDON, ns = ...
 local L = ns.L
@@ -21,25 +25,82 @@ function ns:SetEnchantConfirm(on)
   if ns.EnchantConfirmUpdate then ns.EnchantConfirmUpdate() end
 end
 
+local WAIT = 1.5 -- (seconds for the enchant's cast to show once answered)
+local CAST = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_CHANNEL_START" }
+local left = {}       -- which -> true: Clara's answer not taken this session, the question left to the player
+local watching        -- the question answered, its cast awaited: { which, existing, replacement }
+local last = "nothing yet"
+
 local function Hide(which)
   if StaticPopup_Hide then StaticPopup_Hide(which) end
 end
 
-local function Answer(which)
+local watcher = CreateFrame("Frame")
+local function Taken()
+  watching = nil
+  watcher:UnregisterAllEvents()
+end
+-- Nothing cast: the game's window again, the player answers (and does from now on)
+local function NotTaken(why)
+  local w = watching
+  if not w then return end
+  Taken()
+  w.again = true
+  left[w.which] = true
+  last = why .. ": the game's question shown again"
+  if StaticPopup_Show then StaticPopup_Show(w.which, w.existing, w.replacement) end
+end
+watcher:SetScript("OnEvent", function(_, event, a1)
+  if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+    if a1 == ADDON then NotTaken("Clara's answer refused by the game") end
+    return
+  end
+  if watching then
+    last = "answered Yes for you (" .. watching.which .. "), the enchant cast"
+    Taken()
+  end
+end)
+
+local function Answer(which, existing, replacement)
   local name = YES[which]
   if not (name and ns:EnchantConfirm()) then return end
+  if left[which] then
+    last = "left to you: Clara's answer was not taken earlier this session"
+    return
+  end
   local fn = (C_Item and C_Item[name]) or _G[name]
   if type(fn) ~= "function" then return end
-  if not pcall(fn) then return end -- (the game's window left: the player answers)
+  local w = { which = which, existing = existing, replacement = replacement }
+  watching = w
+  for _, e in ipairs(CAST) do pcall(watcher.RegisterUnitEvent, watcher, e, "player") end
+  pcall(watcher.RegisterEvent, watcher, "ADDON_ACTION_BLOCKED")
+  pcall(watcher.RegisterEvent, watcher, "ADDON_ACTION_FORBIDDEN")
+  if not pcall(fn) then -- (the game's window left: the player answers)
+    Taken()
+    last = "the game refused Clara's answer: left to you"
+    return
+  end
+  if watching ~= w then return end -- (refused at once: shown again)
   Hide(which)
   -- (the game's window opened after this, the same moment: taken away too)
-  if C_Timer and C_Timer.After then C_Timer.After(0, function() Hide(which) end) end
+  if C_Timer and C_Timer.After then
+    C_Timer.After(0, function() if not w.again then Hide(which) end end)
+    C_Timer.After(WAIT, function() if watching == w then NotTaken("nothing cast after Clara's answer") end end)
+  end
 end
 ns.EnchantConfirmAnswer = Answer -- (for its test)
 
 local events = CreateFrame("Frame")
 for which in pairs(YES) do pcall(events.RegisterEvent, events, which) end
-events:SetScript("OnEvent", function(_, event) Answer(event) end)
+events:SetScript("OnEvent", function(_, event, existing, replacement) Answer(event, existing, replacement) end)
+
+function ns:EnchantConfirmReport()
+  local off = {}
+  for which in pairs(left) do off[#off + 1] = which end
+  table.sort(off)
+  return ("enchant replace: auto-confirm box %s, left to you this session: %s, last: %s"):format(
+    ns:EnchantConfirm() and "ticked" or "unticked", #off > 0 and table.concat(off, ", ") or "none", last)
+end
 
 ---------------------------------------------------------------------------
 -- The box, left of the Enchant button (left of Enchant All when the game shows it), its name left of it
