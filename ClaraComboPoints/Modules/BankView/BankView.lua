@@ -7,8 +7,12 @@
 --   * its slots: the bank's own, then each bag's in the order of its bag slots, 8 to a row, 88 to a page (a page tab
 --     on the right for each, as the game's), each slot drawn as the game's (an empty slot's frame, a full one's, the
 --     item's quality, its count, its quest mark); hovering a bag slot lights that bag's slots (the game's blue);
---   * a menu at its top left picks the character (the player's characters seen at a bank: the list grows as each one
---     opens its bank); the character played by default, or the last one picked (a box on Clara's page);
+--   * a menu at its top left picks the character (the character played, and the player's characters seen at a bank:
+--     the list grows as each one opens its bank), each with its level; the character played by default, or the last one
+--     picked (a box on Clara's page); beside it, on the owner's accounts (a box on Clara's page for the others), a menu
+--     of the WoW accounts (ICKSTU, WANJ, WoW1: the gold tracker's) that keeps only one account's characters in the list,
+--     or All; a gear by the close button: how the list is sorted (by level, the highest or the lowest first, by role as
+--     in the mail's list, by name, by the last visit to the bank, by account), and the character played at the top;
 --   * its search box lights the items whose name holds the text, as the game's (the others darkened);
 --   * a character whose bank was never seen: an empty bank, every texture drawn; "seen ... ago" under the slots.
 -- The banks come from Reverse Engineering's data (Modules/Crafting: read each time a bank is open, sent at once to the
@@ -57,6 +61,27 @@ function ns:SetBankViewLast(on)
   if not self.sv then return end
   self.sv.bankViewLast = on and true or nil
 end
+-- The accounts' menu: on by default on the owner's accounts (ns.OwnersAccount), off on the others; a box on Clara's
+-- page. (The gold tracker tells each character's account: shown only while it runs.)
+function ns:BankViewAccounts()
+  local v = self.sv and self.sv.bankViewAccounts
+  if v ~= nil then return v == true end
+  return ns.OwnersAccount ~= nil and ns.OwnersAccount() == true
+end
+function ns:SetBankViewAccounts(on)
+  if not self.sv then return end
+  self.sv.bankViewAccounts = on and true or false
+  if ns.BankViewRefresh then ns.BankViewRefresh() end
+end
+-- How the character list is sorted (the gear's menu): "leveldown" (the default), "levelup", "role", "name", "seen",
+-- "account"; the character played at the top or not
+local SORTS = { "leveldown", "levelup", "role", "name", "seen", "account" }
+local function Sort()
+  local v = ns.sv and ns.sv.bankViewSort
+  for _, k in ipairs(SORTS) do if v == k then return v end end
+  return "leveldown"
+end
+local function MeFirst() return ns.sv ~= nil and ns.sv.bankViewMeFirst == true end
 
 ---------------------------------------------------------------------------
 -- The characters and their banks
@@ -85,22 +110,135 @@ local function ClassHex(class)
   return ("ff%02x%02x%02x"):format(floor((color.r or 1) * 255), floor((color.g or 1) * 255), floor((color.b or 1) * 255))
 end
 
--- The player's characters whose bank was seen (the list grows as each one logs in and opens its bank): this one
--- first, then by name. (The others the data knows, mailed to and never logged in here, are not listed.)
-local function Characters()
+-- A character's record in the gold tracker (its level, its account), by its key or else its whole name; nil while the
+-- gold tracker does not run or does not know it
+local function MoneyRec(key)
+  local G = ns.Money
+  local chars = G and G.db and G.db.chars
+  if type(chars) ~= "table" or type(key) ~= "string" then return nil end
+  if type(chars[key]) == "table" then return chars[key] end
+  local name = NameOf(key):lower()
+  for _, rec in pairs(chars) do
+    if type(rec) == "table" and type(rec.n) == "string" and G.FullName and G.FullName(rec):lower() == name then return rec end
+  end
+end
+-- Its level (the character played's as it is now), or nil
+local function LevelOf(key)
+  if key ~= nil and key == Me() and UnitLevel then
+    local ok, level = pcall(UnitLevel, "player")
+    if ok and type(level) == "number" and not issecret(level) and level > 0 then return level end
+  end
+  local rec = MoneyRec(key)
+  return rec and type(rec.l) == "number" and rec.l > 0 and rec.l or nil
+end
+-- Its WoW account's id (the gold tracker's), or nil
+local function AccountOf(key)
+  local G = ns.Money
+  if not (G and G.db) then return nil end
+  if key ~= nil and key == Me() then return G.Canon and G.Canon(G.db.me) or G.db.me end
+  local rec = MoneyRec(key)
+  local a = rec and rec.a
+  return a and (G.Canon and G.Canon(a) or a) or nil
+end
+local function AccountName(id)
+  local G = ns.Money
+  return id and G and G.AccountName and G.AccountName(id) or nil
+end
+-- The accounts' menu shown: its box on, and the gold tracker running
+local function AccountsShown() return ns:BankViewAccounts() and ns.Money ~= nil and ns.Money.db ~= nil end
+
+-- Its role, as in the mail's list (Modules/Mail: its categories in their order, the friends' and customers' left out:
+-- not the player's characters), as a rank (the lowest first); none: after them
+local NOT_ROLES = { friend = true, customer = true }
+local function RoleRank(key)
+  local M = ns.Mail
+  if not (M and M.Categories and M.HasCategory) then return math.huge end
+  local name = NameOf(key)
+  local rank = 0
+  for _, c in ipairs(M.Categories()) do
+    if not NOT_ROLES[c.id] then
+      rank = rank + 1
+      local ok, has = pcall(M.HasCategory, name, c.id)
+      if ok and has then return rank end
+    end
+  end
+  return math.huge
+end
+
+local state -- (the window's: below)
+
+-- The characters listed: the character played, and the player's characters whose bank was seen (the list grows as
+-- each one logs in and opens its bank); only one account's when its menu picked one; sorted as the gear's menu says.
+-- (The others the data knows, mailed to and never logged in here, are not listed.)
+local function Characters(all)
   local list, here = {}, false
   for key, c in pairs(C.db and C.db.chars or {}) do
     if type(c) == "table" and c.view then list[#list + 1] = key; here = here or key == Me() end
   end
-  -- (this character at its open bank, kept or not yet)
-  if not here and Me() and C.LiveView and C.LiveView() then list[#list + 1] = Me() end
+  -- (this character, its bank kept or not: a bank never seen is shown empty, and the character played stays in the list
+  -- whichever one is shown)
+  if not here and Me() then list[#list + 1] = Me() end
+  local account = not all and state and state.account
+  if account and AccountsShown() then
+    local kept = {}
+    for _, key in ipairs(list) do if AccountOf(key) == account then kept[#kept + 1] = key end end
+    list = kept
+  end
+  local sort, me = Sort(), Me()
+  local cache = {}
+  local function Get(key, what, fn)
+    cache[key] = cache[key] or {}
+    local v = cache[key][what]
+    if v == nil then v = fn(key); cache[key][what] = v == nil and false or v end
+    return v or nil
+  end
+  local function Level(key) return Get(key, "level", LevelOf) or 0 end
+  local function Name(key) return Get(key, "name", function(k) return NameOf(k):lower() end) end
+  local function Seen(key)
+    return Get(key, "seen", function(k)
+      if k == me and C.LiveView and C.LiveView() then return math.huge end
+      local c = C.db.chars[k]
+      return c and c.view and c.view.at or 0
+    end)
+  end
+  local accountRank = {}
+  if sort == "account" and ns.Money and ns.Money.Accounts then
+    for i, id in ipairs(ns.Money.Accounts()) do accountRank[id] = i end
+  end
   table.sort(list, function(a, b)
-    if (a == Me()) ~= (b == Me()) then return a == Me() end
-    return NameOf(a) < NameOf(b)
+    if MeFirst() and (a == me) ~= (b == me) then return a == me end
+    if sort == "levelup" then
+      local la, lb = Level(a), Level(b)
+      if la ~= lb then
+        if la == 0 or lb == 0 then return lb == 0 end -- (a level not known: last)
+        return la < lb
+      end
+    elseif sort == "role" then
+      local ra, rb = Get(a, "role", RoleRank), Get(b, "role", RoleRank)
+      if ra ~= rb then return ra < rb end
+      local la, lb = Level(a), Level(b)
+      if la ~= lb then return la > lb end
+    elseif sort == "name" then
+      -- (by name alone: below)
+    elseif sort == "seen" then
+      local sa, sb = Seen(a), Seen(b)
+      if sa ~= sb then return sa > sb end
+    elseif sort == "account" then
+      local ra = accountRank[Get(a, "account", AccountOf) or ""] or math.huge
+      local rb = accountRank[Get(b, "account", AccountOf) or ""] or math.huge
+      if ra ~= rb then return ra < rb end
+      local la, lb = Level(a), Level(b)
+      if la ~= lb then return la > lb end
+    else -- leveldown
+      local la, lb = Level(a), Level(b)
+      if la ~= lb then return la > lb end
+    end
+    if Name(a) ~= Name(b) then return Name(a) < Name(b) end
+    return a < b
   end)
   return list
 end
-ns.BankViewCharacters, ns.BankViewNameOf = Characters, NameOf -- (for the tests)
+ns.BankViewCharacters, ns.BankViewNameOf, ns.BankViewLevelOf = Characters, NameOf, LevelOf -- (for the tests)
 
 local function Total(view)
   local n = 0
@@ -130,9 +268,9 @@ end
 ---------------------------------------------------------------------------
 -- The window, drawn as the game's bank
 ---------------------------------------------------------------------------
-local frame, search, dropdown, seenText, bagText
+local frame, search, dropdown, accountDropdown, gear, seenText, bagText
 local buttons, bagButtons, pageTabs = {}, {}, {}
-local state = { who = nil, bank = "char", page = 1, glow = nil }
+state = { who = nil, bank = "char", page = 1, glow = nil, account = nil }
 
 -- The character shown: the one picked, else this one, else the first whose bank was seen
 local function Who() return state.who or Me() or Characters()[1] end
@@ -353,6 +491,16 @@ Refresh = function()
     local c = C.db.chars[who or ""]
     dropdown:SetText(("|c%s%s|r"):format(ClassHex(c and c.class), who and NameOf(who) or MyName()))
   end
+  -- (the accounts' menu: beside the characters', on the owner's accounts)
+  if accountDropdown then
+    local shown = AccountsShown()
+    if not shown then state.account = nil end
+    accountDropdown:SetShown(shown)
+    if dropdown then dropdown:SetWidth(shown and 165 or 180) end
+    if shown and accountDropdown.SetText then
+      accountDropdown:SetText(state.account and (AccountName(state.account) or "?") or L.BV_ALL_ACCOUNTS)
+    end
+  end
   LayTabs(view)
 end
 ns.BankViewRefresh = function() if Refresh then Refresh() end end
@@ -443,8 +591,19 @@ local function BagButton(j)
   return b
 end
 
--- The character menu: every character whose bank was seen, the one shown always in it (a menu without it blanked the
--- name shown)
+-- A character's level at the right of its row: the character shown's in gold, the highest level's in white, the others'
+-- in green (the game's menus: a font string attached, as the chat menu's shortcuts)
+local function LevelText(key)
+  local level = LevelOf(key)
+  if not level then return nil end
+  local top = (GetMaxLevelForPlayerExpansion and GetMaxLevelForPlayerExpansion()) or (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+  local color = key == Who() and "ffffd100" or (level >= top and "ffebebeb" or "ff9cc46a")
+  return ("|c%s%s|r"):format(color, L.BV_LEVEL:format(level))
+end
+ns.BankViewLevelText = LevelText -- (for the tests)
+
+-- The character menu: the characters listed (Characters), the one shown always in it (a menu without it blanked the
+-- name shown), each with its level at the right
 local function Menu(root)
   -- (a long list scrolls, MENU_ROWS at a time)
   if root.SetScrollMode then root:SetScrollMode(MENU_ROWS * MENU_ROW_HEIGHT) end
@@ -455,14 +614,81 @@ local function Menu(root)
   for _, key in ipairs(list) do
     local c = C.db.chars[key]
     local label = ("|c%s%s|r"):format(ClassHex(c and c.class), NameOf(key))
-    root:CreateRadio(label, function() return Who() == key end, function()
+    local radio = root:CreateRadio(label, function() return Who() == key end, function()
       state.who, state.bank, state.page = key, "char", 1
       if ns.sv then ns.sv.bankViewWho = key end -- (the last one picked: shown first next time, the box on)
       Refresh()
     end, key)
+    local level = LevelText(key)
+    if level and type(radio) == "table" and radio.AddInitializer then
+      radio:AddInitializer(function(button)
+        if not button.AttachFontString then return end
+        local text = button:AttachFontString()
+        text:SetPoint("RIGHT")
+        text:SetJustifyH("RIGHT")
+        if text.SetTextToFit then text:SetTextToFit(level) else text:SetText(level) end
+        -- (the row wide enough for both: the name, a gap, the level)
+        if button.fontString and button.fontString.GetUnboundedStringWidth and text.GetUnboundedStringWidth then
+          local width = button.fontString:GetUnboundedStringWidth() + text:GetUnboundedStringWidth() + 46
+          if button.GetWidth and button:GetWidth() < width and button.SetWidth then button:SetWidth(width) end
+        end
+      end)
+    end
   end
 end
 ns.BankViewMenu = Menu -- (for the tests)
+
+-- The accounts' menu: All, then each account with a character in the list (by its name: ICKSTU, WANJ, WoW1...).
+-- An account picked: its characters alone in the character menu; the character shown not one of them: its first one.
+local function AccountMenu(root)
+  local function Pick(id)
+    state.account = id
+    local list = Characters()
+    local listed = false
+    for _, key in ipairs(list) do listed = listed or key == Who() end
+    if id and not listed and list[1] then state.who, state.bank, state.page = list[1], "char", 1 end
+    Refresh()
+  end
+  root:CreateRadio(L.BV_ALL_ACCOUNTS, function() return state.account == nil end, function() Pick(nil) end, "all")
+  local seen, ids = {}, {}
+  for _, key in ipairs(Characters(true)) do
+    local id = AccountOf(key)
+    if id and not seen[id] then seen[id] = true; ids[#ids + 1] = id end
+  end
+  local order = {}
+  if ns.Money and ns.Money.Accounts then for i, id in ipairs(ns.Money.Accounts()) do order[id] = i end end
+  table.sort(ids, function(a, b)
+    local ra, rb = order[a] or math.huge, order[b] or math.huge
+    if ra ~= rb then return ra < rb end
+    return tostring(a) < tostring(b)
+  end)
+  for _, id in ipairs(ids) do
+    root:CreateRadio(AccountName(id) or "?", function() return state.account == id end, function() Pick(id) end, id)
+  end
+end
+ns.BankViewAccountMenu = AccountMenu -- (for the tests)
+
+-- The gear's menu: how the list is sorted, and the character played at the top
+local function GearMenu(root)
+  if root.CreateTitle then root:CreateTitle(L.BV_SORT_TITLE) end
+  for _, k in ipairs(SORTS) do
+    local shown = (k ~= "role" or ns.Mail ~= nil) and (k ~= "account" or AccountsShown())
+    if shown then
+      root:CreateRadio(L["BV_SORT_" .. k:upper()], function() return Sort() == k end, function()
+        if ns.sv then ns.sv.bankViewSort = k ~= "leveldown" and k or nil end
+        Refresh()
+      end, k)
+    end
+  end
+  if root.CreateDivider then root:CreateDivider() end
+  if root.CreateCheckbox then
+    root:CreateCheckbox(L.BV_SORT_ME_FIRST, MeFirst, function()
+      if ns.sv then ns.sv.bankViewMeFirst = not MeFirst() or nil end
+      Refresh()
+    end, "mefirst")
+  end
+end
+ns.BankViewGearMenu = GearMenu -- (for the tests)
 
 local function Build()
   frame = CreateFrame("Frame", "ClaraBankFrame", UIParent, "PortraitFrameTemplate")
@@ -522,6 +748,31 @@ local function Build()
     dropdown:SetWidth(180)
     dropdown:SetPoint("TOPLEFT", 60, -31)
     dropdown:SetupMenu(function(_, root) Menu(root) end)
+    local okA, ad = pcall(CreateFrame, "DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
+    if okA and ad then
+      accountDropdown = ad
+      accountDropdown:SetWidth(92)
+      accountDropdown:SetPoint("LEFT", dropdown, "RIGHT", 6, 0)
+      accountDropdown:SetupMenu(function(_, root) AccountMenu(root) end)
+      accountDropdown:Hide()
+    end
+  end
+  -- (the gear by the close button: its menu hangs from it, its top right corner on the gear's bottom right)
+  local okG, g = pcall(CreateFrame, "DropdownButton", nil, frame, "UIPanelIconDropdownButtonTemplate")
+  if okG and g then
+    gear = g
+    local close = frame.CloseButton or (frame.GetName and _G[(frame:GetName() or "") .. "CloseButton"])
+    if close then gear:SetPoint("RIGHT", close, "LEFT", -2, 0) else gear:SetPoint("TOPRIGHT", -30, -5) end
+    if gear.SetMenuAnchor and AnchorUtil and AnchorUtil.CreateAnchor then
+      gear:SetMenuAnchor(AnchorUtil.CreateAnchor("TOPRIGHT", gear, "BOTTOMRIGHT", 0, -2))
+    end
+    gear:SetupMenu(function(_, root) GearMenu(root) end)
+    gear:HookScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(L.BV_SORT_TITLE, 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    gear:HookScript("OnLeave", function() GameTooltip:Hide() end)
   end
 
   seenText = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
@@ -536,6 +787,7 @@ local function Build()
   end)
   ns.BankViewFrame, ns.BankViewButtons, ns.BankViewSearch = frame, buttons, search -- (for the tests)
   ns.BankViewTabs, ns.BankViewBags, ns.BankViewSeen, ns.BankViewDropdown = pageTabs, bagButtons, seenText, dropdown
+  ns.BankViewAccountDropdown, ns.BankViewGear = accountDropdown, gear
 end
 
 -- Opened: the character played, or the last one picked (the box on and that character's bank seen); a character
@@ -545,6 +797,7 @@ function ns.BankViewToggle(who)
   if who then
     state.who, state.bank, state.page = who, "char", 1
   elseif not frame:IsShown() then
+    state.account = nil -- (opened: every account's characters, All)
     local last = ns:BankViewLast() and ns.sv and ns.sv.bankViewWho or nil
     local listed = false
     for _, key in ipairs(last and Characters() or {}) do listed = listed or key == last end

@@ -314,6 +314,7 @@ local function Build()
   page.profCooldownList = cdList
   if ns.SetBankView then Box("SP_BANK_VIEW", ns.BankView, ns.SetBankView, "bankView") end -- (Modules/BankView: not in Light)
   if ns.SetBankViewLast then Box("SP_BANK_VIEW_LAST", ns.BankViewLast, ns.SetBankViewLast, "bankViewLast") end -- (the same: its menu)
+  if ns.SetBankViewAccounts then Box("SP_BANK_VIEW_ACCOUNTS", ns.BankViewAccounts, ns.SetBankViewAccounts, "bankViewAccounts") end -- (the same: its accounts' menu)
   Box("SP_LEGACY_TREE", ns.LegacyTree, ns.SetLegacyTree, "legacyTree") -- (LegacyTree.lua)
   Box("SP_MAP_GROUP_TOP", ns.MapGroupOnTop, ns.SetMapGroupOnTop, "mapGroupOnTop") -- (MapGroup.lua)
   Box("SP_BIOME_ICON", ns.BiomeIcon, ns.SetBiomeIcon, "biomeIcon") -- (Biome.lua)
