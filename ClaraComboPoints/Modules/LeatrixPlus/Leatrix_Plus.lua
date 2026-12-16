@@ -7496,19 +7496,31 @@
 			local FCF_IsChatWindowIndexActive = FCF_IsChatWindowIndexActive
 			local restoredMark = "|cffffd800" .. L["Restored"] .. " "
 
-			-- A window's lines, each with its color before it (the notices of restored lines left out)
-			local function WindowLines(chtfrm)
-				local list = {}
+			-- A line holding text the game protects (|K...|k: a community chat's line, a Battle.net name): the game shows it
+			-- in the session that got it only; put back in another session, it reads "Unknown". Left out of what is kept.
+			local function Protected(text)
+				return (text:gsub("||", "")):find("|K", 1, true) ~= nil
+			end
+			ClaraNS.ChatLineProtected = Protected -- (for the tests)
+
+			-- A window's lines, each with its color before it (the notices of restored lines left out; the lines the game
+			-- protects too, when kept for the next session: how many, given back)
+			local function WindowLines(chtfrm, forNextSession)
+				local list, dropped = {}, 0
 				for iMsg = 1, chtfrm:GetNumMessages() or 0 do
 					local chatMessage, r, g, b = chtfrm:GetMessageInfo(iMsg)
 					if chatMessage and canaccessvalue(chatMessage) and chatMessage:sub(1, #restoredMark) ~= restoredMark then
-						if r and g and b and canaccessvalue(r) and canaccessvalue(g) and canaccessvalue(b) then
-							chatMessage = RGBToColorCode(r, g, b) .. chatMessage
+						if forNextSession and Protected(chatMessage) then
+							dropped = dropped + 1
+						else
+							if r and g and b and canaccessvalue(r) and canaccessvalue(g) and canaccessvalue(b) then
+								chatMessage = RGBToColorCode(r, g, b) .. chatMessage
+							end
+							list[#list + 1] = chatMessage
 						end
-						list[#list + 1] = chatMessage
 					end
 				end
-				return list
+				return list, dropped
 			end
 
 			-- A line back in its window, in its color: through the window's AddMessage, or the game's own (raw: no other
@@ -7528,12 +7540,13 @@
 			local historyFrame = CreateFrame("FRAME")
 			historyFrame:RegisterEvent("PLAYER_LOGOUT")
 			historyFrame:SetScript("OnEvent", function()
-				local saved = { time = GetServerTime() }
+				local saved = { time = GetServerTime(), leftOut = 0 }
 				for i = 1, 50 do
 					local chtfrm = _G["ChatFrame" .. i]
 					if i ~= 2 and chtfrm and FCF_IsChatWindowIndexActive(i) then
-						local lines = WindowLines(chtfrm)
+						local lines, dropped = WindowLines(chtfrm, true)
 						if #lines > 0 then saved[i] = lines end
+						saved.leftOut = saved.leftOut + dropped
 					end
 				end
 				ClaraChatHistoryDB = saved
@@ -7543,6 +7556,10 @@
 			-- AddMessage (ScrollingMessageFrameMixin's), not the window's: every other addon's hook on the windows' AddMessage
 			-- ran again for each of thousands of lines already made, and the game halted seconds after the loading screen.
 			local saved = ClaraChatHistoryDB
+			-- (for /cl chat: the lines put back, those left out as the game protects them, at the last logout and now)
+			local stats = { restored = 0, leftOut = 0, leftAtLogout = type(saved) == "table" and tonumber(saved.leftOut) or nil,
+				savedAt = type(saved) == "table" and tonumber(saved.time) or nil }
+			ClaraNS.ChatHistoryStats = stats
 			if type(saved) == "table" then
 				ClaraNS.ChatRestoring = true
 				for i = 1, 50 do
@@ -7554,8 +7571,16 @@
 						chtfrm:Clear()
 						local count = 0
 						for k = 1, #old do
-							if type(old[k]) == "string" then AddLine(chtfrm, old[k], raw); count = count + 1 end
+							if type(old[k]) == "string" then
+								-- (a line kept before such lines were left out: left out now)
+								if Protected(old[k]) then
+									stats.leftOut = stats.leftOut + 1
+								else
+									AddLine(chtfrm, old[k], raw); count = count + 1
+								end
+							end
 						end
+						stats.restored = stats.restored + count
 						-- (the notice as it is, its color in its text: left out when the window is saved)
 						local put = raw and RAW or chtfrm.AddMessage
 						put(chtfrm, restoredMark .. count .. " " .. (count == 1 and L["message from previous session"] or L["messages from previous session"]) .. ".|r")
