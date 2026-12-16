@@ -26,7 +26,7 @@ M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN"); M.Fire("PLAY
 local function Run() while M.timers and #M.timers > 0 do M.RunTimer() end end
 local n = 0
 for _ in pairs(ns.RARES) do n = n + 1 end
-check(n == 520, "520 rares in the default list (" .. n .. ")")
+check(n == 519, "519 rares in the default list (" .. n .. ")")
 check(ns.RARES[14454] and ns.RARES[14454][1] == "The Windreaver" and ns.RARES[14454][2] == "Le Déchirevent"
   and ns.RARES[14454][3] == "Der Windhäscher", "RareScanner 1.60.1.19: The Windreaver, with its French and German names")
 check(ns.RARES[14461] and ns.RARES[14461][2] == nil and ns.RARES[14461][3] == "Baron Glutarr", "Baron Charr: French as in English")
@@ -38,6 +38,7 @@ check(spot and spot[1] == 60 and spot[2] == 1452 and spot[3]:match("^5660%-4100 
 check(ns.RARES[276194] and ns.RARES[276194][1] == "Dustwind Eggtender", "Dustwind Eggtender by its ID")
 check(ns.RARES[260468] and ns.RARES[260468][1] == '"Pyromancer" Braxton', "a name with quotes kept whole")
 check(not ns.RARES[277981] and not ns.RARES[11383] and not ns.RARES[12116], "the test creature and the friendly quest NPCs left out")
+check(not ns.RARES[471] and not ns.RARE_SPOTS[471], "RareScanner 1.60.1.20: Mother Fang left out, a normal elite in Forever")
 local flashed = M.flashed or 0
 S.units.nameplate1 = { name = "Dustwind Eggtender", guid = "Creature-0-4395-1-25-276194-0000ABC", level = 12, classification = "rare" }
 M.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")

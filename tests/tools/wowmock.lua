@@ -81,10 +81,10 @@ end
 M.Guard = Guard
 function UnitClass() return "Rogue", S.class end
 function UnitFactionGroup(u) return S.faction or "Alliance", S.faction or "Alliance" end
--- WoW Forever as it is (build 1.60.1.71346 of 9 December 2026; the player's own files of 3 December), the only version Clara is
+-- WoW Forever as it is (build 1.60.1.71427 of 14 December 2026; the player's own files of 3 December), the only version Clara is
 -- for: its build (toc 16001), no realm's name the whole session, names with a surname (unique in the region), its
 -- game rules telling its world (S.world: "PvE" by default, "PvP", "RP", "RPPvP", "Hardcore")
-function GetBuildInfo() return "1.60.1", "71346", "Dec 9 2026", 16001 end
+function GetBuildInfo() return "1.60.1", "71427", "Dec 14 2026", 16001 end
 function GetRealmName() return "" end
 function GetNormalizedRealmName() return "" end
 function RegionalUniqueNamesEnabled() return true end

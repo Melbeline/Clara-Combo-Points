@@ -97,8 +97,8 @@ check(codec.Decode(codec.Encode("PRINCE NAZJAK|1417|456|789|3")) == "PRINCE NAZJ
 check(codec.Encode("MOTHER FANG|1429|420|650|2") == "TU9USEVSIEZBTkd8MTQyOXw0MjB8NjUwfDI=", "the same text as UnitScan Hardcore's")
 local function Channel(raw, who, guid) M.Fire("CHAT_MSG_CHANNEL", "USHC B64:" .. codec.Encode(raw), who or "Bob-Forever", "", "5. ushccomms", "", "", 0, 5, "ushccomms", 0, 1, guid or "Player-1-0000B0B") end
 M.now = 2000
-Channel("MOTHER FANG|1417|470|800|0")
-check(M.flashed == 4 and secure.title:GetText() == "Mother Fang" and secure.sub:GetText() == "Seen close by another player",
+Channel("THUROS LIGHTFINGERS|1417|470|800|0")
+check(M.flashed == 4 and secure.title:GetText() == "Thuros Lightfingers" and secure.sub:GetText() == "Seen close by another player",
   "close by on your map: the alert, its name to target")
 M.now = 2100
 Channel("GRUFF SWIFTBITE|1417|900|100|0")
@@ -152,7 +152,7 @@ check(sent and sent[2] == "CHANNEL" and sent[3] == 3 and sent[1]:match("^USHC B6
   "a click in the world: sent in UnitScan Hardcore's format, on its channel")
 _G.NWB_CurrentLayer = nil
 M.now = 3200
-S.units.nameplate9 = { name = "Mother Fang", guid = "Creature-0-4395-0-25-471-0000AB3" }
+S.units.nameplate9 = { name = "Thuros Lightfingers", guid = "Creature-0-4395-0-25-61-0000AB3" }
 M.Fire("NAME_PLATE_UNIT_ADDED", "nameplate9")
 WorldFrame:GetScript("OnMouseDown")(WorldFrame, "LeftButton")
 check(#M.sent == 1, "no layer known (NovaWorldBuffs): nothing sent, as UnitScan Hardcore takes none")
@@ -194,7 +194,7 @@ check(page and page.parent == ns.qolThemes.quests, "UnitScan under Quests and pr
 M.ShowSettingsPage(page)
 local frame = page.frame
 check(frame.rares:GetChecked() and not frame.send:GetChecked() and frame.far:GetChecked(), "rares on, sending off, far sightings on")
-check((frame.rares.Text or frame.rares.text):GetText():find("520 creatures", 1, true), "the rares counted")
+check((frame.rares.Text or frame.rares.text):GetText():find("519 creatures", 1, true), "the rares counted")
 frame.send:Click()
 check(ns:ScanOption("send") == true, "the send box: on")
 frame.send:Click()

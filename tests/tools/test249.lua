@@ -11,7 +11,7 @@ if not io.open(ADDON_DIR .. "/Modules/Prices/Prices.lua", "rb") then -- (the Lig
   out("  ok   the Light version: no prices nor gold tracker"); out("0 failure(s)"); return
 end
 
-GetBuildInfo = function() return "1.60.1", "71346", "Dec 9 2026", 16001 end
+GetBuildInfo = function() return "1.60.1", "71427", "Dec 14 2026", 16001 end
 ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesitdie = false, enhancedraidframes = false, buyemall = false,
   leatrix = false, nodesight = false, wst = false, dynamiccam = false, dialogkey = false, xtolevel = false, minimapdrawer = false,
   classicui = false, tullarange = false, names = false, tooltipanchor = false, idtip = false, soloraidframe = false,

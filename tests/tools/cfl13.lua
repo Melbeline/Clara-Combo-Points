@@ -10,7 +10,7 @@ local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
 
 -- WoW Forever: no realm, names with surnames, its game rules
-GetBuildInfo = function() return "1.60.1", "71346", "Dec 9 2026", 16001 end
+GetBuildInfo = function() return "1.60.1", "71427", "Dec 14 2026", 16001 end
 RegionalUniqueNamesEnabled = function() return true end
 GetRealmName = function() return "" end
 GetNormalizedRealmName = function() return "" end

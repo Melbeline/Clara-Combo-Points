@@ -29,7 +29,7 @@ local function Choose(on) realSet("UnitSurnameOwn", on and "1" or "0") end
 local function Shown() return C_CVar.GetCVarBool("UnitSurnameOwn") end
 
 S.class = "ROGUE"; S.locale = "enUS"
-GetBuildInfo = function() return "1.60.1", "71346", "Dec 9 2026", 16001 end
+GetBuildInfo = function() return "1.60.1", "71427", "Dec 14 2026", 16001 end
 out("== nothing kept yet for any character (a first login with this version): the account's, nothing set")
 ClaraComboPointsDB = {}
 M.cvars.UnitSurnameOwn = "1"

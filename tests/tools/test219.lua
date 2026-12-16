@@ -7,7 +7,7 @@ local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
 local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c then fails = fails + 1 end end
-GetBuildInfo = function() return "1.60.1", "71346", "Dec 9 2026", 16001 end
+GetBuildInfo = function() return "1.60.1", "71427", "Dec 14 2026", 16001 end
 local standalone = io.open(ADDON_DIR .. "/ClassicQuestLog.toc", "rb")
 if standalone then standalone:close() end
 
