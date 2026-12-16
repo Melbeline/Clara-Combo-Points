@@ -233,6 +233,98 @@ modelsWatch:RegisterEvent("PLAYER_LOGOUT")
 modelsWatch:SetScript("OnEvent", function() if modelsDone and modelsDone ~= "off" then KeepModels() end end)
 
 ---------------------------------------------------------------------------
+-- The player's own name, first name alone or first name and surname (the game's options, Nameplates > Names: its
+-- surname box, the UnitSurnameOwn setting, which C_PlayerInfo.ShouldDisplaySurname follows) kept for each character,
+-- as the Character Models above: the game keeps one choice for the whole account. The choice made on a character (the
+-- game's box, anywhere the game sets it) is remembered for it, by its GUID, and set again at its login, live. A
+-- character never seen: the account's choice as it is then, kept for it. Ticked by default; unticked: the game's own,
+-- one choice for the account.
+---------------------------------------------------------------------------
+local SURNAME = "UnitSurnameOwn"
+function ns:SurnamePerChar() return not self.sv or self.sv.surnamePerChar ~= false end
+
+local function SurnameOffered()
+  local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+  if not get then return false end
+  local ok, v = pcall(get, SURNAME)
+  return ok and v ~= nil
+end
+ns.SurnameOffered = SurnameOffered
+
+-- The account's choice now: true, the surname shown
+local function SurnameNow()
+  local get = (C_CVar and C_CVar.GetCVarBool) or GetCVarBool
+  if not get then return nil end
+  local ok, on = pcall(get, SURNAME)
+  if ok and type(on) == "boolean" then return on end
+end
+
+local function KeepSurname(on)
+  local sv = ns.sv
+  local me = UnitGUID and UnitGUID("player")
+  if not (sv and type(me) == "string" and ns:SurnamePerChar() and SurnameOffered()) then return end
+  if on == nil then on = SurnameNow() end
+  if type(on) ~= "boolean" then return end
+  sv.surnameChars = type(sv.surnameChars) == "table" and sv.surnameChars or {}
+  sv.surnameChars[me] = on
+end
+
+-- This character's choice set again (at the login; after the fight when in one); what was done, for /cl souris
+local surnameDone
+local surnameFight = CreateFrame("Frame")
+function ns:ApplySurname()
+  local sv = self.sv
+  local me = UnitGUID and UnitGUID("player")
+  if not (sv and type(me) == "string" and self:SurnamePerChar() and SurnameOffered()) then
+    surnameDone = "off"
+    return surnameDone
+  end
+  local want = type(sv.surnameChars) == "table" and sv.surnameChars[me]
+  if type(want) ~= "boolean" then -- (never seen: the account's as it is, kept for it)
+    KeepSurname()
+    surnameDone = "the account's kept (first seen)"
+    return surnameDone
+  end
+  if SurnameNow() == want then surnameDone = "already"; return surnameDone end
+  if InCombatLockdown and InCombatLockdown() then
+    surnameDone = "waiting for the fight's end"
+    surnameFight:RegisterEvent("PLAYER_REGEN_ENABLED")
+    return surnameDone
+  end
+  local set = (C_CVar and C_CVar.SetCVar) or SetCVar
+  local ok = set and pcall(set, SURNAME, want and "1" or "0")
+  surnameDone = (ok and SurnameNow() == want) and "set" or "refused"
+  return surnameDone
+end
+surnameFight:SetScript("OnEvent", function(self)
+  self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+  ns:ApplySurname()
+end)
+
+function ns:SurnameReport()
+  local sv = self.sv
+  local me = UnitGUID and UnitGUID("player")
+  local want = sv and type(sv.surnameChars) == "table" and me and sv.surnameChars[me]
+  return ("own name: %s, this character's %s, at the login %s"):format(
+    SurnameOffered() and (self:SurnamePerChar() and "kept per character" or "the account's (unticked)") or "not offered by the game",
+    want == true and "first name and surname" or want == false and "first name alone" or "not known yet",
+    tostring(surnameDone or "not looked at"))
+end
+
+function ns:SetSurnamePerChar(on)
+  if on then self.sv.surnamePerChar = nil; KeepSurname() else self.sv.surnamePerChar = false end
+end
+
+-- the game's own box followed: each change of the setting kept for this character; the account's at the logout too
+local surnameWatch = CreateFrame("Frame")
+surnameWatch:RegisterEvent("CVAR_UPDATE")
+surnameWatch:RegisterEvent("PLAYER_LOGOUT")
+surnameWatch:SetScript("OnEvent", function(_, event, name)
+  if not surnameDone or surnameDone == "off" then return end
+  if event == "PLAYER_LOGOUT" or (type(name) == "string" and name:lower() == SURNAME:lower()) then KeepSurname() end
+end)
+
+---------------------------------------------------------------------------
 -- The PvP timer by the faction icon of the player's portrait (the game's PlayerPVPTimerText: "4 m", the minutes only
 -- above 90 seconds): its seconds too, as a bare number, "4 m 32" ("4 m 05"; "32" under a minute). The game writes it at
 -- each frame (PlayerFrame_OnUpdate, from its own count of the time left); Clara writes it again just after, from that
@@ -377,6 +469,7 @@ login:SetScript("OnEvent", function(self)
   if ns:NoInteractTip() then QuietInteractTip() end
   ns:ApplyGameDefaults()
   ns:ApplyModels()
+  ns:ApplySurname()
   HookPvpTimer()
 end)
 
@@ -941,6 +1034,10 @@ function ns:MouseReport()
   end
   if ns.ModelsReport then
     local ok, line = pcall(ns.ModelsReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
+  if ns.SurnameReport then
+    local ok, line = pcall(ns.SurnameReport, ns)
     if ok and line then out[#out + 1] = line end
   end
   if ns.SpecSwapReport then
