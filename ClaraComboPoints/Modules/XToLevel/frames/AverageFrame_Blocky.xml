@@ -525,6 +525,8 @@
 						<OnMouseUp>
 							if XToLevel.db.profile.general.allowSettingsClick and button == "RightButton" then
 								XToLevel.Config:Open("Timer")
+							elseif button == "MiddleButton" then
+								XToLevel.Player:TimerMiddleClick()
 							end
 						</OnMouseUp>
                     </Scripts> 

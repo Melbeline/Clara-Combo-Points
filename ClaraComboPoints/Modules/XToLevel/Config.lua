@@ -120,6 +120,7 @@ function XToLevel.Config:Initialize()
 	    OnAccept = function()
 	        XToLevel.db.char.data.timer.start = GetTime()
 			XToLevel.db.char.data.timer.total = 0
+			XToLevel.db.char.data.timer.fresh = nil
 			XToLevel.Average:UpdateTimer()
 			XToLevel.LDB:UpdateTimer()
 	    end,
@@ -1382,6 +1383,7 @@ function XToLevel.Config:Verify()
         XToLevel.db.char.data.timer.start = GetTime();
         XToLevel.db.char.data.timer.total = 0;
         XToLevel.db.char.data.timer.lastUpdated = GetTime();
+        XToLevel.db.char.data.timer.fresh = nil;
     end
     
     -- Dungeon data

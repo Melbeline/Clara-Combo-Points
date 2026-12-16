@@ -123,6 +123,7 @@ function XToLevel.LDB:InitializeTimer()
         XToLevel.Tooltip:Hide()
     end
     function self.timerObject:OnClick(button)
+        if button == "MiddleButton" then XToLevel.Player:TimerMiddleClick() return end -- (Clara: a double one, counted again)
         XToLevel.Config:Open("Timer")
     end
 

@@ -114,6 +114,10 @@ XToLevel.AverageFrameAPI["Blocky"] =
     ShowTooltip = function(self, mode)
         if not self.isMoving and XToLevel.db.profile.averageDisplay.tooltip then
 	        local footer = (XToLevel.db.profile.general.allowSettingsClick and L['Right Click To Configure']) or nil
+	        -- (Clara: on the time to level, its middle double-click told)
+	        if (mode == "timer" or XToLevel.db.profile.averageDisplay.combineTooltip) and XToLevel.db.profile.timer.enabled then
+	            footer = (footer and (footer .. "\n") or "") .. ClaraNS.L.XTL_RESET_HINT
+	        end
 	        -- a1 = child anchor point, f1 = parent frame, a2 = anchor-at point.
 	        local a1, f1, a2 = XToLevel.Lib:FindAnchor(ClaraXToLevel_AverageFrame_Blocky_PlayerFrame);
 	        if XToLevel.db.profile.averageDisplay.orientation == "v" then
