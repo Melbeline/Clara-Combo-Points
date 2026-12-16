@@ -27,6 +27,8 @@ SpellCatalog.lua
 SpellNames.lua
 Who.lua
 Flyout.lua
+AmmoFlyout.lua
+InspectTabs.lua
 GameFixes.lua
 RestedXP.lua
 PlayerInfo.lua
