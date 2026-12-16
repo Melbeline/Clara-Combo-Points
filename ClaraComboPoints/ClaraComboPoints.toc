@@ -62,6 +62,7 @@ CommunityChat.lua
 ProfessionBar.lua
 MailSubject.lua
 CraftShortcut.lua
+ReagentSearch.lua
 RecipeCounts.lua
 QuestShare.lua
 SitKey.lua
