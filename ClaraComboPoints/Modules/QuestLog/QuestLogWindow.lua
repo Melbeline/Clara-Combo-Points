@@ -614,6 +614,39 @@ local function SavedScale()
   return scale and math.max(MIN_SCALE, math.min(MAX_SCALE, scale)) or 1
 end
 
+-- Beside the game's windows, as the game puts its own side by side: a window of the game open (the mail, the
+-- character's, the communities', the macros'...), the log stands at its right, its top with theirs; none open
+-- any more, back at its own place. The world map left out (the log over it, as before). Moved by hand while beside
+-- one: left where it is put while that window stays open (and that place kept as its own).
+local BESIDE_GAP, BESIDE_RISE = 24, 12 -- (its book's ring clear of the window; its top as high above theirs as at home)
+local beside, besideHooked, leftBeside = nil, setmetatable({}, { __mode = "k" }), nil
+local PANEL_AREAS = { "left", "doublewide", "center", "right" }
+local function ScreenOf(f) return f:GetEffectiveScale() / UIParent:GetEffectiveScale() end
+-- The rightmost of the game's windows open now: it, its right edge and its top in the screen's units
+local function RightmostPanel()
+  if type(GetUIPanel) ~= "function" then return nil end
+  local best
+  for _, key in ipairs(PANEL_AREAS) do
+    local ok, p = pcall(GetUIPanel, key)
+    if ok and type(p) == "table" and p ~= frame and p ~= WorldMapFrame and p.IsShown and p:IsShown() then
+      local right, top = p:GetRight(), p:GetTop()
+      if right and top then
+        local s = ScreenOf(p)
+        right, top = right * s, top * s
+        if not best or right > best.right then best = { panel = p, right = right, top = top } end
+      end
+    end
+  end
+  return best
+end
+local Place
+local function PlaceSoon() C_Timer.After(0, function() if Place then Place() end end) end
+local function HookPanel(p)
+  if besideHooked[p] or not p.HookScript then return end
+  besideHooked[p] = true
+  p:HookScript("OnHide", PlaceSoon) -- (closed by any path, the panel manager's or a plain Hide)
+end
+
 local function PlaceWindow()
   local pos = Q.Store().pos
   local x, y = HOME_X, HOME_Y
@@ -624,6 +657,36 @@ local function PlaceWindow()
   frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x / scale, y / scale) -- (offsets in its own, scaled, units)
 end
 
+-- Where it stands now: beside the rightmost window of the game open, else at its own place
+Place = function()
+  if not (frame and frame:IsShown()) or frame.sizing or frame.moving then return end
+  local b = RightmostPanel()
+  if b and leftBeside == b.panel then return end -- (moved by hand beside this one: left there)
+  leftBeside = nil
+  if b then
+    beside = b.panel
+    HookPanel(b.panel)
+    local scale = SavedScale()
+    frame:SetScale(scale)
+    frame:ClearAllPoints()
+    -- (clamped to the screen: a window far right leaves it at the screen's right edge, over it as little as can be)
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", (b.right + BESIDE_GAP) / scale,
+      (b.top + BESIDE_RISE - UIParent:GetHeight()) / scale)
+  else
+    beside = nil
+    PlaceWindow()
+  end
+  Q.PlacePads()
+end
+QL.PlaceBeside = function() Place() end
+QL.Beside = function() return beside end
+-- (a window of the game opened or closed through its panel manager: placed at once, the manager done)
+for _, name in ipairs({ "ShowUIPanel", "HideUIPanel", "UpdateUIPanelPositions" }) do
+  if type(_G[name]) == "function" then
+    hooksecurefunc(name, function() if frame and frame:IsShown() then Place() end end)
+  end
+end
+
 -- Its top left in the screen's units
 local function TopLeft()
   local left, top = frame:GetLeft(), frame:GetTop()
@@ -632,10 +695,12 @@ local function TopLeft()
   return left * scale, top * scale - UIParent:GetHeight()
 end
 
-local function KeepPlace()
+local function KeepPlace(sized)
+  if sized and beside then Place(); return end -- (made bigger or smaller beside a window: still beside it, its place kept)
   local x, y = TopLeft()
   if not x then return end
   Q.Store().pos = { math.floor(x + 0.5), math.floor(y + 0.5) }
+  if beside then leftBeside = beside end -- (moved by hand beside a window: left there while it stays open)
   PlaceWindow()
 end
 
@@ -669,22 +734,24 @@ local function StartSizing()
   local x, y = TopLeft()
   if not x then return end
   sizing = { x = x, y = y }
+  frame.sizing = true
   frame.grip:SetScript("OnUpdate", SizeStep)
 end
 local function StopSizing()
   if not sizing then return end
   SizeStep()
   sizing = nil
+  frame.sizing = nil
   frame.grip:SetScript("OnUpdate", nil)
   local scale = math.floor(frame:GetScale() * 100 + 0.5) / 100
   Q.Store().scale = math.abs(scale - 1) >= 0.01 and scale or nil
-  KeepPlace()
+  KeepPlace(true)
   Q.PlacePads()
 end
 local function ResetSize()
-  KeepPlace()
+  KeepPlace(true)
   Q.Store().scale = nil
-  PlaceWindow()
+  if beside then Place() else PlaceWindow() end
   Q.PlacePads()
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
 end
@@ -745,6 +812,8 @@ end
 
 local function LogShown()
   PlaySound(SOUNDKIT.IG_QUEST_LOG_OPEN)
+  leftBeside = nil
+  Place()
   UpdateAll()
   Q.PlacePads()
 end
@@ -786,8 +855,8 @@ local function Build()
   drag:SetHeight(26)
   drag:EnableMouse(true)
   drag:RegisterForDrag("LeftButton")
-  drag:SetScript("OnDragStart", function() frame:StartMoving() end)
-  drag:SetScript("OnDragStop", function() frame:StopMovingOrSizing() KeepPlace() end)
+  drag:SetScript("OnDragStart", function() frame.moving = true; frame:StartMoving() end)
+  drag:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); frame.moving = nil; KeepPlace() end)
   frame.drag = drag
 
   frame.close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
@@ -872,6 +941,14 @@ function Q.Toggle()
   if frame and frame:IsShown() then Q.Hide() else Q.Show() end
 end
 ns.ToggleQuestLog = Q.Toggle
+
+-- Open again after a loading screen (the game closes it with the others: WindowPlaces.lua)
+ns.keptWindows = ns.keptWindows or {}
+table.insert(ns.keptWindows, {
+  name = "quest log",
+  open = function() return frame and frame:IsShown() and (selectedID or true) or nil end,
+  reopen = function(id) Q.Show(type(id) == "number" and id or nil) end,
+})
 
 -- nil until the first show builds it
 function QL.Frame() return frame end

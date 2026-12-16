@@ -68,6 +68,7 @@ SitKey.lua
 TargetMacro.lua
 EnchantConfirm.lua
 TooltipLines.lua
+WindowPlaces.lua
 RecipeMemory.lua
 ProfCooldowns.lua
 LegacyTree.lua
