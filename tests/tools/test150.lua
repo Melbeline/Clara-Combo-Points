@@ -12,12 +12,17 @@ CREATE_PROFESSION_ENCHANT = "Enchant"
 Enum = Enum or {}
 local called = {}
 C_Item = C_Item or {}
-local refuse = false
+local refuse, blocked = false, false
 for _, n in ipairs({ "ReplaceTradeskillEnchant", "ReplaceEnchant", "ReplaceTradeEnchant" }) do
-  C_Item[n] = function() if refuse then error("refused") end called[#called + 1] = n end
+  C_Item[n] = function()
+    if refuse then error("refused") end
+    if blocked then MOCK.Fire("ADDON_ACTION_BLOCKED", "ClaraComboPoints", n .. "()") return end
+    called[#called + 1] = n
+  end
 end
-local shown = {}
-function StaticPopup_Show(which) shown[which] = true end
+local function Timers() for _ = 1, 50 do if not (MOCK.timers and #MOCK.timers > 0) then break end MOCK.RunTimer() end end
+local shown, shownWith = {}, {}
+function StaticPopup_Show(which, a1, a2) shown[which] = true; shownWith[which] = { a1, a2 } end
 function StaticPopup_Hide(which) shown[which] = nil end
 
 -- The professions window's page, as the game makes it
@@ -63,17 +68,42 @@ out("== ticked")
 box:SetChecked(true); box:GetScript("OnClick")(box)
 check(ns:EnchantConfirm() and ClaraComboPointsDB.enchantConfirm == true, "kept (the account's)")
 StaticPopup_Show("REPLACE_TRADESKILL_ENCHANT"); M.Fire("REPLACE_TRADESKILL_ENCHANT", "Old", "New")
-check(called[1] == "ReplaceTradeskillEnchant" and not shown.REPLACE_TRADESKILL_ENCHANT, "from the professions window: Yes, the window away")
+M.Fire("UNIT_SPELLCAST_START", "player", "Cast-1", 13626)
+Timers()
+check(called[1] == "ReplaceTradeskillEnchant" and not shown.REPLACE_TRADESKILL_ENCHANT, "from the professions window: Yes, the window away, the enchant cast")
 M.Fire("REPLACE_ENCHANT", "Old", "New")
 StaticPopup_Show("REPLACE_ENCHANT") -- (the game's window opened after Clara's answer)
-for _ = 1, 50 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-2", 2832)
+Timers()
 check(called[2] == "ReplaceEnchant" and not shown.REPLACE_ENCHANT, "from the bags: Yes, the window opened after it away too")
 StaticPopup_Show("TRADE_REPLACE_ENCHANT"); M.Fire("TRADE_REPLACE_ENCHANT", "Old", "New")
+M.Fire("UNIT_SPELLCAST_START", "player", "Cast-3", 13626)
+Timers()
 check(called[3] == "ReplaceTradeEnchant" and not shown.TRADE_REPLACE_ENCHANT, "in the trade window: Yes")
-refuse = true
+out("== the answer not taken by the game (nothing cast)")
+StaticPopup_Show("REPLACE_ENCHANT"); M.Fire("REPLACE_ENCHANT", "Stamina +1 and Armor +8", "Medium Armor Kit")
+check(not shown.REPLACE_ENCHANT, "answered: the window away for a moment")
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "Cast-4", 1)
+Timers()
+check(shown.REPLACE_ENCHANT and shownWith.REPLACE_ENCHANT[1] == "Stamina +1 and Armor +8" and shownWith.REPLACE_ENCHANT[2] == "Medium Armor Kit",
+  "nothing cast (another unit's cast not counted): the game's question shown again, with its enchants")
+check(ns:EnchantConfirmReport():find("nothing cast", 1, true) ~= nil, "said in /cl souris (" .. ns:EnchantConfirmReport() .. ")")
+StaticPopup_Hide("REPLACE_ENCHANT")
+local n = #called
 StaticPopup_Show("REPLACE_ENCHANT"); M.Fire("REPLACE_ENCHANT", "Old", "New")
-check(shown.REPLACE_ENCHANT, "the call refused: the window left for the player")
-refuse = false; StaticPopup_Hide("REPLACE_ENCHANT")
+Timers()
+check(#called == n and shown.REPLACE_ENCHANT, "from then on, that question left to the player")
+StaticPopup_Hide("REPLACE_ENCHANT")
+out("== the answer refused by the game (a protected call)")
+blocked = true
+StaticPopup_Show("TRADE_REPLACE_ENCHANT"); M.Fire("TRADE_REPLACE_ENCHANT", "Old", "New")
+Timers()
+check(shown.TRADE_REPLACE_ENCHANT, "the game's question shown (again) at once")
+blocked = false; StaticPopup_Hide("TRADE_REPLACE_ENCHANT")
+refuse = true
+StaticPopup_Show("REPLACE_TRADESKILL_ENCHANT"); M.Fire("REPLACE_TRADESKILL_ENCHANT", "Old", "New")
+check(shown.REPLACE_TRADESKILL_ENCHANT, "the call refused: the window left for the player")
+refuse = false; StaticPopup_Hide("REPLACE_TRADESKILL_ENCHANT")
 
 out("== unticked again")
 box:SetChecked(false); box:GetScript("OnClick")(box)

@@ -102,6 +102,16 @@ Type("zzz nothing")
 check((ui.count:GetText() or ""):find("Not found", 1, true) ~= nil, "nothing: said so (" .. tostring(ui.count:GetText()) .. ")")
 Type("")
 check(window.offset == 0 and ui.count:GetText() == "", "emptied: the window at its bottom")
+Type("zzz nothing")
+check(ui.box.clearButton, "the box's clear cross there (the game's search box)")
+ui.box.clearButton:Click()
+check(ui.box:GetText() == "" and ui.count:GetText() == "", "emptied by its cross: \"Not found\" gone at once (" .. tostring(ui.count:GetText()) .. ")")
+Type("eclair")
+check(ui.count:GetText() == "1/1", "found again")
+ui.box.clearButton:Click()
+Wait()
+check(ui.count:GetText() == "" and window.offset == 0 and ns.ChatSearch.Search(window).query == "",
+  "emptied by its cross: its count gone, the window at its bottom, the search over (" .. tostring(ui.count:GetText()) .. ")")
 
 out("== new lines meanwhile; the menu opened again; let go clean")
 Type("nightscape")
@@ -133,6 +143,9 @@ local back = bar.back and bar.back[1]
 check(back and back._layer == "BACKGROUND" and tostring(back._file or ""):find("ChatFrameTab%-BGLeft") and bar:GetHeight() == 32,
   "drawn as a chat tab: the game's tab images, its height (" .. tostring(back and back._file) .. ")")
 check(bar.active and not bar.active[2]:IsShown(), "not the selected tab's look while unused")
+local lit = bar.light ~= nil
+for _, r in ipairs({ bar:GetRegions() }) do if r._layer == "HIGHLIGHT" then lit = true end end
+check(not lit, "no yellow light over the whole tab under the mouse")
 check(bar.ui.box.Left == nil or not bar.ui.box.Left:IsShown(), "the box without its own frame (the tab's around it)")
 check(bar:GetWidth() == 280, "a wide tab (280)")
 local dp, drel, drp, dx = bar.ui.down:GetPoint(1)

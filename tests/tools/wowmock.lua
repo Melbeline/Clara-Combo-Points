@@ -1690,10 +1690,45 @@ function Tooltip:GetOwner() return self._owner end
 function Tooltip:IsOwned(o) return self._owner == o end
 function Tooltip:SetAnchorType(a) self._anchor = a end
 function Tooltip:GetAnchorType() return self._anchor or "ANCHOR_NONE" end
-function Tooltip:SetText(t) self._lines = { t } end
-function Tooltip:AddLine(t) self._lines = self._lines or {}; table.insert(self._lines, t) end
-function Tooltip:AddDoubleLine(l, r) self._lines = self._lines or {}; table.insert(self._lines, tostring(l) .. "\t" .. tostring(r)) end
-function Tooltip:ClearLines() self._lines = {} end
+-- (its lines' texts, as the game's: <name>TextLeft<n> and <name>TextRight<n>, made as lines are added)
+function M.TipText(tip, side, i)
+  local name = tip:GetName()
+  if not name then return nil end
+  local key = name .. side .. i
+  local fs = _G[key]
+  if not fs then fs = tip:CreateFontString(key, "ARTWORK", "GameTooltipText"); _G[key] = fs end
+  return fs
+end
+function M.TipLine(tip, i, l, r, lr, lg, lb, rr, rg, rb)
+  local left, right = M.TipText(tip, "TextLeft", i), M.TipText(tip, "TextRight", i)
+  if left then left:SetText(l); left:SetTextColor(lr or 1, lg or 0.82, lb or 0); left:Show() end
+  if right then
+    right:SetText(r); right:SetTextColor(rr or 1, rg or 0.82, rb or 0)
+    if r ~= nil then right:Show() else right:Hide() end
+  end
+end
+function Tooltip:SetText(t, r, g, b) self._lines = { t }; M.TipLine(self, 1, t, nil, r, g, b) end
+-- (the line's text after the lines the tooltip has: NumLines, which a test may give)
+function Tooltip:AddLine(t, r, g, b)
+  local i = self:NumLines() + 1
+  self._lines = self._lines or {}; table.insert(self._lines, t)
+  M.TipLine(self, i, t, nil, r, g, b)
+end
+function Tooltip:AddDoubleLine(l, r, lr, lg, lb, rr, rg, rb)
+  local i = self:NumLines() + 1
+  self._lines = self._lines or {}; table.insert(self._lines, tostring(l) .. "\t" .. tostring(r))
+  M.TipLine(self, i, l, r, lr, lg, lb, rr, rg, rb)
+end
+function Tooltip:ClearLines()
+  local name = self:GetName()
+  for i = 1, #(self._lines or {}) do
+    for _, side in ipairs({ "TextLeft", "TextRight" }) do
+      local fs = name and _G[name .. side .. i]
+      if fs then fs:SetText(nil); fs:Hide() end
+    end
+  end
+  self._lines = {}
+end
 function Tooltip:NumLines() return #(self._lines or {}) end
 function Tooltip:AddTexture() end
 function Tooltip:SetMinimumWidth() end
@@ -2373,6 +2408,16 @@ end
 M.TEMPLATES.SearchBoxTemplate = function(e) -- (the game's search box: its magnifier, grey "Search", clear cross)
   e.Left, e.Middle, e.Right = tex(e), tex(e), tex(e)
   e.searchIcon = tex(e)
+  -- (its clear cross: SearchBoxTemplateClearButton_OnClick -> SearchBoxTemplate_ClearText: SetText(""), which
+  -- fires OnTextChanged with userInput false, then ClearFocus)
+  e.clearButton = CreateFrame("Button", nil, e)
+  e.clearButton:SetScript("OnClick", function(self)
+    local box = self:GetParent()
+    box:SetText("")
+    local on = box:GetScript("OnTextChanged")
+    if on then on(box, false) end
+    box:ClearFocus()
+  end)
 end
 M.TEMPLATES.InputBoxTemplate = function(e)
   e.Left, e.Middle, e.Right = tex(e), tex(e), tex(e)
@@ -2722,9 +2767,45 @@ end
 M.TEMPLATES.GameTooltipTemplate = function(f) f._lines = {}; f._shown = false end
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip", nil, "GameTooltipTemplate") -- (its parent, UIParent, below)
 Enum.TooltipDataType = { Item = 0, Spell = 1, Unit = 2, Corpse = 3, Object = 4, Currency = 5, UnitAura = 7, Macro = 25 }
+M.linePreCalls, M.linePostCalls = {}, {}
 TooltipDataProcessor = { _mock = true, AllTypes = "ALL",
   AddTooltipPostCall = function(kind, fn) table.insert(M.tooltipPostCalls, { kind, fn }) end,
-  AddTooltipPreCall = function() end, AddLinePreCall = function() end, AddLinePostCall = function() end }
+  AddTooltipPreCall = function() end,
+  AddLinePreCall = function(kind, fn) table.insert(M.linePreCalls, { kind, fn }) end,
+  AddLinePostCall = function(kind, fn) table.insert(M.linePostCalls, { kind, fn }) end }
+Enum.TooltipDataLineType = Enum.TooltipDataLineType or { None = 0, Blank = 1, UnitName = 2, SellPrice = 11,
+  ItemEnchantmentPermanent = 15, ItemBinding = 20, EquipSlot = 21, ItemName = 22, ItemSpellTriggerOnUse = 44,
+  ItemSpellTriggerOnEquip = 45, ItemSpellTriggerOnProc = 46 }
+-- a tooltip built from its data as the game's TooltipDataHandlerMixin:InternalProcessInfo does: its lines one by one
+-- (each line's pre calls may take it; else written, its index kept, its post calls), then the data's post calls
+function M.ShowTooltipData(tip, data)
+  tip:ClearLines()
+  tip.processingInfo = { tooltipData = data }
+  local P = TooltipDataProcessor
+  for _, line in ipairs(data.lines or {}) do
+    local consumed = false
+    for _, c in ipairs(M.linePreCalls) do
+      if (c[1] == P.AllTypes or c[1] == line.type) and c[2](tip, line) then consumed = true; break end
+    end
+    if not consumed then
+      local lc = line.leftColor or NORMAL_FONT_COLOR
+      local lr, lg, lb = lc:GetRGB()
+      if line.rightText then
+        local rc = line.rightColor or NORMAL_FONT_COLOR
+        local rr, rg, rb = rc:GetRGB()
+        tip:AddDoubleLine(line.leftText, line.rightText, lr, lg, lb, rr, rg, rb)
+      elseif line.leftText then
+        tip:AddLine(line.leftText, lr, lg, lb, line.wrapText)
+      end
+      line.lineIndex = tip:NumLines()
+      for _, c in ipairs(M.linePostCalls) do
+        if c[1] == P.AllTypes or c[1] == line.type then c[2](tip, line) end
+      end
+    end
+  end
+  PostCalls(tip, data.type, data)
+  tip:Show()
+end
 function GameTooltip_Hide() GameTooltip:Hide() end
 function StaticPopup_Hide(which) if M.popup and M.popup.which == which then M.popup = nil end end
 function GetMoneyString(copper)

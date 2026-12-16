@@ -171,6 +171,31 @@ check(tip.lines == 8, "hovered again, the same build: not twice")
 M.shift = false
 M.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
 check(tip.lines == 7 and L_(5) == ns.L.FXP_SHIFT_HINT, "Shift let go: the rested experience gone again")
+out("== the mouse gone from the bar to a unit: Shift never draws ours over its tooltip")
+local bar = { over = true }
+function bar:IsMouseOver() return self.over end
+Game(); F.AddTo(tip, bar)
+check(tip.lines == 7, "hovered from the bar: ours")
+bar.over = false
+tip:ClearLines()
+tip:AddLine("Warina Babylon", 0.25, 0.78, 0.92)
+tip:AddLine("Level 55 Human Mage", 1, 1, 1)
+tip:AddLine("Alliance", 1, 1, 1)
+tip:AddLine("The Hinterlands", 1, 1, 1)
+M.shift = true
+M.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+check(tip.lines == 4 and L_(1) == "Warina Babylon" and L_(2) == "Level 55 Human Mage", "Shift pressed: the unit's tooltip as it was (" .. tostring(L_(1)) .. ", " .. tip.lines .. " lines)")
+M.shift = false
+M.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
+check(tip.lines == 4 and L_(1) == "Warina Babylon" and L_(4) == "The Hinterlands", "Shift let go: still the unit's, not the hint")
+bar.over = true
+Game(); F.AddTo(tip, bar)
+bar.over = false -- (the same tooltip left showing ours, the mouse elsewhere)
+M.shift = true
+M.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+check(tip.lines == 7, "the mouse off the bar: not drawn again with Shift either")
+M.shift = false
+Game(); F.AddTo(tip) -- (hovered again)
 out("== the module's box: the rested experience always shown")
 local sw
 for _, x in ipairs(ns.qolSwitches.friendsxp or {}) do if x.label == "FXP_SW_RESTED_ALWAYS" then sw = x end end
