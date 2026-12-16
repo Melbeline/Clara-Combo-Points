@@ -362,8 +362,8 @@ end
 
 ------------------------------------------------------------------ inspect
 
--- Every frame: side tabs stay hidden; the old foot tabs stand in, Character and PvP always, Guild while there is one
--- (PvP once showed only with a guild, read as the guild's tab).
+-- Every frame: side tabs stay hidden; the old foot tabs stand in, Character, PvP and Clara's Talents always (InspectTabs.lua),
+-- Guild while there is one (PvP once showed only with a guild, read as the guild's tab).
 local function HoldInspectTabs(side)
     ns.SetAlphaIf(side, 0)
     for _, tab in ipairs(side.Tabs or EMPTY) do
@@ -373,6 +373,8 @@ local function HoldInspectTabs(side)
     local character, pvp, guildTab = Named("InspectFrameTab1"), Named("InspectFrameTab2"), Named("InspectFrameTab3")
     if character then ns.SetShownIf(character, true) end
     if pvp then ns.SetShownIf(pvp, true) end
+    local talents = ClaraNS.InspectTalentsTab and ClaraNS.InspectTalentsTab()
+    if talents then ns.SetShownIf(talents, true) end
     if guildTab then ns.SetShownIf(guildTab, guild) end
 end
 
@@ -384,9 +386,13 @@ function A.InspectFrame(frame)
         if slot then ns.BronzeRim(slot, nil, 3) end
     end
     -- The old foot tabs on Era's row: fitted to their labels and stepped as the sheet's (the game left them at its
-    -- widths, gaps between).
+    -- widths, gaps between); Clara's Talents tab (InspectTabs.lua) between PvP and Guild, laid here, not by Clara.
+    ClaraNS.InspectTabsEra = true
     local tabs = {}
-    for i = 1, 3 do tabs[#tabs + 1] = Named("InspectFrameTab" .. i) end
+    for i = 1, 2 do tabs[#tabs + 1] = Named("InspectFrameTab" .. i) end
+    local talents = ClaraNS.InspectTalentsTab and ClaraNS.InspectTalentsTab()
+    if talents then tabs[#tabs + 1] = talents end
+    tabs[#tabs + 1] = Named("InspectFrameTab3")
     ns.EraTabRow(tabs)
     local side = frame.ModeTabs
     if side then ns.Sched.Attach(frame, { name = "inspect.tabs", every = 0, fn = function() HoldInspectTabs(side) end }) end
