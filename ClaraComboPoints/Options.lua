@@ -362,6 +362,74 @@ local function Tab(parent, label, onClick)
   return t
 end
 
+-- Force sync, after the class tabs and Improvements (BuildWindow): its own function, kept in ns (the window's builder
+-- at Lua's limit of upvalues, this file at its limit of locals)
+function ns.OptionsSyncButton(p, qolTab)
+  -- after them, Force sync (the player's own accounts only, the live sync running): everything Clara shares sent at
+  -- once to the player's characters online on their other accounts, and theirs asked for (Sync.lua's Update, the
+  -- gold window's Update); who was asked, then who answered, said in the chat; pressed again after SYNC_LOCK seconds
+  local SYNC_LOCK = 30
+  local syncBtn = Button(p, function() return L.FORCE_SYNC end, 84, 20, function(self)
+    local sync = ns.Sync
+    if not (sync and sync.Update) then return end
+    if not (sync.On and sync.On()) then ns.Print(L.MONEY_UPDATE_OFF) return end
+    local now = GetTime()
+    if self.lockedUntil and now < self.lockedUntil then return end
+    self.lockedUntil = now + SYNC_LOCK
+    self:Disable()
+    local started, askedNow = sync.Update(function(names, asked)
+      if #names > 0 then ns.Print(L.FORCE_SYNC_DONE:format(table.concat(names, ", ")))
+      else
+        ns.Print(L.MONEY_UPDATE_NONE)
+        if type(asked) == "table" and L.MONEY_UPDATE_ASKED then
+          local whispered = #(asked.names or {}) > 0 and table.concat(asked.names, ", ") or L.MONEY_UPDATE_NOONE
+          ns.Print(L.MONEY_UPDATE_ASKED:format(whispered, asked.channel and L.SYNC_CHANNEL_YES or L.SYNC_CHANNEL_NO))
+        end
+      end
+      if ns.Money and ns.Money.Refresh then pcall(ns.Money.Refresh) end -- (the gold window, if open)
+    end)
+    if not started then
+      self.lockedUntil = nil
+      self:Enable()
+      ns.Print(L.MONEY_UPDATE_OFF)
+      return
+    end
+    -- who it went to: the characters known online on the other accounts (by whisper), and the hidden channel
+    askedNow = type(askedNow) == "table" and askedNow or {}
+    local names = {}
+    for _, name in ipairs(askedNow.names or {}) do names[#names + 1] = (tostring(name):gsub("%-.*$", "")) end
+    table.sort(names)
+    ns.Print(L.FORCE_SYNC_SENT:format(#names > 0 and table.concat(names, ", ") or L.MONEY_UPDATE_NOONE,
+      askedNow.channel and L.SYNC_CHANNEL_YES or L.SYNC_CHANNEL_NO))
+    C_Timer.After(SYNC_LOCK, function()
+      self.lockedUntil = nil
+      self:Enable()
+    end)
+  end)
+  syncBtn:SetPoint("LEFT", qolTab, "RIGHT", 8, -1)
+  syncBtn:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L.FORCE_SYNC, 1, 1, 1)
+    GameTooltip:AddLine(L.FORCE_SYNC_TIP, nil, nil, nil, true)
+    if self.lockedUntil then
+      GameTooltip:AddLine(L.FORCE_SYNC_WAIT:format(max(1, ceil(self.lockedUntil - GetTime()))), 1, .5, .25, true)
+    end
+    GameTooltip:Show()
+  end)
+  if syncBtn.SetMotionScriptsWhileDisabled then syncBtn:SetMotionScriptsWhileDisabled(true) end -- (its tooltip: how long it is greyed)
+  syncBtn:Hide()
+  p.syncBtn = syncBtn
+  -- shown on the player's own accounts only, with the sync built in (none in Clara Light)
+  function syncBtn.Wanted()
+    local sync = ns.Sync
+    if not (sync and sync.Update) then return false end
+    return ns.OwnersAccount and ns.OwnersAccount() and true or false
+  end
+  return syncBtn
+end
+
+
 -- 14x14 holder for layout; the 24px Blizzard box is centred on it
 local function Check(parent, label, onToggle)
   local holder = CreateFrame("Frame", nil, parent)
@@ -3714,6 +3782,7 @@ local function Build()
   qolTab:HookScript("OnEvent", KeepQol)
   tabs[#tabs + 1] = qolTab
   p.qolTab = qolTab
+  local syncBtn = ns.OptionsSyncButton(p, qolTab) -- (Force sync, after the tabs)
   -- back on a class's tab (Clara Combo Points in the Improvements tab's list): this character's, else the one edited
   function p.ShowClassTab(class)
     class = class or editing or ns.homeClass
@@ -3726,7 +3795,8 @@ local function Build()
   -- (narrower than the tab's art allows: at their narrowest, the tabs overlap)
   local function FitTabs()
     local n, gap = #tabs, 4
-    local room = p:GetWidth() - TABS_X - 14 - (n - 1) * gap
+    local spare = syncBtn:IsShown() and syncBtn:GetWidth() + 8 or 0 -- (Force sync after the tabs)
+    local room = p:GetWidth() - TABS_X - 14 - spare - (n - 1) * gap
     local widest, total = 0, 0
     for _, t in ipairs(tabs) do
       PanelTemplates_TabResize(t, 0)
@@ -3738,7 +3808,7 @@ local function Build()
     local least = tabs[1].Left and tabs[1].Right and tabs[1].Left:GetWidth() + tabs[1].Right:GetWidth() or 0
     if fixed and fixed < least then
       fixed = least
-      gap = max(-24, floor((p:GetWidth() - TABS_X - 14 - n * least) / (n - 1)))
+      gap = max(-24, floor((p:GetWidth() - TABS_X - 14 - spare - n * least) / (n - 1)))
     end
     for i, t in ipairs(tabs) do
       t.fixedWidth = fixed
@@ -3750,6 +3820,16 @@ local function Build()
     end
   end
   OnRelabel(FitTabs)
+  -- Force sync shown or not (the player's own account known after the login, by the sync): the row fitted again
+  local function KeepSync()
+    local want = syncBtn.Wanted()
+    if want ~= syncBtn:IsShown() then
+      syncBtn:SetShown(want)
+      FitTabs()
+    end
+  end
+  OnRefresh(KeepSync)
+  p:HookScript("OnShow", KeepSync)
 
   -- Pages, and the list of them on the left in the order the player set by dragging them
   -- (ns.sv.pageOrder) --------------------------------------------------------------
@@ -4157,6 +4237,15 @@ function ns.CorePage()
   end)
   ns.corePage = page
   return page
+end
+
+-- Clara's window opened on its Improvements tab, on one of its pages (the saved messages, from the chat tab's menu)
+function ns:ShowQolPage(category)
+  self:ShowOptions()
+  if panel and panel.qolTab and not panel.qolActive then panel.qolTab:Click() end
+  if category and not self:ShowInQolView(category) then
+    C_Timer.After(0, function() self:ShowInQolView(category) end)
+  end
 end
 
 function ns:ShowOptions()

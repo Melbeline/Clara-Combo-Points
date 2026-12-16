@@ -25,6 +25,7 @@ local ADDON, ns = ...
 local L = ns.L
 local M, C, Gd, Pr = ns.Mail, ns.Craft, ns.Money, ns.Prices
 local AF = ns.AltFriends
+local SCm = ns.SavedChat -- (the saved chat messages: Modules/SavedChat, loaded before)
 local Id = ns.Id
 if not (M or C or Gd or Pr) then return end
 
@@ -115,10 +116,12 @@ S.Canon = Canon
 --   h: a character's stock            s: a mail sent  a: the account bank p: a recipe known
 --   n: an account's name (gold)       g: a character's gold, level and class (and its profession cooldowns)
 --   f: a character of the friends list (added or renamed: its name; removed: when)
--- d is { mail = ClaraMailDB, craft = ClaraCraftDB, money = ClaraMoneyDB } (this account's, or another's from its file)
+--   m: a saved chat message (kept: its author, text, time and channel; deleted: when)
+-- d is { mail = ClaraMailDB, craft = ClaraCraftDB, money = ClaraMoneyDB, chat = ClaraSavedChatDB } (this account's, or
+-- another's from its file)
 ---------------------------------------------------------------------------
 local K = {}
-local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v", "f" } -- (categories before the characters in them)
+local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v", "f", "m" } -- (categories before the characters in them)
 
 local function Union(a, b)
   for k in pairs(a or {}) do b[k] = true end
@@ -381,7 +384,27 @@ if AF and AF.Tables and AF.Put and AF.Drop then
   }
 end
 
-local function Dbs() return { mail = M and M.db, craft = C and C.db, money = Gd and Gd.db, prices = Pr and Pr.db, friends = Friends() } end
+if SCm and SCm.Put then
+  K.m = { buckets = 4,
+    keys = function(d, out)
+      for id in pairs(d.chat.msgs) do out[id] = true end
+      for id in pairs(d.chat.gone) do out[id] = true end
+    end,
+    stamp = function(d, key)
+      local m = d.chat.msgs[key]
+      if type(m) == "table" then return tonumber(m.at) or 0 end
+      return tonumber(d.chat.gone[key]) or 0
+    end,
+    get = function(d, key)
+      local m = d.chat.msgs[key]
+      return type(m) == "table" and { a = m.a, x = m.x, t = m.t, k = m.k, c = m.c, on = m.on } or nil
+    end,
+    put = function(key, rec, at) SCm.Put(key, rec, at) end,
+  }
+end
+
+local function Dbs() return { mail = M and M.db, craft = C and C.db, money = Gd and Gd.db, prices = Pr and Pr.db, friends = Friends(),
+  chat = SCm and SCm.db } end
 
 local function Keys(kind, d)
   local out = {}
@@ -947,6 +970,7 @@ local function TakeIncoming()
         money = Gd and Gd.Clean(src.ClaraMoneyDB),
         prices = Pr and Pr.Clean(nil), -- (taken after, a few at a time: MergePrices)
         friends = FriendsFrom(Clean(src.ClaraSyncDB).friends),
+        chat = SCm and SCm.Clean(src.ClaraSavedChatDB),
       } }
     end
   end
@@ -1189,6 +1213,7 @@ local function Start()
     end
   end
   if Pr then Pr.Touched = Touched end
+  if SCm then SCm.Touched = Touched end
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end
   for _, e in ipairs({ "CHAT_MSG_ADDON", "CHAT_MSG_SYSTEM", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT" }) do
     events:RegisterEvent(e)
@@ -1274,7 +1299,7 @@ function S.Update(done)
     if done then pcall(done, names, asked) end
   end
   C_Timer.After(S.UPDATE_WAIT, Report)
-  return true
+  return true, asked -- (who was asked right away: Force sync says so at once)
 end
 
 -- The player's characters online the channel does not reach: greeted (whispered) as they are found online, again
