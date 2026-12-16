@@ -67,6 +67,7 @@ QuestShare.lua
 SitKey.lua
 TargetMacro.lua
 EnchantConfirm.lua
+TooltipLines.lua
 RecipeMemory.lua
 ProfCooldowns.lua
 LegacyTree.lua
