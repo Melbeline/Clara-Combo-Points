@@ -2,8 +2,8 @@
 #
 # Le script surveille le fichier de sauvegarde de Clara de chaque compte :
 #   <WoW Forever>\WTF\Account\<compte>\SavedVariables\ClaraComboPoints.lua
-# Quand WoW en écrit un (déconnexion, /reload, fermeture), il met dans le fichier de chaque AUTRE
-# compte une copie des listes de courrier, du stock, de l'or des personnages et des prix de l'hôtel des ventes
+# Quand WoW en écrit un (déconnexion, /reload, fermeture), il met dans le fichier de chaque AUTRE de tes
+# comptes (ICKSTU, WANJ, 101896528#... : $OwnFolders plus bas ; un autre compte n'a que les prix) une copie des listes de courrier, du stock, de l'or des personnages et des prix de l'hôtel des ventes
 # de celui-ci (ClaraMailDB, ClaraCraftDB, ClaraSyncDB, ClaraMoneyDB, ClaraPricesDB), sous le nom ClaraSyncIncoming. Clara la fusionne à la connexion suivante de ce compte
 # (l'entrée la plus récente gagne) puis l'efface. Rien d'autre n'est touché : les réglages de la barre
 # et des modules restent propres à chaque compte, et les fichiers des autres addons ne sont jamais ouverts.
@@ -25,6 +25,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $FileName = 'ClaraComboPoints.lua'
 $Shared = @('ClaraMailDB', 'ClaraCraftDB', 'ClaraSyncDB', 'ClaraMoneyDB', 'ClaraPricesDB')
+# Tes comptes, les seuls qui s'échangent tout : ICKSTU, WANJ et les dossiers de ton Battle.net (101896528#1, #2...).
+# Tout autre dossier (le compte d'un ami sur lequel tu te connectes sur cet ordinateur, même si le launcher l'appelle
+# WoW1 lui aussi) ne reçoit et ne donne que les prix de l'hôtel des ventes : rien d'autre de tes comptes, jamais, et
+# Clara ne le prend pas pour l'un des tiens. Un compte à toi de plus : ajoute son dossier ici, puis relance Installer.bat.
+$OwnFolders = @('ICKSTU', 'WANJ')
+$OwnBattleNet = '101896528'
+$PricesOnly = @('ClaraPricesDB')
 $Incoming = 'ClaraSyncIncoming'
 $Wow = $Wow.Trim().Trim('"').TrimEnd('\')
 $AccountRoot = if ($Wow -ne '') { Join-Path $Wow 'WTF\Account' } else { '' }
@@ -55,13 +62,25 @@ function Write-Log([string]$Message) {
   } catch { }
 }
 
-# Les comptes : chaque dossier de WTF\Account qui a un dossier SavedVariables
+# L'un de tes comptes, par le nom de son dossier (les majuscules ignorées)
+function Test-Own([string]$Name) {
+  if ($OwnFolders -contains $Name) { return $true }
+  return $Name -match ('^' + [regex]::Escape($OwnBattleNet) + '#\d+$')
+}
+
+# Les comptes : chaque dossier de WTF\Account qui a un dossier SavedVariables ; Own : l'un des tiens
 function Get-Accounts {
   if ($Wow -eq '' -or -not (Test-Path -LiteralPath $AccountRoot)) { return @() }
   return @(Get-ChildItem -LiteralPath $AccountRoot -Directory |
     Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'SavedVariables') } |
     Sort-Object Name |
-    ForEach-Object { [pscustomobject]@{ Name = $_.Name; File = (Join-Path $_.FullName "SavedVariables\$FileName") } })
+    ForEach-Object { [pscustomobject]@{ Name = $_.Name; File = (Join-Path $_.FullName "SavedVariables\$FileName"); Own = (Test-Own $_.Name) } })
+}
+
+# Ce que deux comptes s'échangent : tout entre deux des tiens ; les prix de l'hôtel des ventes seulement sinon
+function Get-SharedNames($A, $B) {
+  if ($A.Own -and $B.Own) { return $Shared }
+  return $PricesOnly
 }
 
 function Read-Text([string]$Path) {
@@ -127,16 +146,25 @@ function Get-Blocked($Accounts, $Values) {
   return $blocked
 }
 
+# Les comptes dont un compte reçoit quelque chose : les autres, sauf un compte retiré, et sauf ceux qui n'ont rien de
+# ce que ces deux-là s'échangent
+function Get-Sources([string]$Target, $Accounts, $Values, $Blocked) {
+  $me = $Accounts | Where-Object { $_.Name -eq $Target } | Select-Object -First 1
+  return @($Accounts | Where-Object {
+    $a = $_
+    $a.Name -ne $Target -and -not $Blocked.ContainsKey($Target + '|' + $a.Name) -and
+      @(Get-SharedNames $me $a | Where-Object { $Values[$a.Name].Contains($_) }).Count -gt 0
+  })
+}
+
 # Ce que le fichier d'un compte doit recevoir : les données partagées de chaque autre compte (sauf d'un compte retiré)
 function Build-Incoming([string]$Target, $Accounts, $Values, $Blocked) {
   $parts = New-Object System.Collections.Generic.List[string]
-  foreach ($a in $Accounts) {
-    if ($a.Name -eq $Target) { continue }
-    if ($Blocked.ContainsKey($Target + '|' + $a.Name)) { continue }
+  $me = $Accounts | Where-Object { $_.Name -eq $Target } | Select-Object -First 1
+  foreach ($a in (Get-Sources $Target $Accounts $Values $Blocked)) {
     $theirs = $Values[$a.Name]
-    if ($theirs.Count -eq 0) { continue }
     $parts.Add('[' + (Lua-String $a.Name) + '] = {')
-    foreach ($name in $Shared) {
+    foreach ($name in (Get-SharedNames $me $a)) {
       if ($theirs.Contains($name)) { $parts.Add('[' + (Lua-String $name) + '] = ' + $theirs[$name] + ',') }
     }
     $parts.Add('},')
@@ -197,7 +225,8 @@ function Sync-All {
     Write-Host ('Comptes trouvés dans {0} :' -f $AccountRoot)
     foreach ($a in $accounts) {
       $has = if ($values[$a.Name].Count -gt 0) { 'listes et stock de Clara présents' } else { 'Clara pas encore utilisé' }
-      Write-Host ('  - {0} ({1})' -f $a.Name, $has)
+      $whose = if ($a.Own) { 'à toi : tout' } else { 'pas à toi : les prix de l''hôtel des ventes seulement' }
+      Write-Host ('  - {0} ({1} ; {2})' -f $a.Name, $whose, $has)
     }
     foreach ($pair in $blocked.Keys) { Write-Host ('  retiré : {0}' -f ($pair -replace '\|', ' ne reçoit plus rien de ')) }
   }
@@ -219,7 +248,8 @@ function Sync-All {
       if (-not $block.EndsWith("`n")) { [void]$out.Append("`n") }
     }
     if ($expected -ne '') { [void]$out.Append($expected + "`n") }
-    $from = @($accounts | Where-Object { $_.Name -ne $t.Name -and $values[$_.Name].Count -gt 0 -and -not $blocked.ContainsKey($t.Name + '|' + $_.Name) } | ForEach-Object { $_.Name }) -join ', '
+    $from = @(Get-Sources $t.Name $accounts $values $blocked | ForEach-Object {
+      if ($t.Own -and $_.Own) { $_.Name } else { $_.Name + ' (prix)' } }) -join ', '
     if ($Test) {
       Write-Host ('{0} : recevrait les données de {1} (rien n''est écrit en test)' -f $t.Name, $from)
       continue
@@ -252,7 +282,8 @@ function Install {
   Write-Host 'Comptes trouvés :'
   foreach ($a in $accounts) {
     $has = if (Test-Path -LiteralPath $a.File) { 'Clara déjà utilisé' } else { 'Clara pas encore utilisé' }
-    Write-Host ('  - {0} ({1})' -f $a.Name, $has)
+    $whose = if ($a.Own) { 'à toi : tout' } else { 'pas à toi : les prix de l''hôtel des ventes seulement' }
+    Write-Host ('  - {0} ({1} ; {2})' -f $a.Name, $whose, $has)
   }
   Stop-Running
   New-Item -ItemType Directory -Force -Path $Store | Out-Null

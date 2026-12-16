@@ -23,11 +23,16 @@ il remplace l'ancienne copie du script. (La liste d'amis n'en a pas besoin : ell
 fichier que le script copie déjà.)
 La barre, les profils et les réglages des modules restent propres à chaque compte.
 
-Un compte qui n'est pas à toi (quelqu'un qui joue sur le même ordinateur) : dans la fenêtre « Or des
-personnages », la croix sur sa colonne le retire. Ses personnages sont oubliés sur tous tes comptes,
-Clara ne lui envoie plus rien et ne prend plus rien de lui, et le script ne lui passe plus tes données
-(ni les siennes à tes comptes). Relance Installer.bat une fois pour que le script installé le sache.
-Pour annuler : /cl sync restore en jeu.
+Seuls tes comptes s'échangent tout : ICKSTU, WANJ et les dossiers de ton Battle.net (101896528#1,
+#2, #3...). Un autre dossier de cet ordinateur (le compte d'un ami sur lequel tu te connectes, même si
+le launcher l'appelle WoW1 lui aussi) ne reçoit que les prix de l'hôtel des ventes, et ne donne que les
+siens : rien d'autre de tes comptes, jamais, et Clara ne le prend pas pour l'un des tiens. Un compte à
+toi de plus, sous un autre nom : ajoute son dossier en haut de ClaraSync.ps1 ($OwnFolders), puis
+relance Installer.bat. Tester.bat dit, pour chaque dossier, s'il est à toi ou non.
+
+Un compte déjà relié par erreur avant cette règle : dans la fenêtre « Or des personnages », la croix sur
+sa colonne le retire. Ses personnages sont oubliés sur tous tes comptes, Clara ne lui envoie plus rien
+et ne prend plus rien de lui. Pour annuler : /cl sync restore en jeu.
 
 Deux moyens, qui se complètent :
   1. En jeu, en direct : tes personnages connectés en même temps s'envoient leurs changements
