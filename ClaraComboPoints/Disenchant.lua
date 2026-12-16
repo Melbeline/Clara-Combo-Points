@@ -18,12 +18,26 @@ function ns:DisenchantClick() return not (self.sv and self.sv.disenchantClick ==
 local button = CreateFrame("Button", "ClaraDisenchantButton", UIParent, "SecureActionButtonTemplate")
 button:SetFrameStrata("TOOLTIP")
 button:RegisterForClicks("LeftButtonUp") -- (the release only: one click, one cast)
-button:SetAttribute("useOnKeyDown", false) -- (on the release whatever the game's "cast on key down": it hears no press)
-for _, prefix in ipairs({ "", "alt-" }) do
-  button:SetAttribute(prefix .. "type1", "spell")
-  button:SetAttribute(prefix .. "spell1", DISENCHANT)
+-- (its spell and settings: after a /reload in a fight the game refuses a secure button's settings until the fight
+-- ends; set then, the button unused in a fight anyway)
+local function SetUp()
+  button:SetAttribute("useOnKeyDown", false) -- (on the release whatever the game's "cast on key down": it hears no press)
+  for _, prefix in ipairs({ "", "alt-" }) do
+    button:SetAttribute(prefix .. "type1", "spell")
+    button:SetAttribute(prefix .. "spell1", DISENCHANT)
+  end
+  button:Hide()
 end
-button:Hide()
+if InCombatLockdown() then
+  local wait = CreateFrame("Frame")
+  wait:RegisterEvent("PLAYER_REGEN_ENABLED")
+  wait:SetScript("OnEvent", function(w)
+    w:UnregisterAllEvents()
+    SetUp()
+  end)
+else
+  SetUp()
+end
 local mark = button:CreateTexture(nil, "OVERLAY")
 mark:SetAllPoints()
 mark:SetColorTexture(0.64, 0.21, 0.93, 0.25) -- (the enchanting purple, light: the item still shows)
