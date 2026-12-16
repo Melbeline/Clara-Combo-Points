@@ -821,7 +821,8 @@
 
 			-- Watch for Ctrl being pressed and only then give the card's link box the keyboard so CTRL/C copies the link
 			-- (made now, while loading, as setting it up is not allowed in combat after loading)
-			do
+			-- (Clara: after a /reload in a fight the game refuses the keys' passing on until it ends: the watcher made then)
+			local function MakeCardWatcher()
 				local watcher = CreateFrame("Frame", nil, UIParent)
 				watcher:SetPropagateKeyboardInput(true)
 				watcher:EnableKeyboard(true)
@@ -846,6 +847,16 @@
 						card.edit:HighlightText()
 					end
 				end)
+			end
+			if InCombatLockdown() then
+				local wait = CreateFrame("Frame")
+				wait:RegisterEvent("PLAYER_REGEN_ENABLED")
+				wait:SetScript("OnEvent", function(w)
+					w:UnregisterAllEvents()
+					MakeCardWatcher()
+				end)
+			else
+				MakeCardWatcher()
 			end
 
 			-- Show the info card for whatever is under the mouse (arg1 is retry or upgrade when it runs itself again)
