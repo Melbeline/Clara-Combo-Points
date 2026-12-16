@@ -1,7 +1,9 @@
 -- Clara Combo Points - Water Shield Tracker (Melbeline's WaterShieldTracker 1.0.1), built in (QoL.lua): Water
 -- Shield's charges (the shaman rune, spell 409941) on the spell's icon; no Water Shield: the icon red, flashing, and
 -- "Refresh!" above it; a click on it recasts it; unlocked, it is dragged to move it and its corner's grip resizes it.
--- Only on a shaman, unless shown on every class (nothing of it made otherwise). Its page under its theme's page
+-- Only while the character knows Water Shield: in its spellbook or from a talent bought in any of its talent trees, by
+-- the spell's IDs or its name (nothing of it made otherwise); a test mode (/ws test, a box on its page, for the session)
+-- shows it on any class to place it, size it and set it. Its page under its theme's page
 -- (/ws opens it; /ws lock, /ws unlock, /ws reset), its two main boxes on its card. Saved in ClaraWaterShieldDB, for
 -- the account. Its own addon enabled: that one runs for the session, its settings carried over at logout if this
 -- one has none yet, then it is turned off for the character.
@@ -27,7 +29,6 @@ local defaults = {
   reminder = true,
   textAnchor = "CENTER", -- CENTER, TOPLEFT, TOPRIGHT, BOTTOMLEFT, BOTTOMRIGHT
   clickCast = true,
-  allClasses = false,
   point = "CENTER", x = 0, y = -120,
 }
 
@@ -64,7 +65,8 @@ if ns:QolState("watershield") == "standalone" then
     if type(WaterShieldTrackerDB) ~= "table" or type(ClaraWaterShieldDB) == "table" then return end
     local copy = {}
     for k, v in pairs(WaterShieldTrackerDB) do
-      if type(v) == "boolean" or type(v) == "number" or type(v) == "string" then
+      if k == "allClasses" then -- (its old "every class" box: no more; its test mode in its place)
+      elseif type(v) == "boolean" or type(v) == "number" or type(v) == "string" then
         copy[k] = v
       elseif k == "textColor" and type(v) == "table" then
         copy.textColor = { r = tonumber(v.r) or 1, g = tonumber(v.g) or 1, b = tonumber(v.b) or 1 }
@@ -87,26 +89,104 @@ ns:SetQolOpener("watershield", function() ns:OpenSettingsTo(ns.waterShieldCatego
 if not ns:QolRuns("watershield") then return end
 
 local db = DB()
-local IS_SHAMAN = select(2, UnitClass("player")) == "SHAMAN"
-local function Wanted() return db.show and (IS_SHAMAN or db.allClasses) end
+-- Shown only while the character knows Water Shield (KnownSpell, below: asked again as its spells or talents change);
+-- the test mode shows it on any class, in any case, to place it, size it and set it (for the session: /ws test)
+local known = false
+local testMode = false
+local function Wanted() return db.show and (known or testMode) end
 
 ---------------------------------------------------------------------------
 -- The spell, and the aura
 ---------------------------------------------------------------------------
-local function SpellData()
-  local name, icon
+local issecret = issecretvalue or function() return false end
+local function Safe(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, a, b = pcall(fn, ...)
+  if not ok or issecret(a) then return nil end
+  return a, b
+end
+
+-- Water Shield's IDs the game may know it by: the shaman rune (409941), and the spell of later versions of the game
+-- (52127, 33736, 24398). WoW Forever may give it another way (a talent, the spellbook): known by its name too.
+local IDS = { SPELL_ID, 52127, 33736, 24398 }
+
+local function Info(id)
   if C_Spell and C_Spell.GetSpellInfo then
-    local info = C_Spell.GetSpellInfo(SPELL_ID)
-    if info then name, icon = info.name, info.iconID end
+    local info = Safe(C_Spell.GetSpellInfo, id)
+    if type(info) == "table" and type(info.name) == "string" then return info.name, info.iconID end
   elseif GetSpellInfo then
-    local n, _, i = GetSpellInfo(SPELL_ID)
-    name, icon = n, i
+    local ok, n, _, i = pcall(GetSpellInfo, id)
+    if ok and type(n) == "string" then return n, i end
   end
-  return name, icon or FALLBACK_ICON
+end
+
+local knownID -- (the ID the player knows it by, once found)
+local function SpellData()
+  for _, id in ipairs(knownID and { knownID } or IDS) do
+    local name, icon = Info(id)
+    if name then return name, icon or FALLBACK_ICON end
+  end
+  return nil, FALLBACK_ICON
 end
 local spellName, spellIcon = SpellData()
 
-local issecret = issecretvalue or function() return false end
+-- A spell that is Water Shield: one of its IDs, or a spell of its name
+local function IsWaterShield(id)
+  if type(id) ~= "number" or issecret(id) or id <= 0 then return false end
+  for _, each in ipairs(IDS) do if id == each then return true end end
+  if not spellName then return false end
+  local name = (C_Spell and C_Spell.GetSpellName and Safe(C_Spell.GetSpellName, id)) or Info(id)
+  return name == spellName
+end
+
+-- A talent bought, in any of the character's talent trees, that gives Water Shield (WoW Forever's talents: the game's
+-- trait trees; whichever tree or row it moves to): its spell's ID
+local function TalentID()
+  local CT, T = C_ClassTalents, C_Traits
+  if not (CT and T and CT.GetActiveConfigID and T.GetConfigInfo and T.GetTreeNodes and T.GetNodeInfo and T.GetEntryInfo
+    and T.GetDefinitionInfo) then return nil end
+  local config = Safe(CT.GetActiveConfigID)
+  if not config then return nil end
+  local info = Safe(T.GetConfigInfo, config)
+  for _, tree in ipairs(type(info) == "table" and info.treeIDs or {}) do
+    for _, node in ipairs(Safe(T.GetTreeNodes, tree) or {}) do
+      local n = Safe(T.GetNodeInfo, config, node)
+      local entry = type(n) == "table" and (n.activeRank or 0) > 0 and n.activeEntry and n.activeEntry.entryID
+      local e = entry and Safe(T.GetEntryInfo, config, entry)
+      local def = type(e) == "table" and e.definitionID and Safe(T.GetDefinitionInfo, e.definitionID)
+      if type(def) == "table" then
+        if IsWaterShield(def.spellID) then return def.spellID end
+        if IsWaterShield(def.overriddenSpellID) then return def.overriddenSpellID end
+      end
+    end
+  end
+end
+
+-- Does the character know Water Shield now: in its spellbook (learned, a rune, a talent's spell), by one of its IDs or
+-- by its name; else a talent bought that gives it. Its ID then, else nil.
+local function KnownSpell()
+  local SB = C_SpellBook
+  for _, id in ipairs(IDS) do
+    if SB and SB.IsSpellKnownOrInSpellBook and Safe(SB.IsSpellKnownOrInSpellBook, id) then return id end
+    if SB and SB.IsSpellKnown and Safe(SB.IsSpellKnown, id) then return id end
+    if IsPlayerSpell and Safe(IsPlayerSpell, id) then return id end
+    if IsSpellKnown and Safe(IsSpellKnown, id) then return id end
+  end
+  if spellName and SB and SB.FindSpellBookSlotForSpell then
+    -- (spells not learned yet, of another specialization or hidden left out: the game's defaults)
+    local slot, bank = Safe(SB.FindSpellBookSlotForSpell, spellName)
+    if type(slot) == "number" then
+      if bank == nil then bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0 end
+      local item = SB.GetSpellBookItemInfo and Safe(SB.GetSpellBookItemInfo, slot, bank)
+      local future = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.FutureSpell
+      if not (type(item) == "table" and future and item.itemType == future) then
+        local id = type(item) == "table" and item.spellID
+        return (type(id) == "number" and id > 0 and not issecret(id)) and id or SPELL_ID
+      end
+    end
+  end
+  return TalentID()
+end
 
 -- Is it on, and its charges
 local function ScanAura()
@@ -115,7 +195,7 @@ local function ScanAura()
       local data = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
       if not data then break end
       local id, name = data.spellId, data.name
-      if not issecret(id) and not issecret(name) and (id == SPELL_ID or (spellName and name == spellName)) then
+      if not issecret(id) and not issecret(name) and (id == SPELL_ID or id == knownID or (spellName and name == spellName)) then
         local c = data.applications
         if issecret(c) then return true, 1 end
         return true, (c and c > 0) and c or 1
@@ -125,7 +205,7 @@ local function ScanAura()
     for i = 1, 40 do
       local name, _, count, _, _, _, _, _, _, id = UnitBuff("player", i)
       if not name then break end
-      if id == SPELL_ID or (spellName and name == spellName) then
+      if id == SPELL_ID or id == knownID or (spellName and name == spellName) then
         return true, (count and count > 0) and count or 1
       end
     end
@@ -138,7 +218,7 @@ local ANCHOR_OFFSETS = {
 }
 
 ---------------------------------------------------------------------------
--- The icon: made when it is to show (a shaman, or every class), out of combat
+-- The icon: made when it is to show (Water Shield known, or the test mode), out of combat
 ---------------------------------------------------------------------------
 local frame, icon, border, edge, moveOverlay, pulse, countText, reminderText, flashAnim, handle, castBtn
 local pendingShown, pendingSize, pendingPosition, pendingSecure, pendingMake
@@ -163,7 +243,7 @@ local function ApplySecure()
   if not castBtn then return end
   if InCombatLockdown() then pendingSecure = true return end
   pendingSecure = nil
-  castBtn:EnableMouse((db.clickCast or not db.locked) and true or false)
+  castBtn:EnableMouse((db.clickCast or not db.locked or testMode) and true or false)
   if db.clickCast and spellName then
     castBtn:SetAttribute("type1", "spell")
     castBtn:SetAttribute("spell", spellName)
@@ -203,7 +283,7 @@ end
 
 local function ApplyLock()
   if not frame then return end
-  if db.locked then
+  if db.locked and not testMode then
     handle:Hide(); edge:Hide(); moveOverlay:Hide()
     if pulse then pulse:Stop() end
     border:SetColorTexture(0, 0, 0, 0.8)
@@ -226,6 +306,7 @@ local function Refresh()
   SetShownSafe(true)
   icon:SetTexture(spellIcon)
   local present, count = ScanAura()
+  if testMode and not known then present, count = true, 3 end -- (the test mode: as it looks with three charges)
   countText:SetText(count)
   if db.redMissing and not present then
     icon:SetDesaturated(true)
@@ -242,8 +323,13 @@ local function Refresh()
       frame:SetAlpha(1)
     end
   end
-  if db.reminder and not present then
+  if testMode then
+    reminderText:SetText(L.WSH_TEST_TEXT)
+    reminderText:SetTextColor(1, 0.82, 0.1)
+    reminderText:Show()
+  elseif db.reminder and not present then
     reminderText:SetText(L.WSH_REMINDER_TEXT)
+    reminderText:SetTextColor(1, 0.2, 0.2)
     reminderText:Show()
   else
     reminderText:Hide()
@@ -343,7 +429,7 @@ local function Make()
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(L.QOL_NAV_WATERSHIELD, 1, 0.82, 0.1)
     if db.clickCast then GameTooltip:AddLine(L.WSH_TIP_CLICK, 0.4, 1, 0.4) end
-    if not db.locked then
+    if not db.locked or testMode then
       GameTooltip:AddLine(L.WSH_TIP_MOVE, 1, 1, 1)
       GameTooltip:AddLine(L.WSH_TIP_RESIZE, 1, 1, 1)
       GameTooltip:AddLine(L.WSH_TIP_LOCK, 0.6, 0.6, 0.6)
@@ -355,7 +441,7 @@ local function Make()
   end)
   castBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
   castBtn:SetScript("OnDragStart", function()
-    if not db.locked and not InCombatLockdown() then frame.moving = true; frame:StartMoving() end
+    if (not db.locked or testMode) and not InCombatLockdown() then frame.moving = true; frame:StartMoving() end
   end)
   castBtn:SetScript("OnDragStop", function()
     if not frame.moving then return end
@@ -377,6 +463,27 @@ apply.refresh = function()
   Refresh()
 end
 
+-- The test mode on or off (for the session)
+local function SetTest(on)
+  testMode = on and true or false
+  apply.refresh()
+  if frame then ApplyLock() end
+end
+ns.WaterShield.SetTest = SetTest
+ns.WaterShield.Test = function() return testMode end
+
+-- Known or not: asked again as the spells or talents change
+local function Learn()
+  local id = KnownSpell()
+  known = id ~= nil
+  if id and id ~= knownID then
+    knownID = id
+    spellName, spellIcon = SpellData()
+    if frame then ApplySecure() end
+  end
+end
+ns.WaterShield.Known = function() return known, knownID end
+
 -- The fight over: what waited
 local function ApplyPending()
   if pendingMake then apply.refresh() end
@@ -391,12 +498,16 @@ events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterUnitEvent("UNIT_AURA", "player")
 events:RegisterEvent("SPELLS_CHANGED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
+for _, e in ipairs({ "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE" }) do
+  pcall(events.RegisterEvent, events, e)
+end
 events:SetScript("OnEvent", function(_, event, unit)
   if event == "UNIT_AURA" then
     if unit == "player" and frame then Refresh() end
     return
   end
   spellName, spellIcon = SpellData()
+  Learn()
   if event == "PLAYER_REGEN_ENABLED" then
     ApplyPending()
   elseif frame then
@@ -404,6 +515,7 @@ events:SetScript("OnEvent", function(_, event, unit)
   end
   apply.refresh()
 end)
+Learn()
 apply.refresh()
 
 ---------------------------------------------------------------------------
@@ -533,7 +645,22 @@ local function Build()
   Check("show", L.WSH_SHOW, 10, -96)
   Check("locked", L.WSH_LOCK, 10, -120, ApplyLock)
   Check("clickCast", L.WSH_CLICKCAST, 10, -144, ApplySecure)
-  Check("allClasses", L.WSH_ALLCLASSES, 10, -168)
+  -- (the test mode: for the session, not kept)
+  local test = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+  test:SetSize(26, 26)
+  test:SetPoint("TOPLEFT", 10, -168)
+  local testText = test.Text or test.text
+  if testText then testText:SetFontObject("GameFontHighlight"); testText:SetText(L.WSH_TEST) end
+  test:SetScript("OnClick", function(self) Click(); SetTest(self:GetChecked()) end)
+  test:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(L.WSH_TEST, 1, 1, 1)
+    GameTooltip:AddLine(L.WSH_TEST_TIP, nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  test:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  parts.test = test
+  updates[#updates + 1] = function() test:SetChecked(testMode) end
   Check("redMissing", L.WSH_REDMISSING, 10, -192)
   Check("flash", L.WSH_FLASH, 10, -216)
   Check("reminder", L.WSH_REMINDER, 10, -240)
@@ -616,6 +743,10 @@ SlashCmdList.CLARAWATERSHIELD = function(msg)
   elseif msg == "reset" then
     db.point, db.x, db.y = defaults.point, defaults.x, defaults.y
     ApplyPosition()
+  elseif msg == "test" then
+    SetTest(not testMode)
+    say(testMode and L.WSH_TEST_ON or L.WSH_TEST_OFF)
+    if page:IsShown() then Update() end
   elseif msg == "help" or msg == "?" then
     say(L.WSH_HELP)
   else
