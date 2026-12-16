@@ -159,6 +159,7 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Suivre un joueur dans le monde** : Maj + double clic gauche sur le personnage d'un joueur allié le suit, s'il est à portée (hors combat).
 - **XP reposée** dans l'infobulle de la barre d'expérience.
 - **Infobulles du jeu** : un pourcentage entier sans son zéro (« by 1% » au lieu de « by 1.0% » ; « 1.5% » reste tel quel) ; sur un objet, son enchantement (« Enchanted: ») juste sous ses statistiques blanches, avant ses lignes vertes « Equip: », « Use: » et « Chance on hit: » (le jeu le met après elles).
+- **Fenêtres du jeu** : la carte ouverte, la fenêtre des macros (/m) s'ouvre à gauche au lieu de passer par-dessus la carte ; le chronomètre passe sous la carte tant qu'elle est ouverte ; après un écran de chargement, les fenêtres que tu avais ouvertes se rouvrent (personnage, social, guilde, carte, macros, journal des donjons, hauts faits, calendrier, ton métier, l'inspection), mais pas les sacs, le grimoire, les talents ni les collections, dont le jeu refuserait les boutons en combat (case dans les options).
 
 ### Divers
 
