@@ -312,6 +312,198 @@ local function Build()
   end
   Row(cdList, 40, CdRows, function() return ns:ProfCooldowns() end)
   page.profCooldownList = cdList
+  -- Then, while it is ticked: the timers coloring when it is ready again (ProfCooldowns.lua, P.Timers). Each: its name and
+  -- a red cross deleting it (asked first), its color's swatch (the game's color picker), a slider from 0 to 96 hours
+  -- and a box with the same number (either changes the other), then Hours or Minutes: what the slider and the box count
+  -- in. "Add timer" under them (10 at most). Saved at each change.
+  local tmList = CreateFrame("Frame", nil, body)
+  tmList:SetSize(400, 10)
+  local tmTitle = tmList:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  tmTitle:SetPoint("TOPLEFT", 0, -2)
+  tmTitle:SetJustifyH("LEFT")
+  tmTitle:SetWordWrap(true)
+  labels[#labels + 1] = function() tmTitle:SetText(L.SP_PROF_CD_TIMERS) end
+  local tmGroups = {}
+  page.profCooldownTimers = tmGroups
+  local tmAdd = CreateFrame("Button", nil, tmList, "UIPanelButtonTemplate")
+  tmAdd:SetSize(150, 22)
+  labels[#labels + 1] = function() tmAdd:SetText(L.PCD_TIMER_ADD) end
+  page.profCooldownAddTimer = tmAdd
+  local timers -- (the list as shown, read again at each layout)
+  local function SaveTimers() ns.ProfCD.SetTimers(timers) end
+  local function Unit(t) return t.u == "m" and 60 or 3600 end
+  local function Shown(t)
+    local v = t.s / Unit(t)
+    if v == floor(v) then return tostring(v) end
+    return (("%.2f"):format(v):gsub("0+$", ""):gsub("%.$", ""))
+  end
+  StaticPopupDialogs.CLARA_PCD_TIMER_DELETE = {
+    text = "%s", button1 = YES or "Yes", button2 = NO or "No", timeout = 0, whileDead = true, hideOnEscape = true,
+    OnAccept = function(_, data)
+      if type(data) ~= "number" or not timers or not timers[data] then return end
+      table.remove(timers, data)
+      SaveTimers()
+      Layout()
+    end,
+  }
+  local function TimerGroup(i)
+    local g = tmGroups[i]
+    if g then return g end
+    g = {}
+    g.name = tmList:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    g.delete = CreateFrame("Button", nil, tmList, "UIPanelCloseButton")
+    g.delete:SetSize(22, 22)
+    g.delete:SetPoint("LEFT", g.name, "RIGHT", 4, 0)
+    g.delete:SetScript("OnClick", function()
+      Click()
+      StaticPopup_Show("CLARA_PCD_TIMER_DELETE", L.PCD_TIMER_DELETE_ASK:format(g.index), nil, g.index)
+    end)
+    g.delete:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(L.PCD_TIMER_DELETE, 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    g.delete:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- its color: a swatch (a click opens the game's color picker; Cancel puts the one before back)
+    g.swatch = CreateFrame("Button", nil, tmList)
+    g.swatch:SetSize(20, 20)
+    local back = g.swatch:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0.8, 0.8, 0.8, 1)
+    g.fill = g.swatch:CreateTexture(nil, "ARTWORK")
+    g.fill:SetPoint("TOPLEFT", 2, -2)
+    g.fill:SetPoint("BOTTOMRIGHT", -2, 2)
+    local function Put(r, gr, b)
+      local t = timers and timers[g.index]
+      if not t then return end
+      t.c = ("%02x%02x%02x"):format(floor(r * 255 + 0.5), floor(gr * 255 + 0.5), floor(b * 255 + 0.5))
+      g.fill:SetColorTexture(r, gr, b, 1)
+      SaveTimers()
+    end
+    g.swatch:SetScript("OnClick", function()
+      local t = timers and timers[g.index]
+      if not (t and ColorPickerFrame) then return end
+      Click()
+      local r0, g0, b0 = tonumber(t.c:sub(1, 2), 16) / 255, tonumber(t.c:sub(3, 4), 16) / 255, tonumber(t.c:sub(5, 6), 16) / 255
+      local opening = true -- (the picker calls back while it is set up: ignored)
+      ColorPickerFrame:SetupColorPickerAndShow({
+        r = r0, g = g0, b = b0, hasOpacity = false,
+        swatchFunc = function() if not opening then Put(ColorPickerFrame:GetColorRGB()) end end,
+        cancelFunc = function() Put(r0, g0, b0) end,
+      })
+      opening = false
+    end)
+    g.swatch:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(L.PCD_TIMER_COLOR, 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    g.swatch:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- the slider and the box: the same number, in hours or minutes
+    g.slider = CreateFrame("Slider", nil, tmList, "MinimalSliderTemplate")
+    g.slider:SetSize(180, 19)
+    g.slider:SetValueStep(1)
+    if g.slider.SetObeyStepOnDrag then g.slider:SetObeyStepOnDrag(true) end
+    g.edit = CreateFrame("EditBox", nil, tmList, "InputBoxTemplate")
+    g.edit:SetSize(46, 20)
+    g.edit:SetAutoFocus(false)
+    g.edit:SetMaxLetters(6)
+    g.edit:SetJustifyH("CENTER")
+    local filling = false
+    local function Fill()
+      local t = timers and timers[g.index]
+      if not t then return end
+      filling = true
+      g.slider:SetMinMaxValues(0, ns.ProfCD.MAX_SECONDS / Unit(t))
+      g.slider:SetValue(t.s / Unit(t))
+      g.edit:SetText(Shown(t))
+      if t.u == "m" then g.minutes:LockHighlight(); g.hours:UnlockHighlight()
+      else g.hours:LockHighlight(); g.minutes:UnlockHighlight() end
+      filling = false
+    end
+    g.Fill = Fill
+    g.slider:SetScript("OnValueChanged", function(_, v)
+      if filling then return end
+      local t = timers and timers[g.index]
+      if not t then return end
+      t.s = math.min(ns.ProfCD.MAX_SECONDS, math.max(0, floor(floor(v + 0.5) * Unit(t) + 0.5)))
+      filling = true
+      g.edit:SetText(Shown(t))
+      filling = false
+      SaveTimers()
+    end)
+    local function Typed()
+      local t = timers and timers[g.index]
+      if not t then return end
+      local v = tonumber(((g.edit:GetText() or ""):gsub(",", ".")))
+      if v and v == v then
+        t.s = math.min(ns.ProfCD.MAX_SECONDS, math.max(0, floor(v * Unit(t) + 0.5)))
+        SaveTimers()
+      end
+      Fill()
+    end
+    g.edit:SetScript("OnEnterPressed", function(self) Typed(); self:ClearFocus() end)
+    g.edit:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0); Typed() end)
+    g.edit:SetScript("OnEscapePressed", function(self) Fill(); self:ClearFocus() end)
+    local function UnitButton(key, u)
+      local b = CreateFrame("Button", nil, tmList, "UIPanelButtonTemplate")
+      b:SetSize(70, 22)
+      labels[#labels + 1] = function() b:SetText(L[key]) end
+      b:SetText(L[key])
+      b:SetScript("OnClick", function()
+        local t = timers and timers[g.index]
+        if not t then return end
+        Click()
+        t.u = u
+        SaveTimers()
+        Fill()
+      end)
+      return b
+    end
+    g.hours = UnitButton("PCD_TIMER_HOURS", "h")
+    g.minutes = UnitButton("PCD_TIMER_MINUTES", "m")
+    g.swatch:SetPoint("TOPLEFT", g.name, "BOTTOMLEFT", 2, -8)
+    g.slider:SetPoint("LEFT", g.swatch, "RIGHT", 10, 0)
+    g.edit:SetPoint("LEFT", g.slider, "RIGHT", 14, 0)
+    g.hours:SetPoint("LEFT", g.edit, "RIGHT", 6, 0)
+    g.minutes:SetPoint("LEFT", g.hours, "RIGHT", 2, 0)
+    g.parts = { g.name, g.delete, g.swatch, g.slider, g.edit, g.hours, g.minutes }
+    tmGroups[i] = g
+    return g
+  end
+  tmAdd:SetScript("OnClick", function()
+    if not timers or #timers >= ns.ProfCD.MAX_TIMERS then return end
+    Click()
+    local last = timers[#timers]
+    timers[#timers + 1] = { s = last and math.max(0, last.s - (last.u == "m" and 15 * 60 or 3600)) or 3600, c = "ffffff",
+      u = last and last.u or "h" }
+    SaveTimers()
+    Layout()
+  end)
+  local function TimerRows(w)
+    timers = ns.ProfCD and ns.ProfCD.Timers and ns.ProfCD.Timers() or {}
+    tmTitle:SetWidth(w - 14)
+    local y = -(math.ceil(tmTitle:GetStringHeight() or 12) + 10)
+    for i, t in ipairs(timers) do
+      local g = TimerGroup(i)
+      g.index = i
+      g.name:SetText(L.PCD_TIMER:format(i))
+      g.name:ClearAllPoints()
+      g.name:SetPoint("TOPLEFT", tmList, "TOPLEFT", 0, y)
+      g.fill:SetColorTexture(tonumber(t.c:sub(1, 2), 16) / 255, tonumber(t.c:sub(3, 4), 16) / 255, tonumber(t.c:sub(5, 6), 16) / 255, 1)
+      for _, part in ipairs(g.parts) do part:Show() end
+      g.Fill()
+      y = y - 58
+    end
+    for i = #timers + 1, #tmGroups do for _, part in ipairs(tmGroups[i].parts) do part:Hide() end end
+    tmAdd:ClearAllPoints()
+    tmAdd:SetPoint("TOPLEFT", tmList, "TOPLEFT", 0, y - 2)
+    tmAdd:SetShown(#timers < ns.ProfCD.MAX_TIMERS)
+    local h = -y + 30
+    tmList:SetSize(w, h)
+    return h
+  end
+  Row(tmList, 40, TimerRows, function() return ns:ProfCooldowns() and ns.ProfCD ~= nil end, 4)
   if ns.SetBankView then Box("SP_BANK_VIEW", ns.BankView, ns.SetBankView, "bankView") end -- (Modules/BankView: not in Light)
   if ns.SetBankViewLast then Box("SP_BANK_VIEW_LAST", ns.BankViewLast, ns.SetBankViewLast, "bankViewLast") end -- (the same: its menu)
   if ns.SetBankViewAccounts then Box("SP_BANK_VIEW_ACCOUNTS", ns.BankViewAccounts, ns.SetBankViewAccounts, "bankViewAccounts") end -- (the same: its accounts' menu)
