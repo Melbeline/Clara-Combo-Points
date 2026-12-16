@@ -51,7 +51,8 @@ local function DB()
 end
 local function Get(key)
   local d = ClaraWaterShieldDB
-  local v = type(d) == "table" and d[key]
+  local v = nil
+  if type(d) == "table" then v = d[key] end -- (no settings yet: the default, not false)
   if v == nil then return defaults[key] end
   return v
 end

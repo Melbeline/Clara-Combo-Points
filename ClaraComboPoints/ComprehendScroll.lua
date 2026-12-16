@@ -24,10 +24,24 @@ function ns:ComprehendClick() return not (self.sv and self.sv.comprehendClick ==
 local button = CreateFrame("Button", "ClaraComprehendButton", UIParent, "SecureActionButtonTemplate")
 button:SetFrameStrata("TOOLTIP")
 button:RegisterForClicks("RightButtonUp") -- (the release only: one click, one cast)
-button:SetAttribute("useOnKeyDown", false) -- (on the release whatever the game's "cast on key down": it hears no press)
-button:SetAttribute("type2", "spell")
-button:SetAttribute("spell2", COMPREHEND)
-button:Hide()
+-- (its spell and settings: after a /reload in a fight the game refuses a secure button's settings until the fight
+-- ends; set then, the button unused in a fight anyway)
+local function SetUp()
+  button:SetAttribute("useOnKeyDown", false) -- (on the release whatever the game's "cast on key down": it hears no press)
+  button:SetAttribute("type2", "spell")
+  button:SetAttribute("spell2", COMPREHEND)
+  button:Hide()
+end
+if InCombatLockdown() then
+  local wait = CreateFrame("Frame")
+  wait:RegisterEvent("PLAYER_REGEN_ENABLED")
+  wait:SetScript("OnEvent", function(w)
+    w:UnregisterAllEvents()
+    SetUp()
+  end)
+else
+  SetUp()
+end
 local mark = button:CreateTexture(nil, "OVERLAY")
 mark:SetAllPoints()
 mark:SetColorTexture(0.41, 0.8, 0.94, 0.18) -- (the mage's blue, light: the scroll still shows)

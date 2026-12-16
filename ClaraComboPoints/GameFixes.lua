@@ -194,7 +194,8 @@ function ns:ApplyModels()
   local sv, rules = self.sv, Models()
   local me = UnitGUID and UnitGUID("player")
   if not (sv and rules and type(me) == "string" and self:ModelsPerChar()) then modelsDone = "off" return modelsDone end
-  local want = type(sv.modelsChars) == "table" and sv.modelsChars[me]
+  local want = nil
+  if type(sv.modelsChars) == "table" then want = sv.modelsChars[me] end -- (no table yet: never seen, not false)
   local first = type(want) ~= "boolean"
   if first then want = RaceModels() end -- (never seen: its race's)
   local ok, now = pcall(rules.AccountHasSDEnabled)
@@ -253,10 +254,10 @@ ns.SurnameOffered = SurnameOffered
 
 -- The account's choice now: true, the surname shown
 local function SurnameNow()
-  local get = (C_CVar and C_CVar.GetCVarBool) or GetCVarBool
+  local get = (C_CVar and C_CVar.GetCVar) or GetCVar -- (the same reader as SurnameOffered's)
   if not get then return nil end
-  local ok, on = pcall(get, SURNAME)
-  if ok and type(on) == "boolean" then return on end
+  local ok, v = pcall(get, SURNAME)
+  if ok and v ~= nil then return tostring(v) == "1" end
 end
 
 local function KeepSurname(on)
@@ -279,7 +280,8 @@ function ns:ApplySurname()
     surnameDone = "off"
     return surnameDone
   end
-  local want = type(sv.surnameChars) == "table" and sv.surnameChars[me]
+  local want = nil
+  if type(sv.surnameChars) == "table" then want = sv.surnameChars[me] end -- (no table yet: never seen, not false)
   if type(want) ~= "boolean" then -- (never seen: the account's as it is, kept for it)
     KeepSurname()
     surnameDone = "the account's kept (first seen)"
@@ -304,7 +306,8 @@ end)
 function ns:SurnameReport()
   local sv = self.sv
   local me = UnitGUID and UnitGUID("player")
-  local want = sv and type(sv.surnameChars) == "table" and me and sv.surnameChars[me]
+  local want = nil
+  if sv and me and type(sv.surnameChars) == "table" then want = sv.surnameChars[me] end
   return ("own name: %s, this character's %s, at the login %s"):format(
     SurnameOffered() and (self:SurnamePerChar() and "kept per character" or "the account's (unticked)") or "not offered by the game",
     want == true and "first name and surname" or want == false and "first name alone" or "not known yet",
