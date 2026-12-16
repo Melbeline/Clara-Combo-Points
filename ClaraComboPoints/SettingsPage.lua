@@ -199,6 +199,9 @@ local function Build()
   -- Character Models (Standard or High Definition) kept for each character (GameFixes.lua); shown when the game offers
   -- the choice
   Check("SP_MODELS_PER_CHAR", ns.ModelsPerChar, ns.SetModelsPerChar, "modelsPerChar", function() return ns.ModelsOffered() end)
+  -- The player's own name, first name alone or with the surname, kept for each character (GameFixes.lua); shown when
+  -- the game has the setting
+  Check("SP_SURNAME_PER_CHAR", ns.SurnamePerChar, ns.SetSurnamePerChar, "surnamePerChar", function() return ns.SurnameOffered() end)
   -- The PvP timer by the portrait's faction icon with its seconds (GameFixes.lua)
   Check("SP_PVP_SECONDS", ns.PvpSeconds, ns.SetPvpSeconds, "pvpSeconds")
   -- The player's windows open again after a loading screen (WindowPlaces.lua)

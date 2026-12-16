@@ -215,10 +215,24 @@ function DialogKey:InitMainProxyFrame()
     end)
     frame:SetScript("OnKeyDown", function(_, ...) self:HandleKey(...) end)
     frame:SetFrameStrata("TOOLTIP") -- Ensure we receive keyboard events first
-    frame:EnableKeyboard(true)
-    frame:SetPropagateKeyboardInput(true)
-
     self.frame = frame
+
+    -- Clara: the keys passed on to the game first, then the keyboard taken. After a /reload in a fight the game refuses
+    -- the keys' passing on until the fight ends: the keyboard is taken only then, never every key held back meanwhile.
+    local function TakeKeyboard()
+        frame:SetPropagateKeyboardInput(true)
+        frame:EnableKeyboard(true)
+    end
+    if InCombatLockdown() then
+        local wait = CreateFrame("Frame")
+        wait:RegisterEvent("PLAYER_REGEN_ENABLED")
+        wait:SetScript("OnEvent", function(w)
+            w:UnregisterAllEvents()
+            TakeKeyboard()
+        end)
+    else
+        TakeKeyboard()
+    end
 end
 
 function DialogKey:OnPlayerChoiceShow()

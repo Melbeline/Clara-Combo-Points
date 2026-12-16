@@ -1889,6 +1889,14 @@ local function InitDB()
   if sv.modelsPerChar ~= false then sv.modelsPerChar = nil end -- (Character Models kept per character: GameFixes.lua)
   if sv.pvpSeconds ~= false then sv.pvpSeconds = nil end -- (the PvP timer with its seconds: GameFixes.lua)
   if sv.keepWindows ~= false then sv.keepWindows = nil end -- (the windows open again after a loading screen: WindowPlaces.lua)
+  if sv.surnamePerChar ~= false then sv.surnamePerChar = nil end -- (the own name's surname kept per character: GameFixes.lua)
+  if type(sv.surnameChars) == "table" then -- (each character's, by its GUID: true its surname shown)
+    for who, v in pairs(sv.surnameChars) do
+      if type(who) ~= "string" or type(v) ~= "boolean" then sv.surnameChars[who] = nil end
+    end
+  else
+    sv.surnameChars = nil
+  end
   if type(sv.modelsChars) == "table" then -- (each character's, by its GUID: true Standard, false High Definition)
     for who, v in pairs(sv.modelsChars) do
       if type(who) ~= "string" or type(v) ~= "boolean" then sv.modelsChars[who] = nil end
