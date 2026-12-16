@@ -111,6 +111,26 @@ local db = env2.ClaraChatHistoryDB
 check(type(db) == "table" and db.time == 1000 and #db[1] == 3, "its 3 lines (" .. (db and db[1] and #db[1] or 0) .. ")")
 check(db[1][3] == "|cffff8000Said today", "each with its color before it")
 for _, line in ipairs(db[1]) do if line:find("Restored", 1, true) then check(false, "a notice saved") end end
+out("== lines the game protects (|K...|k: a community chat's, a Battle.net name): left out of what is kept, and of an older copy")
+do
+  local env3, hs3 = Run({ MaxChatHstory = "On", RestoreChatMessages = "On" }, nil)
+  check(type(env3.ClaraNS.ChatHistoryStats) == "table" and env3.ClaraNS.ChatHistoryStats.restored == 0
+    and env3.ClaraNS.ChatHistoryStats.leftAtLogout == nil, "nothing kept before: nothing put back, nothing counted")
+  env3.ChatFrame1:AddMessage("[1] Gauffre Bleue: |Kq12|k", 0, 1, 0)
+  env3.ChatFrame1:AddMessage("Plain line ||Kept as typed", 1, 1, 1)
+  hs3[#hs3](env3.ChatFrame1)
+  local db3 = env3.ClaraChatHistoryDB
+  check(type(db3) == "table" and #db3[1] == 1 and db3[1][1] == "|cffffffffPlain line ||Kept as typed" and db3.leftOut == 1,
+    "the protected line left out, the other kept (a typed ||K is not one), counted: " .. tostring(db3 and db3.leftOut))
+  local older = { time = 900, [1] = { "|cff00ff00[1] Charlotte Fox: |Kq7|k", "|cffffffffkept" } }
+  local env4 = Run({ MaxChatHstory = "On", RestoreChatMessages = "On" }, older)
+  local t4 = Texts(env4.ChatFrame1)
+  check(t4[1] == "kept" and t4[2]:find("Restored 1 message from previous session", 1, true) and #t4 == 2,
+    "an older copy: its protected line not put back (" .. tostring(t4[1]) .. ")")
+  local st = env4.ClaraNS.ChatHistoryStats
+  check(st and st.restored == 1 and st.leftOut == 1 and st.leftAtLogout == nil, "counted for /cl chat: 1 put back, 1 left out")
+  check(env4.ClaraNS.ChatLineProtected("a |Ks1|k b") and not env4.ClaraNS.ChatLineProtected("a ||K b"), "a protected text told from a typed ||K")
+end
 out("== Restore chat messages off: its saved chat cleared")
 env = Run({ MaxChatHstory = "On", RestoreChatMessages = "Off" }, saved)
 check(env.ClaraChatHistoryDB == nil, "cleared")

@@ -18,6 +18,7 @@ C_Spell.GetSpellInfo = function(id) if id == 409941 then return { name = "Water 
 
 local ns = {}
 S.class = "SHAMAN"; S.locale = "enUS"
+S.knownSpells = { [409941] = true } -- (its rune: Water Shield known)
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN"); M.Fire("PLAYER_ENTERING_WORLD", true, false)
 local function Texts(f)
@@ -55,7 +56,7 @@ local page, parts = ns.WaterShieldPage, ns.WaterShieldParts
 check(page and ns.waterShieldCategory, "its page, in Clara's options")
 page:Show()
 if page._scripts and page._scripts.OnShow then page._scripts.OnShow(page) end
-check(parts.show and parts.locked and parts.clickCast and parts.allClasses and parts.size and parts.scale and parts.fontSize and parts.color
+check(parts.show and parts.locked and parts.clickCast and parts.test and parts.size and parts.scale and parts.fontSize and parts.color
   and parts.reset and parts.radios and parts.radios.TOPLEFT, "its boxes, sliders, color, text place, reset")
 parts.show:Click()
 parts.size:SetValue(70)

@@ -1,4 +1,5 @@
--- Water Shield Tracker, built in, on a rogue: nothing of it made (no frame, no secure button), nothing asked in combat
+-- Water Shield Tracker, built in, on a rogue (Water Shield not known): nothing of it made (no frame, no secure button),
+-- nothing asked in combat; its test mode shows it all the same, to place it, size it and set it
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -20,11 +21,15 @@ for _ = 1, 103 do M.Fire("UNIT_AURA", "player") end
 check(#M.blocked == 0, "in combat, 103 aura changes: nothing refused (" .. #M.blocked .. ")")
 S.inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED")
-out("== every class ticked: made, shown")
+out("== its test mode: made, shown, unlocked")
 local page, parts = ns.WaterShieldPage, ns.WaterShieldParts
 page:Show()
 if page._scripts and page._scripts.OnShow then page._scripts.OnShow(page) end
-parts.allClasses:Click()
+check(parts.test and not parts.test:GetChecked(), "its test box, unticked")
+parts.test:Click()
 check(ns.WaterShield.frame and ns.WaterShield.frame:IsShown(), "made and shown")
+out("== its test mode off: hidden again")
+parts.test:Click()
+check(ns.WaterShield.frame and not ns.WaterShield.frame:IsShown(), "hidden")
 out(string.format("\n%d failure(s)", fails))
 return fails

@@ -1,6 +1,6 @@
 -- Profession cooldowns: when each is ready again. Under the professions window's "Cooldown remaining: ..." (the recipe
 -- shown), a gold line "Ready again: Thu 22:13"; in the Professions micro button's tooltip, after each time left, grey,
--- orange under 6 hours left, yellow at 2 hours or less.
+-- colored by the timers (at first: orange from 12 hours left, yellow from 6, light yellow from 1).
 -- On this computer's clock: today the hour alone, "tomorrow", a weekday within the week, else the date. The box off:
 -- nothing added.
 local M, S = MOCK, MOCK.state
@@ -81,9 +81,7 @@ for _, l in ipairs(tip.lines) do if l.l == "Mooncloth" then line = l end end
 local want = P.ReadyAt(now + LEFT)
 check(line and line.r and line.r:find(P.Format(LEFT), 1, true) == 1, "the time left first: " .. tostring(line and line.r))
 check(line and want and line.r:find("|cff9d9d9d" .. want .. "|r", 1, true), "then when it is ready again, grey: " .. tostring(want))
--- under 6 hours left: orange; 2 hours or less: yellow (the game's colors)
-ORANGE_FONT_COLOR = CreateColor(1, .5, .25)
-YELLOW_FONT_COLOR = CreateColor(1, 1, 0)
+-- the colors by the timers (Clara's page): at first 12 hours orange, 6 hours yellow, 1 hour light yellow
 local function Shown(left)
   spellCd[18560] = { M.now - (4 * 86400 - left), 4 * 86400 }
   P.Scan()
@@ -92,7 +90,17 @@ local function Shown(left)
   P.AddTo(t)
   for _, l in ipairs(t.lines) do if l.l == "Mooncloth" then return l.r, P.ReadyAt(now + left) end end
 end
-local r, w = Shown(6 * 3600 + 60)
+local r, w = Shown(12 * 3600 + 60)
+check(r and w and r:find("|cff9d9d9d" .. w .. "|r", 1, true), "the defaults: 12 hours and 1 minute left: grey: " .. tostring(r))
+r, w = Shown(12 * 3600)
+check(r and w and r:find("|cffff8040" .. w .. "|r", 1, true), "12 hours: orange: " .. tostring(r))
+r, w = Shown(6 * 3600)
+check(r and w and r:find("|cffffff00" .. w .. "|r", 1, true), "6 hours: yellow: " .. tostring(r))
+r, w = Shown(59 * 60)
+check(r and w and r:find("|cfff2e6b3" .. w .. "|r", 1, true), "59 minutes: light yellow: " .. tostring(r))
+-- the player's own timers: 6 hours orange, 2 hours yellow
+ns.ProfCD.SetTimers({ { s = 2 * 3600, c = "ffff00", u = "h" }, { s = 6 * 3600, c = "FF8040", u = "h" } })
+r, w = Shown(6 * 3600 + 60)
 check(r and w and r:find("|cff9d9d9d" .. w .. "|r", 1, true), "6 hours and 1 minute left: still grey: " .. tostring(r))
 r, w = Shown(5 * 3600 + 9 * 60)
 check(r and w and r:find("|cffff8040" .. w .. "|r", 1, true), "under 6 hours: orange: " .. tostring(r))
@@ -105,6 +113,9 @@ check(r and w and r:find("|cffffff00" .. w .. "|r", 1, true), "2 hours exactly: 
 r, w = Shown(1 * 3600 + 50 * 60)
 check(r and w and r:find("|cffffff00" .. w .. "|r", 1, true), "1 hour 50: yellow: " .. tostring(r))
 check(P.AtColor(10 * 3600) == "ff9d9d9d" and P.AtColor(3 * 3600) == "ffff8040" and P.AtColor(600) == "ffffff00", "the colors by the time left")
+ns.ProfCD.SetTimers({})
+check(P.AtColor(600) == "ff9d9d9d", "every timer deleted: grey")
+ns.sv.profCdTimers = nil
 spellCd[18560] = { M.now - (4 * 86400 - LEFT), 4 * 86400 }
 P.Scan()
 

@@ -4371,6 +4371,7 @@ M.cvarDefaults = {
   Sound_EnableAllSound = "1", Sound_EnableEmoteSounds = "1", Sound_EnableMusic = "1", Sound_MasterVolume = "1.0",
   autoLootDefault = "0", cameraDistanceMaxZoomFactor = "1.9", cameraFov = "90", camerafov = "90",
   cameraPitchMoveSpeed = "90", cameraYawMoveSpeed = "180", cameraZoomSpeed = "20", cameraSmoothStyle = "4", cameraView = "0",
+  UnitSurnameOwn = "1", UnitNameOwn = "1",
   colorblindMode = "0", ffxDeath = "1", ffxGlow = "1", ffxNether = "1", gamma = "1.0", gxMaximize = "0",
   screenshotFormat = "jpg", showQuestLevel = "0", statusText = "0", statusTextDisplay = "NUMERIC", synchronizeConfig = "1",
   taintLog = "0", timeMgrUseMilitaryTime = "0", uiscale = "1.0", useuiscale = "0", xpBarText = "0",

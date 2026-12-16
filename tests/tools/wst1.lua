@@ -1,6 +1,7 @@
 -- WaterShieldTracker (standalone): its click-to-cast button (secure) makes its frame protected: in combat the game
 -- refuses to show, hide, move or size it. Nothing of that asked in combat (the refresh on each aura change: none
--- blocked), what changed meanwhile done once the fight is over; the charges shown
+-- blocked), what changed meanwhile done once the fight is over; the charges shown. Shown only once Water Shield is
+-- known; its test mode (/ws test) shows it on any class
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -43,9 +44,26 @@ check(#M.blocked == 0, ("none refused (%d)%s"):format(#M.blocked, M.blocked[1] a
 S.inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED")
 
-out("== shown on every class, then the charges")
-WaterShieldTrackerDB.allClasses = true
-frame:Refresh()
+out("== its test mode (/ws test): shown on a rogue, unlocked, 3 charges and \"Test\"")
+local print0, said = print, nil
+print = function(t) said = tostring(t) end
+SlashCmdList.WATERSHIELDTRACKER("test")
+print = print0
+check(frame:IsShown() and (said or ""):find("Mode test", 1, true), "shown, it says so (" .. tostring(said) .. ")")
+local function Texts()
+  local t = {}
+  for _, r in ipairs(M.regions) do if r._parent == frame and r._kind == "FontString" and r._shown ~= false and r._text then t[#t + 1] = tostring(r._text) end end
+  return table.concat(t, " | ")
+end
+check(Texts():find("3", 1, true) and Texts():find("Test", 1, true), "3 charges and \"Test\" (" .. Texts() .. ")")
+print = function() end
+SlashCmdList.WATERSHIELDTRACKER("test")
+print = print0
+check(not frame:IsShown(), "off again: hidden")
+
+out("== Water Shield learned (its rune): shown, then the charges")
+S.knownSpells = { [409941] = true }
+M.Fire("SPELLS_CHANGED")
 check(frame:IsShown(), "shown out of combat")
 S.auras = { player = { { name = "Bouclier d'eau", spellId = 409941, applications = 3 } } }
 M.blocked = {}

@@ -26,6 +26,12 @@ end
 local function Choose(sd) C_GameRules.SetSDHDToggleValue(sd, Enum.SdToggleUsageLocationUI.OptionsMenu) end
 
 S.class = "ROGUE"; S.locale = "enUS"
+out("== nothing kept yet for any character (a first login with this version): its race's, not High by mistake")
+S.sd = false
+ClaraComboPointsDB = {}
+local ns0 = Login("Player-Z", "Human")
+check(S.sd == true and ns0.sv.modelsChars["Player-Z"] == true, "a Human: Standard Definition, kept for it")
+
 S.sd = false -- (the account in High Definition)
 ClaraComboPointsDB = { modelsChars = { ["Player-X"] = "junk", [12] = true, ["Player-Y"] = false } }
 
