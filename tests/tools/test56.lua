@@ -26,8 +26,12 @@ local actions = {}
 function GetActionInfo(slot) local a = actions[slot]; if a then return "spell", a end end
 function PlaceAction(slot) local held = M.cursorSpell; M.cursorSpell = actions[slot]; actions[slot] = held end
 -- the chat's menu and links
-local menus = {}
-Menu = { ModifyMenu = function(tag, fn) menus[tag] = fn; M.menuModifiers[tag] = M.menuModifiers[tag] or {}; table.insert(M.menuModifiers[tag], fn) end }
+-- (each menu's changes in the order the addon made them, as the game calls them: Copy Chat Message, then the saved
+-- messages' Keep message)
+local menus = setmetatable({}, { __index = function(_, tag)
+  return function(...) for _, fn in ipairs(M.menuModifiers[tag] or {}) do fn(...) end end
+end })
+Menu = { ModifyMenu = function(tag, fn) M.menuModifiers[tag] = M.menuModifiers[tag] or {}; table.insert(M.menuModifiers[tag], fn) end }
 local filters = {}
 ChatFrameUtil = { AddMessageEventFilter = function(event, fn) filters[event] = filters[event] or fn end } -- (the first: ChatCopy.lua's)
 local itemRefs = {}
@@ -274,6 +278,7 @@ function root:CreateButton(text, fn) local d = { text = text, callback = fn } se
 menus.MENU_UNIT_FRIEND(UIParent, root, { lineID = 42, name = "Agrodealer" })
 local names = {} for i, d in ipairs(root.items) do names[i] = d.text end
 check(names[7] == "Copy Character Name" and names[8] == "Copy Chat Message", "last, after the game's own entries (none moved)")
+check(not ns.SavedChat or not ns:QolRuns("savedchat") or names[9] == ns.L.SAVEDCHAT_KEEP, "then Keep message (the saved messages)")
 local copy = root.items[8]
 copy.callback()
 local box = ClaraChatCopyBox
