@@ -145,11 +145,30 @@ local function Readable(text)
 end
 ns.CopyReadable = Readable -- (for the tests)
 
+local Show
 function ns.ShowCopyBox(text, line)
   if type(text) ~= "string" or text == "" or issecret(text) then return end
   local given = text
   text = Readable(text)
   if text == "" then return end
+  Show(text, given, line)
+end
+
+-- Several lines, each as it reads, one under the other (the saved messages' Copy all shown)
+function ns.ShowCopyLines(list)
+  local out = {}
+  for _, s in ipairs(type(list) == "table" and list or {}) do
+    if type(s) == "string" and not issecret(s) then
+      local r = Readable(s)
+      if r ~= "" then out[#out + 1] = r end
+    end
+  end
+  if #out == 0 then return end
+  local text = table.concat(out, "\n")
+  Show(text, text)
+end
+
+function Show(text, given, line)
   -- (kept for /cl chat: what was asked, what the box was given, what it holds)
   ns.lastCopy = { line = type(line) == "string" and not issecret(line) and line or nil, given = given, shown = text }
   local b = Box()

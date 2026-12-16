@@ -5,7 +5,7 @@
 ## Notes-deDE: Clara Combo Points (Combopunkte, Energie, Wut, Mana und Gesundheit mit Buff-/Debuff-Symbolen, für alle Klassen) und eingebaute Funktionen anderer Addons (WoW Forever). /clara oder /cl
 ## Author: Melbeline
 ## Version: 1.7.0
-## SavedVariables: ClaraComboPointsDB, ClaraLeaPlusDB, ClaraWSTDB, ClaraNodeSightDB, ClaraDynamicCamDB, ClaraDialogKeyDB, ClaraXToLevelDB, ClaraMinimapDrawerDB, ClaraMailDB, ClaraTullaRangeDB, ClaraTooltipAnchorDB, ClaraIdTipDB, ClaraDoesItDieDB, ClaraMoneyDB, ClaraWaterShieldDB
+## SavedVariables: ClaraComboPointsDB, ClaraLeaPlusDB, ClaraWSTDB, ClaraNodeSightDB, ClaraDynamicCamDB, ClaraDialogKeyDB, ClaraXToLevelDB, ClaraMinimapDrawerDB, ClaraMailDB, ClaraTullaRangeDB, ClaraTooltipAnchorDB, ClaraIdTipDB, ClaraDoesItDieDB, ClaraMoneyDB, ClaraWaterShieldDB, ClaraSavedChatDB
 ## LoadSavedVariablesFirst: true
 ## OptionalDeps: TipTac, WeaponSwingTimer, BuyEmAllClassic, DialogKey_Numy, MinimapDrawer, tullaRange, idTip, SoloRaidFrameNV, ClassicAggroHighlight, DoesItDie, ElvUI, EasyFrames, Glass, WaterShieldTracker
 ## Category: UI
@@ -122,6 +122,7 @@ Modules\GroupQuests\GroupQuests.lua
 Modules\FriendsXP\FriendsXP.lua
 Modules\LootFFA\LootFFA.lua
 Modules\ChatSearch\ChatSearch.lua
+Modules\SavedChat\SavedChat.lua
 Modules\IdTip\IdTip.lua
 Modules\PetFeed\PetFeed.lua
 Modules\ReportMute\ReportMute.lua
