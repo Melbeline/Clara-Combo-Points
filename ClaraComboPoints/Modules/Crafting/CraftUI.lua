@@ -70,7 +70,9 @@ C.HeaderTip = HeaderTip
 local function ItemClick(self)
   if not self.itemID or not (IsModifiedClick and IsModifiedClick()) then return end
   local link = Link(self.itemID)
-  if link and HandleModifiedItemClick then HandleModifiedItemClick(link) end
+  if not link then return end
+  local handled = HandleModifiedItemClick and HandleModifiedItemClick(link)
+  if ns.ReagentSearch then ns.ReagentSearch(link, handled) end
 end
 
 ---------------------------------------------------------------------------
