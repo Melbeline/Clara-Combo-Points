@@ -1186,7 +1186,48 @@ function ns:ChatReport()
       out[#out + 1] = "    " .. Line("editBox", _G["ChatFrame" .. i .. "EditBox"])
       out[#out + 1] = "    " .. Line("background", rawget(chat, "Background"))
       out[#out + 1] = "    " .. Line("buttonFrame", rawget(chat, "buttonFrame"))
+      -- its lines: how many it holds, how many it draws and shows, its text fading (the game's: a line not touched
+      -- for 2 minutes fades out, the newest kept; a scroll brings them back)
+      local held = Plain(Call(chat, "GetNumMessages"))
+      local made, shown = 0, 0
+      local visible = rawget(chat, "visibleLines")
+      if type(visible) == "table" then
+        for _, fs in ipairs(visible) do
+          made = made + 1
+          if type(fs) == "table" and Plain(Call(fs, "IsShown")) then shown = shown + 1 end
+        end
+      end
+      -- (made: as many as one line's height goes into the window's, plus one; fewer than that: made for a smaller window)
+      local first = type(visible) == "table" and visible[1] or nil
+      local lineHeight = type(first) == "table" and Call(first, "GetLineHeight") or nil
+      out[#out + 1] = ("    lines: held %s, made %d, shown %d (window %s high, a line %s); fading %s (after %s s), at the bottom %s"):format(
+        tostring(held), made, shown, Num(Call(chat, "GetHeight")), Num(lineHeight), tostring(Plain(Call(chat, "GetFading"))),
+        tostring(Plain(Call(chat, "GetTimeVisible"))), tostring(Plain(Call(chat, "AtBottom"))))
     end
+  end
+  -- the channels joined as it stands, by number (what /1, /2... write in)
+  local channels = {}
+  if type(GetChannelList) == "function" then
+    local list = { pcall(GetChannelList) }
+    if list[1] then
+      for k = 2, #list, 3 do
+        local id, name, disabled = list[k], list[k + 1], list[k + 2]
+        if Plain(id) and Plain(name) then
+          channels[#channels + 1] = ("%s %s%s"):format(tostring(id), tostring(name), Plain(disabled) == true and " (off)" or "")
+        end
+      end
+    end
+  end
+  out[#out + 1] = ""
+  out[#out + 1] = "channels joined: " .. (#channels > 0 and table.concat(channels, ", ") or "none")
+  -- the chat of the session before, put back (Leatrix Plus's Restore chat messages): the lines left out, which the game
+  -- protects (a community chat's lines, Battle.net names: "Unknown" once put back in another session)
+  local hs = ns.ChatHistoryStats
+  if type(hs) == "table" then
+    out[#out + 1] = ("chat history: put back %d line(s), left out %d protected now, %s at the last logout"):format(
+      hs.restored or 0, hs.leftOut or 0, hs.leftAtLogout and tostring(hs.leftAtLogout) or "none counted")
+  else
+    out[#out + 1] = "chat history: not put back this session (Leatrix Plus's Restore chat messages off, or no Leatrix)"
   end
   out[#out + 1] = ""
   out[#out + 1] = Line("CombatLogQuickButtonFrame_Custom", _G.CombatLogQuickButtonFrame_Custom)
