@@ -8,7 +8,8 @@
 -- (Stratholme), the rares and rare elites of QuestieDB for Forever (1.1.6, which Forever Sightings and Forever Finds
 -- read), with their French and German names, Ragglesnout (Razorfen Downs), a rare of DungeonMaster (2.0.5), and the 29
 -- RareScanner for WoW Forever added up to 1.60.1.19 (its names in English, French and German from QuestieDB where it
--- has them). A creature is known by its ID here, and other players' sightings come by name, in their game's language.
+-- has them); Mother Fang left out since then, a normal elite in Forever (RareScanner 1.60.1.20). A creature is known by
+-- its ID here, and other players' sightings come by name, in their game's language.
 
 local _, ns = ...
 
@@ -18,7 +19,6 @@ ns.RARES = {
   [99] = { "Morgaine the Sly", "Morgaine la rusée", "Morgaine die Verschlagene" },
   [100] = { "Gruff Swiftbite", "Gruff Mord-Vite", "Gruff Schnappflink" },
   [462] = { "Vultros" },
-  [471] = { "Mother Fang", "Mère Croc", "Giftzahnbrutmutter" },
   [472] = { "Fedfennel", "Fenouillard" },
   [503] = { "Lord Malathrom", "Seigneur Malathrom" },
   [506] = { "Sergeant Brashclaw", "Sergent Promptegriffe", "Unteroffizier Geiferkralle" },
