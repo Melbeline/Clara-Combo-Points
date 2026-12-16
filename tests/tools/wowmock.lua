@@ -2620,6 +2620,7 @@ function PanelTemplates_TabResize(tab, padding, absoluteSize)
 end
 function PanelTemplates_SelectTab(tab) tab._selected = true; tab:Disable() end
 function PanelTemplates_DeselectTab(tab) tab._selected = false; tab:Enable() end
+function PanelTemplates_SetDisabledTabState(tab) tab._selected = false; tab:Disable() end
 
 -- the game's dialog boxes (12.x GameDialog): M.popup is the one shown; M.PopupClick(i) clicks
 -- button i, M.PopupEscape() presses Escape
