@@ -25,10 +25,12 @@ local chipLines = 1 -- lines of category buttons (they wrap)
 local function Top() return TITLE_H + SORT_ROW_H + chipLines * CHIP_H + SEARCH_H end
 local ROW_H, NAME_H = 28, 22    -- a row of names; a name's button
 local GAP, PAD = 6, 12          -- between names; the window's margins
-local ARROWS_W = 20             -- the scroll arrows, right of the names
+local ARROWS_W = 20             -- the scroll bar, right of the names
+local THUMB_MIN = 23            -- the scroll bar's thumb at its shortest (the game's minThumbExtent)
 local BLOCK_PAD = 3             -- the sorted category's frame, around its names
 
 local panel, toggle, sortButton, manage, exportButton, importButton, emptyText, upButton, downButton
+local track, thumb -- the scroll bar's track and thumb, between its arrows
 local cells, rows = {}, {}
 local first = 0 -- rows scrolled past
 local textBox
@@ -76,7 +78,7 @@ end
 ---------------------------------------------------------------------------
 -- The list
 ---------------------------------------------------------------------------
-local Refresh, Anchor
+local Refresh, Anchor, Thumb
 
 local function SortName(id)
   if id == "last" then return L.MAIL_SORT_LAST end
@@ -436,6 +438,9 @@ function Refresh()
   end
   upButton:SetEnabled(first > 0)
   downButton:SetEnabled(first + ROWS < #lines)
+  upButton.Look()
+  downButton.Look()
+  Thumb(#lines)
   emptyText:SetShown(#lines == 0)
   emptyText:SetText((query ~= "" or filter) and L.MAIL_SEARCH_NONE or L.MAIL_EMPTY)
   sortButton.text:SetText(SortName(Sort()))
@@ -576,16 +581,137 @@ local function SmallButton(parent, label, w, onClick, tip)
   return b
 end
 
+-- The scroll bar right of the names, in the game's own look (MinimalScrollBar, Blizzard_SharedXML: the letter's, in
+-- the mail window): its arrows, its track, and a thumb as long as the share of the list shown (the whole track when
+-- the list fits), dragged to scroll; a click on the track above or below the thumb scrolls a page.
 local function ArrowButton(parent, dir, onClick)
   local b = CreateFrame("Button", nil, parent)
-  b:SetSize(18, 18)
-  local base = "Interface\\Buttons\\UI-ScrollBar-Scroll" .. dir .. "Button-"
-  b:SetNormalTexture(base .. "Up")
-  b:SetPushedTexture(base .. "Down")
-  b:SetDisabledTexture(base .. "Disabled")
-  b:SetHighlightTexture(base .. "Highlight", "ADD")
-  b:SetScript("OnClick", function() ClickSound(); onClick() end)
+  b:SetSize(17, 11)
+  local atlas = "minimal-scrollbar-arrow-" .. (dir == "Up" and "top" or "bottom")
+  local tex = b:CreateTexture(nil, "ARTWORK")
+  b.Texture = tex
+  local function Look()
+    local on = b:IsEnabled()
+    local name = atlas
+    if on and b.down then name = atlas .. "-down" elseif on and b.over then name = atlas .. "-over" end
+    tex:SetAtlas(name, true)
+    tex:SetDesaturated(not on)
+    tex:ClearAllPoints()
+    tex:SetPoint("CENTER", (on and b.down) and 1 or 0, (on and b.down) and -1 or 0)
+  end
+  b.Look = Look
+  b:SetScript("OnEnter", function() b.over = true; Look() end)
+  b:SetScript("OnLeave", function() b.over, b.down = false, false; Look() end)
+  b:SetScript("OnMouseDown", function() b.down = true; Look() end)
+  b:SetScript("OnMouseUp", function() b.down = false; Look() end)
+  b:SetScript("OnClick", function()
+    if SOUNDKIT and PlaySound then PlaySound(SOUNDKIT.SCROLLBAR_STEP or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+    onClick()
+  end)
+  Look()
   return b
+end
+
+-- Three pieces stacked (a top, a middle that stretches, a bottom), as the game's track and thumb
+local function Pieces(frame, layer)
+  local top = frame:CreateTexture(nil, layer)
+  top:SetPoint("TOPLEFT")
+  local bottom = frame:CreateTexture(nil, layer)
+  bottom:SetPoint("BOTTOMLEFT")
+  local middle = frame:CreateTexture(nil, layer)
+  middle:SetPoint("TOPLEFT", top, "BOTTOMLEFT")
+  middle:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT")
+  return top, middle, bottom
+end
+
+local function ThumbLook()
+  local state = (thumb.down and "-down") or (thumb.over and "-over") or ""
+  thumb.Begin:SetAtlas("minimal-scrollbar-small-thumb-top" .. state, true)
+  thumb.Middle:SetAtlas("minimal-scrollbar-small-thumb-middle" .. state, true)
+  thumb.End:SetAtlas("minimal-scrollbar-small-thumb-bottom" .. state, true)
+  -- (the middle cut to the thumb's length rather than stretched, as the game does it)
+  local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("minimal-scrollbar-small-thumb-middle" .. state)
+  local h = thumb.Middle:GetHeight()
+  if type(info) == "table" and (info.height or 0) > 0 and h and h > 0 then
+    thumb.Middle:SetTexCoord(0, 1, 0, math.min(h / info.height, 1))
+  end
+end
+
+-- The thumb's length and place for the list's lines (first: the rows scrolled past)
+function Thumb(total)
+  local h = track:GetHeight() or 0
+  local most = math.max(0, total - ROWS)
+  local size = h
+  if most > 0 then size = math.min(h, math.max(THUMB_MIN, math.floor(h * ROWS / total + 0.5))) end
+  thumb.most, thumb.size = most, size
+  thumb:SetHeight(math.max(size, 1))
+  thumb:ClearAllPoints()
+  thumb:SetPoint("TOP", track, "TOP", 0, -(most > 0 and (h - size) * first / most or 0))
+  ThumbLook()
+end
+
+local function CursorY(frame)
+  local _, y = GetCursorPosition()
+  return (y or 0) / (frame:GetEffectiveScale() or 1)
+end
+
+local function StopDrag()
+  if not thumb then return end
+  thumb.grab = nil
+  thumb.down = false
+  thumb:SetScript("OnUpdate", nil)
+  ThumbLook()
+end
+
+-- Dragged: the list follows the thumb, row by row
+local function Dragging()
+  local grab = thumb.grab
+  if not grab then return end
+  local room = (track:GetHeight() or 0) - (thumb.size or 0)
+  if room <= 0 or (thumb.most or 0) <= 0 then return end
+  local want = math.floor(grab.first + (grab.y - CursorY(track)) / room * thumb.most + 0.5)
+  want = math.max(0, math.min(want, thumb.most))
+  if want ~= first then
+    first = want
+    Refresh()
+  end
+end
+
+local function ScrollBar(parent)
+  track = CreateFrame("Frame", nil, parent)
+  track:SetWidth(8)
+  track:EnableMouse(true)
+  track:EnableMouseWheel(true)
+  local top, middle, bottom = Pieces(track, "ARTWORK")
+  top:SetAtlas("minimal-scrollbar-track-top", true)
+  middle:SetAtlas("!minimal-scrollbar-track-middle", true)
+  bottom:SetAtlas("minimal-scrollbar-track-bottom", true)
+  track:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
+  -- a click above or below the thumb: a page up or down
+  track:SetScript("OnMouseDown", function(self, button)
+    if button and button ~= "LeftButton" then return end
+    local y = CursorY(self)
+    local thumbTop, thumbBottom = thumb:GetTop(), thumb:GetBottom()
+    if thumbTop and y > thumbTop then Scroll(ROWS) elseif thumbBottom and y < thumbBottom then Scroll(-ROWS) end
+  end)
+  thumb = CreateFrame("Button", nil, track)
+  thumb:SetWidth(8)
+  if thumb.SetHitRectInsets then thumb:SetHitRectInsets(-4, -4, -4, -4) end
+  thumb.Begin, thumb.Middle, thumb.End = Pieces(thumb, "ARTWORK")
+  thumb:SetScript("OnEnter", function() thumb.over = true; ThumbLook() end)
+  thumb:SetScript("OnLeave", function() thumb.over = false; if not thumb.grab then ThumbLook() end end)
+  thumb:SetScript("OnMouseDown", function(self, button)
+    if (button and button ~= "LeftButton") or (self.most or 0) <= 0 then return end
+    self.grab = { y = CursorY(track), first = first }
+    self.down = true
+    ThumbLook()
+    if SOUNDKIT and PlaySound and SOUNDKIT.U_CHAT_SCROLL_BUTTON then PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON) end
+    self:SetScript("OnUpdate", Dragging)
+  end)
+  thumb:SetScript("OnMouseUp", StopDrag)
+  thumb:SetScript("OnHide", StopDrag)
+  thumb:SetScript("OnSizeChanged", ThumbLook)
+  ThumbLook()
 end
 
 
@@ -708,6 +834,10 @@ local function Build()
   -- (placed with the names: Place)
   downButton = ArrowButton(panel, "Down", function() Scroll(-1) end)
   downButton:SetPoint("BOTTOMRIGHT", -PAD + 2, 10)
+  ScrollBar(panel)
+  track:SetPoint("TOP", upButton, "BOTTOM", 0, -4)
+  track:SetPoint("BOTTOM", downButton, "TOP", 0, 4)
+  panel.scrollBar = { up = upButton, down = downButton, track = track, thumb = thumb }
   emptyText = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   -- (placed with the names: Place)
   emptyText:SetJustifyH("LEFT")
