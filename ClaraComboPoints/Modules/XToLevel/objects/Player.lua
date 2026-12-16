@@ -240,6 +240,29 @@ end
 function XToLevel.Player:TriggerTimerUpdate()
     XToLevel.Player:UpdateTimer()
 end
+
+--- (Clara) The session's XP per hour counted again from now: its start now, no XP yet, the last session's rate
+-- forgotten (timer.fresh: until the first XP, 0 XP an hour shown, not the last session's nor the level's)
+function XToLevel.Player:ResetSession()
+    local t = XToLevel.db.char.data.timer
+    local now = GetTime()
+    t.start, t.total, t.xpPerSec, t.lastUpdated, t.fresh = now, 0, nil, now, true
+    XToLevel.Player:UpdateTimer()
+end
+
+--- (Clara) A middle-button click on the time to level: a second one within 0.4 s, the session counted again from now
+local lastMiddle
+function XToLevel.Player:TimerMiddleClick()
+    local now = GetTime()
+    if lastMiddle and now - lastMiddle <= 0.4 then
+        lastMiddle = nil
+        XToLevel.Player:ResetSession()
+        print("|cff33ccffXToLevel|r: " .. ClaraNS.L.XTL_RESET_DONE)
+        return true
+    end
+    lastMiddle = now
+    return false
+end
 function XToLevel.Player:UpdateTimer()
     self = XToLevel.Player
     self.lastXpPerHourUpdate = GetTime();
@@ -248,7 +271,11 @@ function XToLevel.Player:UpdateTimer()
     local useMode = XToLevel.db.profile.timer.mode
 
     -- Use the session data
-    if useMode == 1 then
+    if (tonumber(XToLevel.db.char.data.timer.total) or 0) > 0 then XToLevel.db.char.data.timer.fresh = nil end
+    if useMode == 1 and XToLevel.db.char.data.timer.fresh then
+        -- (Clara: counted again from a middle double-click, no XP since: nothing to tell yet)
+        XToLevel.Average:UpdateTimer(nil)
+    elseif useMode == 1 then
         if type(XToLevel.db.char.data.timer.start) == "number" and type(XToLevel.db.char.data.timer.total) == "number" and XToLevel.db.char.data.timer.total > 0 then
             XToLevel.db.char.data.timer.xpPerSec = XToLevel.db.char.data.timer.total / (XToLevel.db.char.data.timer.lastUpdated - XToLevel.db.char.data.timer.start)
             local secondsToLevel = (self.maxXP - self.currentXP) / XToLevel.db.char.data.timer.xpPerSec
@@ -294,7 +321,15 @@ end
 function XToLevel.Player:GetTimerData()
     local mode = XToLevel.db.profile.timer.mode == 1 and (L['Session'] or "Session") or (L['Level'] or "Level")
     local timePlayed, totalXP, xpPerSecond, xpPerHour, timeToLevel, warning;
-    if XToLevel.db.profile.timer.mode == 1 and tonumber(XToLevel.db.char.data.timer.total) > 0 then
+    if XToLevel.db.profile.timer.mode == 1 and XToLevel.db.char.data.timer.fresh and (tonumber(XToLevel.db.char.data.timer.total) or 0) <= 0 then
+        -- (Clara: counted again from a middle double-click, no XP since)
+        mode = 1
+        warning = 0
+        timePlayed = GetTime() - XToLevel.db.char.data.timer.start
+        totalXP = 0
+        xpPerHour = 0
+        timeToLevel = 0
+    elseif XToLevel.db.profile.timer.mode == 1 and tonumber(XToLevel.db.char.data.timer.total) > 0 then
         mode = 1
         warning = 0
         timePlayed = GetTime() - XToLevel.db.char.data.timer.start
