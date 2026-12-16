@@ -1888,6 +1888,7 @@ local function InitDB()
   if sv.noInteractTip ~= false then sv.noInteractTip = nil end -- (the same: the Interact Key tutorial bubble not shown)
   if sv.modelsPerChar ~= false then sv.modelsPerChar = nil end -- (Character Models kept per character: GameFixes.lua)
   if sv.pvpSeconds ~= false then sv.pvpSeconds = nil end -- (the PvP timer with its seconds: GameFixes.lua)
+  if sv.keepWindows ~= false then sv.keepWindows = nil end -- (the windows open again after a loading screen: WindowPlaces.lua)
   if type(sv.modelsChars) == "table" then -- (each character's, by its GUID: true Standard, false High Definition)
     for who, v in pairs(sv.modelsChars) do
       if type(who) ~= "string" or type(v) ~= "boolean" then sv.modelsChars[who] = nil end
