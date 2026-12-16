@@ -7,7 +7,8 @@
 -- tracker, this character's alone. Read from the game: a recipe's own cooldown while the professions window shows it
 -- (the sure one), the spell's cooldown at login and after a cast, the Salt Shaker's in the bags. Transmutes sharing one
 -- time: one line. A box on Clara's page (on by default); under it, one box each for what the tooltip shows (Mooncloth,
--- the Salt Shaker, each transmute: all ticked at first), sv.profCooldownsHidden[key] = true for one unticked.
+-- the Salt Shaker, each transmute: all ticked at first), sv.profCooldownsHidden[key] = true for one unticked. Then the
+-- timers coloring when it is ready again (P.Timers: each a time left and its color, the player's own on Clara's page).
 
 local ADDON, ns = ...
 local L = ns.L
@@ -373,19 +374,53 @@ end
 
 local function Shift() return IsShiftKeyDown and IsShiftKeyDown() and true or false end
 
--- The color of when it is ready again: grey; orange under 6 hours left, yellow at 2 hours or less (the game's colors)
-local SOON, VERY_SOON = 6 * 3600, 2 * 3600
-local function Hex(color, fallback)
-  if type(color) == "table" and color.GenerateHexColor then
-    local ok, hex = pcall(color.GenerateHexColor, color)
-    if ok and type(hex) == "string" and #hex == 8 then return hex end
+-- The color of when it is ready again, by the time left: the player's timers (Clara's page), each a time and a color:
+-- from that much time left on, its color; the shortest timer at or over the time left wins; over every timer, grey.
+-- sv.profCdTimers = { { s = seconds, c = "rrggbb", u = "h" hours or "m" minutes (what its page shows it in) } };
+-- nil: the defaults (12 h orange, 6 h yellow, 1 h light yellow); none (all deleted): always grey.
+P.MAX_TIMERS = 10
+P.MAX_SECONDS = 96 * 3600
+local DEFAULT_TIMERS = {
+  { s = 12 * 3600, c = "ff8040", u = "h" },
+  { s = 6 * 3600, c = "ffff00", u = "h" },
+  { s = 3600, c = "f2e6b3", u = "h" },
+}
+local function TimerOK(t)
+  return type(t) == "table" and type(t.s) == "number" and t.s == t.s and type(t.c) == "string"
+    and t.c:match("^%x%x%x%x%x%x$") ~= nil
+end
+-- The timers, as set (copies: changing them changes nothing until P.SetTimers)
+function P.Timers()
+  local list = ns.sv and type(ns.sv.profCdTimers) == "table" and ns.sv.profCdTimers or DEFAULT_TIMERS
+  local out = {}
+  for _, t in ipairs(list) do
+    if TimerOK(t) and #out < P.MAX_TIMERS then
+      out[#out + 1] = { s = math.min(P.MAX_SECONDS, math.max(0, floor(t.s + 0.5))), c = t.c:lower(), u = t.u == "m" and "m" or "h" }
+    end
   end
-  return fallback
+  return out
+end
+function P.SetTimers(list)
+  if not ns.sv then return end
+  local out = {}
+  for _, t in ipairs(type(list) == "table" and list or {}) do
+    if TimerOK(t) and #out < P.MAX_TIMERS then
+      out[#out + 1] = { s = math.min(P.MAX_SECONDS, math.max(0, floor(t.s + 0.5))), c = t.c:lower(), u = t.u == "m" and "m" or "h" }
+    end
+  end
+  ns.sv.profCdTimers = out
+end
+function P.DefaultTimers()
+  local out = {}
+  for i, t in ipairs(DEFAULT_TIMERS) do out[i] = { s = t.s, c = t.c, u = t.u } end
+  return out
 end
 local function AtColor(left)
-  if left <= VERY_SOON then return Hex(YELLOW_FONT_COLOR, "ffffff00") end
-  if left < SOON then return Hex(ORANGE_FONT_COLOR, "ffff8040") end
-  return "ff9d9d9d"
+  local best
+  for _, t in ipairs(P.Timers()) do
+    if left <= t.s and (not best or t.s < best.s) then best = t end
+  end
+  return best and ("ff" .. best.c) or "ff9d9d9d"
 end
 P.AtColor = AtColor
 
@@ -468,9 +503,12 @@ function ns:ProfCooldownsReport()
   local hidden = {}
   for key in pairs(type(self.sv and self.sv.profCooldownsHidden) == "table" and self.sv.profCooldownsHidden or {}) do hidden[#hidden + 1] = key end
   table.sort(hidden)
-  return ("profession cooldowns: on %s, hooked %s, this character %d (%s), other characters with some shown %d, kept in the gold tracker %s, unticked %s"):format(
+  local timers = {}
+  for _, t in ipairs(P.Timers()) do timers[#timers + 1] = ("%s %s"):format(Format(t.s), t.c) end
+  return ("profession cooldowns: on %s, hooked %s, this character %d (%s), other characters with some shown %d, kept in the gold tracker %s, unticked %s, timers%s %s"):format(
     tostring(self:ProfCooldowns()), tostring(hooked), n, table.concat(keys, ", "), #Characters(), tostring(Money() ~= nil),
-    #hidden > 0 and table.concat(hidden, ", ") or "none")
+    #hidden > 0 and table.concat(hidden, ", ") or "none", (self.sv and type(self.sv.profCdTimers) == "table") and "" or " (the defaults)",
+    #timers > 0 and table.concat(timers, ", ") or "none")
 end
 
 ---------------------------------------------------------------------------
