@@ -923,6 +923,14 @@ function ns:MouseReport()
     local ok, line = pcall(ns.ComprehendReport, ns)
     if ok and line then out[#out + 1] = line end
   end
+  if ns.AmmoFlyoutReport then
+    local ok, line = pcall(ns.AmmoFlyoutReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
+  if ns.InspectTabsReport then
+    local ok, line = pcall(ns.InspectTabsReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
   if ns.ModelsReport then
     local ok, line = pcall(ns.ModelsReport, ns)
     if ok and line then out[#out + 1] = line end
