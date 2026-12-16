@@ -143,6 +143,7 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Suivre un membre du groupe** : Maj + double clic gauche sur sa case dans les cadres de raid ou de groupe le suit (hors combat) ; sur un autre membre, le suivi passe à lui.
 - **Suivre un joueur dans le monde** : Maj + double clic gauche sur le personnage d'un joueur allié le suit, s'il est à portée (hors combat).
 - **XP reposée** dans l'infobulle de la barre d'expérience.
+- **Infobulles du jeu** : un pourcentage entier sans son zéro (« by 1% » au lieu de « by 1.0% » ; « 1.5% » reste tel quel) ; sur un objet, son enchantement (« Enchanted: ») juste sous ses statistiques blanches, avant ses lignes vertes « Equip: », « Use: » et « Chance on hit: » (le jeu le met après elles).
 
 ### Divers
 
