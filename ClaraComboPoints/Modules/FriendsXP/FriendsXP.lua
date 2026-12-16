@@ -196,7 +196,8 @@ local function Heard()
 end
 
 local inserted -- (the first line written, to know the tooltip has them already)
-local shown -- the tooltip as it was given ours: { tooltip, owner, title, kept }: drawn again as Shift is pressed or let go
+local shown -- the tooltip as it was given ours: { tooltip, owner, frame, title, kept }: drawn again as Shift is pressed or
+-- let go, only while the mouse is still on the experience bar and the tooltip still shows ours
 
 local function RestedShown() return Store().restedAlways == true or (IsShiftKeyDown and IsShiftKeyDown()) or false end
 
@@ -230,7 +231,7 @@ local function Render(state)
   tooltip:Show()
 end
 
-local function AddTo(tooltip)
+local function AddTo(tooltip, frame)
   tooltip = tooltip or GameTooltip
   if not (tooltip and tooltip:IsShown()) or not InGroup() then return end
   if #Heard() == 0 then return end
@@ -258,16 +259,31 @@ local function AddTo(tooltip)
   local title = first:GetText()
   if Secret(title) then return end
   local tr, tg, tb = first:GetTextColor()
-  shown = { tooltip = tooltip, owner = tooltip.GetOwner and tooltip:GetOwner(), title = title or " ", tr = tr, tg = tg,
-    tb = tb, kept = kept }
+  shown = { tooltip = tooltip, owner = tooltip.GetOwner and tooltip:GetOwner(), frame = frame, title = title or " ",
+    tr = tr, tg = tg, tb = tb, kept = kept }
   Render(shown)
 end
 
--- Shift pressed or let go (or the box changed) while ours shows: drawn again
+-- Shift pressed or let go (or the box changed) while ours shows: drawn again. Never on another tooltip: the game puts
+-- a unit's or an item's in the same place, with the same owner (UIParent), when the mouse leaves the bar for it
+local function StillOurs(state)
+  local tooltip = state.tooltip
+  if not tooltip:IsShown() then return false end
+  if tooltip.GetOwner and tooltip:GetOwner() ~= state.owner then return false end
+  if state.frame then
+    local ok, over = pcall(state.frame.IsMouseOver, state.frame)
+    if not (ok and over) then return false end
+  end
+  local name = tooltip.GetName and tooltip:GetName()
+  local second = name and _G[name .. "TextLeft2"]
+  local text = second and second:GetText()
+  if Secret(text) or not inserted or text ~= inserted then return false end -- (rebuilt by the game since: not ours)
+  return true
+end
 Refresh = function()
   local state = shown
-  if not (state and state.tooltip:IsShown()) then return end
-  if state.tooltip.GetOwner and state.tooltip:GetOwner() ~= state.owner then return end
+  if not state then return end
+  if not StillOurs(state) then shown = nil; return end
   Render(state)
 end
 F.Refresh = function() Refresh() end
@@ -278,7 +294,8 @@ local hooked = setmetatable({}, { __mode = "k" })
 local function HookOnce(frame)
   if type(frame) ~= "table" or hooked[frame] or not frame.HookScript then return end
   hooked[frame] = true
-  frame:HookScript("OnEnter", function() AddTo(GameTooltip) end)
+  frame:HookScript("OnEnter", function(self) AddTo(GameTooltip, self) end)
+  frame:HookScript("OnLeave", function(self) if shown and shown.frame == self then shown = nil end end)
 end
 local function HookBars()
   for _, container in ipairs({ MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer }) do
