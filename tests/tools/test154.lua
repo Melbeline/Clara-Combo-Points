@@ -25,39 +25,40 @@ local _, _, bw, bh = M.AbsRect(body)
 check(bh > sh, ("taller than the panel (%d over %d): it scrolls"):format(bh, sh))
 check(math.abs(bw - sw) <= 1, "as wide as the panel's room")
 
-out("== the boxes, one under the other, their words in the width")
-local order = { "quietLogin", "whoNames", "noBlink", "threatBox", "disenchant", "specSwap", "interactIcons", "levelShots", "bossShots",
-  "muteConduct", "chatFocus", "mailSubject", "questShareBubble", "sitKey", "legacyTree" }
-local prev, inside, below = nil, true, true
-for _, field in ipairs(order) do
-  local box = page[field]
-  if box then
-    local text = box.Text or box.text
-    local bl, bb, bw2, bh2 = M.AbsRect(box)
-    local tl, tb, tw, th = M.AbsRect(text)
-    local left = M.AbsRect(body)
-    if tl + tw > left + bw + 1 then inside = false; out("    past the right: " .. field) end
-    if prev then
-      local pl, pb, pw, ph = M.AbsRect(prev)
-      local ptext = prev.Text or prev.text
-      local _, ptb = M.AbsRect(ptext)
-      if bb + bh2 > ptb + 1 then below = false; out("    over the words of the one before: " .. field) end
-    end
-    prev = box
+out("== its rows in the width, each under the one before: the hint, the menu's boxes, how it works")
+local readme = page.readme
+local hint
+for _, r in ipairs({ body:GetRegions() }) do
+  if r.GetText and r:GetText() == ns.L.SP_HINT then hint = r end
+end
+local left, _, width = M.AbsRect(body)
+local inside = true
+for _, fs in ipairs({ hint, readme }) do
+  if fs then
+    local tl, _, tw = M.AbsRect(fs)
+    if tl + tw > left + width + 1 then inside = false end
   end
 end
-check(inside, "no words past the page's right edge")
-check(below, "each box under the words of the one before")
-local long = page.chatFocus
-local lt = long.Text or long.text
-check(lt:GetStringHeight() > 12, "a long one on several lines (" .. math.floor(lt:GetStringHeight()) .. ")")
+check(hint and readme and inside, "no words past the page's right edge")
+local _, hb = M.AbsRect(hint)
+local _, rb, _, rh = M.AbsRect(readme)
+check(rb + rh < hb, "how it works under the hint")
+check(readme:GetStringHeight() > 40, "how it works: on several lines (" .. math.floor(readme:GetStringHeight()) .. ")")
 
-out("== the fishing box hidden: no gap")
-check(not page.fishingMode:IsShown(), "the module off: its box hidden")
--- (the box just before the fishing one: Shift + click on Talents where the edition has it, else the disenchant one)
-local before = page.specSwap or page.disenchant
-local _, _, _, _, y1 = before:GetPoint(1)
-local _, _, _, _, y2 = page.interactIcons:GetPoint(1)
-check(y1 - y2 <= 40, ("the next box right under the one before the fishing box (%d)"):format(y1 - y2))
+out("== the rest on the themes' pages: none of it on this one")
+for _, field in ipairs({ "quietLogin", "whoNames", "noBlink", "threatBox", "disenchant", "specSwap", "interactIcons",
+  "chatFocus", "mailSubject", "fishingMode", "bankView" }) do
+  if page[field] then check(false, "still on Clara's page: " .. field) end
+end
+check(M.ClaraBox("SP_CHAT_FOCUS") and M.ClaraBox("SP_CHAT_FOCUS").category.name == ns.L.TP_CHAT_WINDOW, "the chat's: Chat > Chat window")
+check(M.ClaraBox("SP_FISHING_MODE") and not M.ClaraBox("SP_FISHING_MODE"):IsShown(), "the fishing box hidden (its module off)")
+
+out("== the profession cooldowns: their own page, in a scroll frame too")
+local pcd = ns.themePages and ns.themePages["economy.profcd"]
+check(pcd and pcd.frame == ns.ProfCDPage and pcd.category.name == ns.L.TP_ECONOMY_PROFCD, "Economy and professions > Profession cooldowns")
+if pcd then
+  M.ShowSettingsPage(pcd.category)
+  check(_G.ClaraComboPointsProfCDScroll ~= nil and page.profCooldowns ~= nil and page.profCooldowns:IsVisible(), "its box shown there")
+end
 out("")
 out(fails .. " failure(s)")

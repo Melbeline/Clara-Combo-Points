@@ -30,7 +30,8 @@ check(P.AtColor(13 * 3600) == "ff9d9d9d" and P.AtColor(12 * 3600) == "ffff8040" 
 
 out("== Clara's page")
 SettingsPanel:SetSize(640, 560)
-M.ShowSettingsPage(ns.settingsCategory)
+-- (its own page: Economy and professions > Profession cooldowns; its widgets kept on Clara's page's table)
+M.ShowSettingsPage(ns.themePages["economy.profcd"].category)
 local page = ns.settingsCategory.frame
 local groups = page.profCooldownTimers
 local function ShownGroups() local n = 0 for _, g in ipairs(groups or {}) do if g.name:IsShown() then n = n + 1 end end return n end

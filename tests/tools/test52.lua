@@ -82,11 +82,9 @@ Hover(1)
 check(not de:IsShown(), "and not in it")
 S.inCombat = false
 
-local category
-for _, c in ipairs(M.settingsCategories) do if c.name == " Clara" then category = c end end
-M.ShowSettingsPage(category)
-local page = category.frame
-check(page.disenchant and page.disenchant:GetChecked() == true, "its box in Esc > Options > AddOns > Clara")
+local deBox = M.ClaraBox("SP_DISENCHANT")
+check(deBox and deBox:IsShown() and deBox:GetChecked() == true and deBox.category.name == ns.L.TP_ECONOMY_ITEMS,
+  "its box in Esc > Options > AddOns > Clara > Economy and professions > Items, bank and vendors")
 check(de:GetAttribute("useOnKeyDown") == false, "it acts on the release, whatever the game's cast-on-key-down")
 out("== the character window's slots opened with Alt (the equipment flyout): never")
 M.alt = false; M.Fire("MODIFIER_STATE_CHANGED", "LALT", 0)

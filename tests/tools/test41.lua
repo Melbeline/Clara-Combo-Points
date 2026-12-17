@@ -70,17 +70,13 @@ c:Show()
 stuck = false
 
 -- the box in the game's options
-M.ShowSettingsPage(ns.settingsCategory)
-local page = ns.settingsCategory and ns.settingsCategory.frame
-check(page and page.noBlink, "a box in Esc > Options > AddOns > Clara")
-if page and page.noBlink then
-  local box = page.noBlink
-  local text = (box.Text or box.text):GetText()
+local box = M.ClaraBox("SP_NO_BLINK")
+check(box and box.category.name == ns.L.QOL_THEME_SYSTEM, "a box in Esc > Options > AddOns > Clara > System")
+if box then
+  local text = box.Text:GetText()
   check(box:GetChecked() and text:find("EnableBlinkApplicationIcon", 1, true), "ticked by default: " .. tostring(text))
-  local who = page.whoHeader or page.whoNames -- (the /who boxes: the last of them)
-  local _, _, _, _, y1 = who:GetPoint(1)
-  local _, _, _, _, y2 = box:GetPoint(1)
-  check(y2 == y1 - 24, "under the /who boxes")
+  local rows = M.PageRows(ns.L.QOL_THEME_SYSTEM)
+  check(rows[1] and rows[1].kind == "header" and rows[2] == box.init, "the System page's first box")
   box:Click()
   check(ns.sv.noBlink == false and CV.EnableBlinkApplicationIcon == "1", "unticked: the icon flashes again")
   box:Click()

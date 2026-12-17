@@ -42,14 +42,9 @@ check(has("Zoned: addon line"), "a later loading screen (zoning): nothing hidden
 
 out("== the option, in the game's options only")
 check(ns:QuietLogin() == true and ns.sv.quietLogin == nil, "on by default")
-local category = ns.settingsCategory
-M.ShowSettingsPage(category)
-local box
-for _, f in ipairs(M.frames) do
-  local t = f._kind == "CheckButton" and (f.Text or f.text)
-  if t and t._text == "Hide addon messages in the chat for 10 seconds after logging in" and f:IsVisible() then box = f end
-end
-check(box and box:GetChecked() == true, "a box under Reload UI, ticked")
+local box = M.ClaraBox("SP_QUIET_LOGIN")
+check(box and box:GetChecked() == true and box.Text:GetText() == "Hide addon messages in the chat for 10 seconds after logging in"
+  and box.category.name == ns.L.TP_CHAT_WINDOW, "a box on Chat > Chat window, ticked")
 box:Click()
 check(ns.sv.quietLogin == false and not ns:QuietLogin(), "unticked: off, kept")
 
@@ -76,12 +71,9 @@ M.Fire("PLAYER_ENTERING_WORLD", false, true)
 while M.timers and #M.timers > 0 do M.RunTimer() end
 check(not has(NOTICE), "after a reload: looked for again and taken out")
 check(has("Looting set to Group Loot."), "the other lines left")
-local mute
-for _, f in ipairs(M.frames) do
-  local t = f._kind == "CheckButton" and (f.Text or f.text)
-  if t and type(t._text) == "string" and t._text:find("code of conduct", 1, true) and f:IsVisible() then mute = f end
-end
-check(mute and mute:GetChecked() == true, "its box on the settings page, ticked")
+local mute = M.ClaraBox("SP_MUTE_CONDUCT")
+check(mute and mute:GetChecked() == true and mute.Text:GetText():find("code of conduct", 1, true)
+  and mute.category.name == ns.L.TP_CHAT_WINDOW, "its box on Chat > Chat window, ticked")
 mute:Click()
 check(ns.sv.muteConduct == false and not ns:MuteConduct(), "unticked: off, kept")
 ONLINE_SAFETY_NOTICE = NOTICE

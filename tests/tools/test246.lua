@@ -85,16 +85,16 @@ check(ns.sv.surnameChars["Player-A"] == true, "the account's at the logout kept 
 
 out("== the box on Clara's page")
 ns = Login("Player-A")
-M.ShowSettingsPage(ns.settingsCategory)
-local page = ns.settingsCategory and ns.settingsCategory.frame
-check(page and page.surnamePerChar, "a box in Esc > Options > AddOns > Clara")
-if page and page.surnamePerChar then
-  local box = page.surnamePerChar
-  local text = (box.Text or box.text):GetText()
+local box = M.ClaraBox("SP_SURNAME_PER_CHAR")
+check(box and box.category.name == ns.L.TP_INTERFACE_GENERAL, "a box in Esc > Options > AddOns > Clara > Interface > General")
+if box then
+  local text = box.Text:GetText()
   check(box:IsShown() and box:GetChecked() and text:find("surname", 1, true), "shown, ticked by default: " .. tostring(text))
-  local _, _, _, _, y1 = page.modelsPerChar:GetPoint(1)
-  local _, _, _, _, y2 = box:GetPoint(1)
-  check(y2 < y1, "under the Character Models' box")
+  local rows = M.PageRows(ns.L.TP_INTERFACE_GENERAL)
+  local models = M.ClaraBox("SP_MODELS_PER_CHAR")
+  local a, b
+  for i, r in ipairs(rows) do if r == models.init then a = i elseif r == box.init then b = i end end
+  check(a and b == a + 1, "right under the Character Models' box")
   box:Click()
   check(ns.sv.surnamePerChar == false, "unticked: saved")
 end
@@ -116,9 +116,8 @@ local saved = M.cvarDefaults.UnitSurnameOwn
 M.cvarDefaults.UnitSurnameOwn = nil
 ns = Login("Player-A")
 check(sets == 0, "nothing set")
-M.ShowSettingsPage(ns.settingsCategory)
-page = ns.settingsCategory and ns.settingsCategory.frame
-check(page and page.surnamePerChar and not page.surnamePerChar:IsShown(), "the box hidden")
+box = M.ClaraBox("SP_SURNAME_PER_CHAR")
+check(box and not box:IsShown(), "the box hidden")
 check(ns:SurnameReport():find("not offered", 1, true), "/cl souris: " .. ns:SurnameReport())
 M.cvarDefaults.UnitSurnameOwn = saved
 for _, e in ipairs(M.luaErrors) do out("    " .. tostring(e):sub(1, 300)) end

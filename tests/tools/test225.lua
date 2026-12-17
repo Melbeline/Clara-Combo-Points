@@ -74,17 +74,17 @@ race = "HighOrder"; check(ns.RaceModels() == false, "a race word High Order: Hig
 race = "Windshaper"; check(ns.RaceModels() == false, "Windshaper: High Definition all the same")
 race = "Skyborne"
 
-out("== the box on Clara's page")
-M.ShowSettingsPage(ns.settingsCategory)
-local page = ns.settingsCategory and ns.settingsCategory.frame
-check(page and page.modelsPerChar, "a box in Esc > Options > AddOns > Clara")
-if page and page.modelsPerChar then
-  local box = page.modelsPerChar
-  local text = (box.Text or box.text):GetText()
+out("== the box on Clara's Interface > General page, under Per character")
+local box = M.ClaraBox("SP_MODELS_PER_CHAR")
+check(box and box.category.name == ns.L.TP_INTERFACE_GENERAL, "a box in Esc > Options > AddOns > Clara > Interface > General")
+if box then
+  local text = box.Text:GetText()
   check(box:IsShown() and box:GetChecked() and text:find("Skyborne", 1, true), "shown, ticked by default: " .. tostring(text))
-  local _, _, _, _, y1 = page.noSpellPush:GetPoint(1)
-  local _, _, _, _, y2 = box:GetPoint(1)
-  check(y2 < y1, "under the spells' box")
+  local rows = M.PageRows(ns.L.TP_INTERFACE_GENERAL)
+  local at, header
+  for i, r in ipairs(rows) do if r == box.init then at = i end end
+  for i = (at or 1) - 1, 1, -1 do if rows[i].kind == "header" then header = rows[i].name; break end end
+  check(header == ns.L.TPH_CHARACTER, "under its heading: " .. tostring(header))
   box:Click()
   check(ns.sv.modelsPerChar == false, "unticked: saved")
 end
@@ -106,9 +106,8 @@ S.sdOffered = false
 S.sd = true
 ns = Login("Player-A", "Human")
 check(S.sd == true and #M.sdSets == 0, "nothing set")
-M.ShowSettingsPage(ns.settingsCategory)
-page = ns.settingsCategory and ns.settingsCategory.frame
-check(page and page.modelsPerChar and not page.modelsPerChar:IsShown(), "the box hidden")
+box = M.ClaraBox("SP_MODELS_PER_CHAR")
+check(box and not box:IsShown(), "the box hidden")
 check(ns:ModelsReport():find("not offered", 1, true), "/cl souris: " .. ns:ModelsReport())
 check(#M.luaErrors == 0, "no Lua error")
 out("")

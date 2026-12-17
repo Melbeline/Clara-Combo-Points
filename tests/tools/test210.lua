@@ -129,7 +129,8 @@ check(Find(tip, ns.L.PCD_TRANSMUTES) ~= nil and Find(tip, "Salt Shaker") ~= nil,
 
 out("== Clara's page: the boxes under the option, shown while it is ticked")
 SettingsPanel:SetSize(640, 560)
-M.ShowSettingsPage(ns.settingsCategory)
+-- (its own page: Economy and professions > Profession cooldowns; its widgets kept on Clara's page's table)
+M.ShowSettingsPage(ns.themePages["economy.profcd"].category)
 local page = ns.settingsCategory.frame
 local boxes = page.profCooldownChecks
 local shownBoxes = {}

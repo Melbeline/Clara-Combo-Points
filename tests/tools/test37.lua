@@ -106,9 +106,8 @@ ns:SetWhoNames(true)
 check(ns.sv.whoNames == nil and not Search('"lea"', LEA):find("Leah", 1, true), "on again")
 
 out("== its box in the game's options")
-M.ShowSettingsPage(ns.settingsCategory)
-local box = SettingsPanel and ns.settingsCategory.frame.whoNames
-check(box and box:GetChecked() == true, "a box, ticked")
+local box = M.ClaraBox("SP_WHO_NAMES")
+check(box and box:GetChecked() == true and box.category.name == ns.L.TP_CHAT_SOCIAL, "a box on Chat > Social and Who list, ticked")
 box:Click()
 check(ns.sv.whoNames == false, "unticked: off")
 box:Click()

@@ -2894,12 +2894,28 @@ function Settings.RegisterVerticalLayoutSubcategory(parent, name)
   table.insert(M.subcategoryList, category)
   return category, M.VerticalLayout(category)
 end
+-- a row shown only while its shown predicates say so (SettingsSearchableElementMixin: AddShownPredicate, ShouldShow;
+-- the list shows only the rows whose ShouldShow is true)
+function M.Shownable(init)
+  init.shownPredicates = init.shownPredicates or {}
+  function init:AddShownPredicate(fn) table.insert(self.shownPredicates, fn) end
+  function init:ShouldShow()
+    for _, fn in ipairs(self.shownPredicates) do if not fn() then return false end end
+    return true
+  end
+  function init:SetParentInitializer(parent, modify)
+    self.parentInit = parent
+    if modify then table.insert(self.predicates or {}, modify) end
+  end
+  return init
+end
 -- the rows the game's helpers make (an initializer: its setting, its kind, whether it is on)
 local function Initializer(category, setting, kind, extra)
   local init = { setting = setting, kind = kind, predicates = {} }
   for k, v in pairs(extra or {}) do init[k] = v end
   function init:AddModifyPredicate(fn) table.insert(self.predicates, fn) end
   function init:IsOn() for _, fn in ipairs(self.predicates) do if not fn() then return false end end return true end
+  M.Shownable(init)
   if setting then setting.init = init end
   if category and category.rows then table.insert(category.rows, init) end
   return init
@@ -2920,15 +2936,9 @@ function Settings.CreateDropdown(category, setting, options, tooltip)
   return Initializer(category, setting, "dropdown")
 end
 function CreateSettingsButtonInitializer(name, buttonText, onClick, tooltip, search)
-  return { kind = "button", name = name, buttonText = buttonText, click = onClick, tooltip = tooltip }
+  return M.Shownable({ kind = "button", name = name, buttonText = buttonText, click = onClick, tooltip = tooltip })
 end
-function CreateSettingsListSectionHeaderInitializer(text) return { kind = "header", name = text } end
-function Settings.RegisterProxySetting(category, variable, kind, name, default, get, set)
-  local setting = { variable = variable, name = name, default = default, GetValue = function() return get() end,
-    SetValue = function(_, v) set(v) end }
-  category.settings[#category.settings + 1] = setting
-  return setting
-end
+function CreateSettingsListSectionHeaderInitializer(text) return M.Shownable({ kind = "header", name = text }) end
 -- an add-on setting (Blizzard_Setting.lua): its value in the add-on's saved table (its default written there when it
 -- holds none), a change calls the variable's callbacks as (owner, setting, value)
 M.settingCallbacks = {}
@@ -2952,6 +2962,11 @@ local function newSetting(category, variable, name, default, get, set, varType)
   M.settingsByVariable[variable] = setting
   return setting
 end
+-- a proxy setting (Blizzard_Setting.lua's ProxySettingMixin): the same, its value read and written by the add-on's
+-- own functions; NotifyUpdate tells its controls the value again (the game's SettingMixin:NotifyUpdate)
+function Settings.RegisterProxySetting(category, variable, kind, name, default, get, set)
+  return newSetting(category, variable, name, default, get, set, kind)
+end
 function Settings.RegisterAddOnSetting(category, variable, key, tbl, varType, name, default)
   assert(type(variable) == "string" and key ~= nil and type(tbl) == "table", "RegisterAddOnSetting(category, variable, key, table, type, name, default)")
   if tbl[key] == nil then tbl[key] = default end
@@ -2973,6 +2988,41 @@ end
 function Settings.GetCategory(id)
   for _, c in ipairs(M.settingsCategories) do if c.ID == id or c.name == id then return c end end
   for _, c in ipairs(M.subcategoryList or {}) do if c.ID == id or c.name == id then return c end end
+end
+-- A box of Clara's on its theme's page (QoL.lua: ns:ThemeBox, its setting "Clara_" .. its key), as a check box:
+-- GetChecked, Click (the game's list ticking it: its setting set), its text (the tooltip: the whole text; else its
+-- name), IsShown (its shown predicates), its page (category), its row (init), its name; nil: no such box
+function M.ClaraBox(key)
+  local list = M.subcategoryList or {}
+  for i = #list, 1, -1 do -- (the last loaded Clara's: a test logging in again loads it again)
+    local c = list[i]
+    for _, setting in ipairs(c.settings or {}) do
+      if setting.variable == "Clara_" .. key then
+        local init = setting.init
+        local box = { setting = setting, init = init, category = c, name = setting.name }
+        function box:GetChecked() return setting:GetValue() and true or false end
+        function box:Click() setting:SetValue(not setting:GetValue()) end
+        function box:SetValue(v) setting:SetValue(v) end
+        function box:IsShown() return not (init and init.ShouldShow) or init:ShouldShow() end
+        box.IsVisible = box.IsShown
+        function box:IsEnabled() return not (init and init.IsOn) or init:IsOn() end
+        box.Text = { GetText = function() return setting.tooltip or setting.name end }
+        return box
+      end
+    end
+  end
+end
+-- The rows of a vertical page in the order the list shows them (shown ones only), by its name
+function M.PageRows(name)
+  local all = M.subcategoryList or {}
+  for i = #all, 1, -1 do
+    local c = all[i]
+    if c.name == name and c.rows then
+      local list = {}
+      for _, init in ipairs(c.rows) do if not init.ShouldShow or init:ShouldShow() then list[#list + 1] = init end end
+      return list, c
+    end
+  end
 end
 Settings.KEYBINDINGS_CATEGORY_ID = 18
 Settings.CategorySet = { Game = 1, AddOns = 2 }

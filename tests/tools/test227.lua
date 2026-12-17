@@ -79,20 +79,13 @@ check(ns.PvpTimerText(-5) == nil and ns.PvpTimerText("x") == nil, "a bad count: 
 out("== its box on Clara's page")
 local L = ns.L
 check(type(L.SP_PVP_SECONDS) == "string" and L.SP_PVP_SECONDS:find("4 m 32", 1, true), "its text")
-M.ShowSettingsPage(ns.settingsCategory)
-local page = ns.settingsCategory.frame
-local found
-for _, f in ipairs(M.frames) do
-  if f.GetChecked and f.IsVisible and f:IsVisible() then
-    local label = f.Text or f.text
-    if label and label.GetText and label:GetText() == L.SP_PVP_SECONDS then found = f end
-  end
-end
-check(found ~= nil and found:GetChecked(), "the box on Clara's page, ticked")
+local found = M.ClaraBox("SP_PVP_SECONDS")
+check(found ~= nil and found:IsShown() and found:GetChecked() and found.category.name == L.TP_COMBAT_FRAMES,
+  "the box on Clara's Combat > Frames and targeting page, ticked")
 if found then
-  found:SetChecked(false); found:GetScript("OnClick")(found)
+  found:Click()
   check(ns.sv.pvpSeconds == false, "unticked from the box")
-  found:SetChecked(true); found:GetScript("OnClick")(found)
+  found:Click()
   check(ns.sv.pvpSeconds == nil, "ticked again from the box")
 end
 

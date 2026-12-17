@@ -43,8 +43,11 @@ local children = {}
 for _, c in ipairs(M.settingsCategories) do if c.parent == top then children[#children + 1] = c end end
 local names = {}
 for i, c in ipairs(children) do names[i] = c.name end
-check(table.concat(names, ",") == "Clara Combo Points,Combat,Interface,Quests and progress,Economy and professions",
+check(table.concat(names, ",") == "Clara Combo Points,Combat,Chat,Interface,Quests and progress,Economy and professions",
   "under it: Clara Combo Points (the bar) first, then the themes (" .. table.concat(names, ",") .. ")")
+local system
+for _, c in ipairs(M.subcategoryList or {}) do if c.parent == top and c.name == ns.L.QOL_THEME_SYSTEM then system = c end end
+check(system ~= nil and system.rows and #system.rows > 0, "then System, a page of the game's controls")
 local scan = ns.scanCategory
 check(scan and scan.parent == ns.qolThemes.quests, "UnitScan under Quests and progress")
 for _, m in ipairs(ns.QOL_MODULES) do

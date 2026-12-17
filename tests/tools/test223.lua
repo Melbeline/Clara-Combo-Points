@@ -17,17 +17,13 @@ M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN"); M.Fire("PLAY
 check(ns.sv.noSpellPush == nil, "broken saved value: back to the default (on)")
 check(C_CVar.GetCVar("AutoPushSpellToActionBar") == "0", "at login: the spells learned not put on the bars")
 
-out("== the box on Clara's page, under the taskbar icon's")
-M.ShowSettingsPage(ns.settingsCategory)
-local page = ns.settingsCategory and ns.settingsCategory.frame
-check(page and page.noSpellPush, "a box in Esc > Options > AddOns > Clara")
-if page and page.noSpellPush then
-  local box = page.noSpellPush
-  local text = (box.Text or box.text):GetText()
+out("== the box on Clara's Interface > General page")
+local box = M.ClaraBox("SP_NO_SPELL_PUSH")
+check(box and box.category.name == ns.L.TP_INTERFACE_GENERAL and box:IsShown(), "a box in Esc > Options > AddOns > Clara > Interface > General")
+if box then
+  local text = box.Text:GetText()
   check(box:GetChecked() and text:find("AutoPushSpellToActionBar", 1, true), "ticked by default: " .. tostring(text))
-  local _, _, _, _, y1 = page.noBlink:GetPoint(1)
-  local _, _, _, _, y2 = box:GetPoint(1)
-  check(y2 == y1 - 24, "under the taskbar icon's box")
+  check(box.name == ns.L.SP_NO_SPELL_PUSH_NAME, "its short name, the whole text in its tooltip: " .. tostring(box.name))
   box:Click()
   check(ns.sv.noSpellPush == false and C_CVar.GetCVar("AutoPushSpellToActionBar") == "1", "unticked: the spells put on the bars again")
   box:Click()

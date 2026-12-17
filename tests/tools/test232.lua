@@ -20,17 +20,17 @@ check(ns.sv.noInteractTip == nil, "broken saved value: back to the default (on)"
 check(C_CVar.GetCVar("softTargetInteractionTutorialTotalInteractions") == "2", "at login: the tutorial's two interactions counted")
 check(C_CVar.GetCVar("interactKeyWarningTutorial") == "1", "at login: its 'no key assigned' bubble counted as seen")
 
-out("== the box on Clara's page, under the spells' one")
-M.ShowSettingsPage(ns.settingsCategory)
-local page = ns.settingsCategory and ns.settingsCategory.frame
-check(page and page.noInteractTip, "a box in Esc > Options > AddOns > Clara")
-if page and page.noInteractTip then
-  local box = page.noInteractTip
-  local text = (box.Text or box.text):GetText()
+out("== the box on Clara's Interface > General page, right under the spells' one")
+local box = M.ClaraBox("SP_NO_INTERACT_TIP")
+check(box and box.category.name == ns.L.TP_INTERFACE_GENERAL, "a box in Esc > Options > AddOns > Clara > Interface > General")
+if box then
+  local text = box.Text:GetText()
   check(box:GetChecked() and text:find("Interact", 1, true), "ticked by default: " .. tostring(text))
-  local _, _, _, _, y1 = page.noSpellPush:GetPoint(1)
-  local _, _, _, _, y2 = box:GetPoint(1)
-  check(y2 < y1, "under the spells' box")
+  local rows = M.PageRows(ns.L.TP_INTERFACE_GENERAL)
+  local spells = M.ClaraBox("SP_NO_SPELL_PUSH")
+  local a, b
+  for i, r in ipairs(rows) do if r == spells.init then a = i elseif r == box.init then b = i end end
+  check(a and b == a + 1, "right under the spells' box")
   box:Click()
   check(ns.sv.noInteractTip == false, "unticked: saved")
   C_CVar.SetCVar("softTargetInteractionTutorialTotalInteractions", "0")
