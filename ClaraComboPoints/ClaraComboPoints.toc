@@ -13,6 +13,7 @@
 ## IconTexture: Interface\Icons\Ability_Rogue_Eviscerate
 
 Libs\LibStub\LibStub.lua
+Libs\LibDeflate\LibDeflate.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
 Libs\AceDB-3.0\AceDB-3.0.lua
 Locales.lua

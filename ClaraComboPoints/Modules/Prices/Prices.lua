@@ -122,7 +122,10 @@ end
 ---------------------------------------------------------------------------
 -- The prices kept
 ---------------------------------------------------------------------------
--- A price seen here (a scan): kept, and sent live when one of the player's characters holds the item
+-- A price seen here (a scan): kept, and sent live when one of the player's characters holds the item and the price
+-- moved more than MOVED (or is new): sent once the auction house closes (the sync waits, Pr.ahOpen); the smaller
+-- moves come with the whole scan, by the Windows script
+Pr.MOVED = 0.05
 function Pr.Record(dbKey, price, available, realm)
   realm = realm or Realm()
   if not (Pr.db and realm and dbKey ~= nil and tonumber(price)) then return end
@@ -132,7 +135,8 @@ function Pr.Record(dbKey, price, available, realm)
   price = math.floor(tonumber(price))
   if old and old.m == price and old.d == day and (old.a or 0) >= (tonumber(available) or 0) then return end
   Pr.db.items[key] = { m = price, d = day, a = tonumber(available), t = time() }
-  if Pr.Touched and Held(ItemID(dbKey)) then Pr.Touched("v", key) end
+  local moved = not (old and tonumber(old.m)) or math.abs(price - old.m) > old.m * Pr.MOVED
+  if moved and Pr.Touched and Held(ItemID(dbKey)) then Pr.Touched("v", key) end
 end
 
 -- A price from another account (newer than this one's, the sync says): kept, and into Auctionator's records
@@ -198,9 +202,12 @@ events:SetScript("OnEvent", function(self, event)
     -- Auctionator's records come a moment after login: looked for again then, and as the auction house opens
     C_Timer.After(5, Pr.Attach)
     C_Timer.After(30, Pr.Attach)
-    for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "PLAYER_LOGOUT" }) do self:RegisterEvent(e) end
+    for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "PLAYER_LOGOUT" }) do self:RegisterEvent(e) end
   elseif event == "AUCTION_HOUSE_SHOW" then
+    Pr.ahOpen = true
     Pr.Attach()
+  elseif event == "AUCTION_HOUSE_CLOSED" then
+    Pr.ahOpen = nil
   elseif event == "PLAYER_LOGOUT" then
     ClaraPricesDB = Pr.Clean(Pr.db) -- (the oldest dropped)
   end
