@@ -65,6 +65,9 @@ Un seul dépôt, `Melbeline/Clara-Combo-Points` :
 - Le script d'installation de l'environnement « Clara (addons WoW Forever) » prépare `/opt/clara-test/venv` (lupa,
   pillow) et `/opt/clara-test/wow-ui-source` (code d'interface de Forever). Les scripts attendent `tests/venv` :
   `ln -s /opt/clara-test/venv tests/venv`.
+- `tests/fullenv/apidoc.lua` n'est pas dans le dépôt : le refaire avant la première suite, depuis `tests/` :
+  `venv/bin/python -I fullenv/extract_apidoc.py /opt/clara-test/wow-ui-source/Interface/AddOns/Blizzard_APIDocumentationGenerated fullenv/apidoc.lua`
+  (sans lui, tous les tests s'arrêtent sur « cannot open …/apidoc.lua »).
 - Un test, depuis `tests/` : `venv/bin/python -I tools/run.py $PWD/tools <dossier ClaraComboPoints> test34.lua`.
 - Toute la suite, 4 tests à la fois : `bash tools/runpar.sh <dossier ClaraComboPoints> <dossier de sortie>`. Toujours
   donner le dossier de sortie (la valeur par défaut est un ancien dossier). N'affiche que les tests qui ne passent pas,
@@ -99,8 +102,7 @@ Reginald Holmsby pour l'Alliance, Mosh'gra pour la Horde) ne sont jamais signal�
 
 ## En attente (au 17 décembre 2026)
 
-- RareScanner 1.60.1.21 à 1.60.1.23 : les télécharger par l'API CurseForge et ajouter leurs nouveaux rares dans les
-  3 éditions.
+- Dernière version de RareScanner intégrée : 1.60.1.23 (QuestieDB pour Forever : 1.1.15).
 - L'utilisateur doit relancer `Installer.bat` avant de se connecter sur le compte de son ami.
 - Tâches programmées : « Entretien hebdo Clara Combo Points » (jeudi 0 h 01, heure de Paris) arrive dans la session
   d'origine ; « Patch US WoW Forever (mardi) » ouvre une nouvelle session chaque mardi.
