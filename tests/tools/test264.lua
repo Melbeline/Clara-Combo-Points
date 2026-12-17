@@ -86,7 +86,7 @@ local f = ns.BankViewFrame
 local bagsTab
 for _, tab in ipairs(ns.BankViewTabs) do if tab:IsShown() and tab.bank == "bags" then bagsTab = tab end end
 check(bagsTab ~= nil, "a Bags tab")
-check(bagsTab and bagsTab.Icon:GetTexture() == "Interface/Icons/ui-hud-actionbar-bag", "the game's backpack icon")
+check(bagsTab and bagsTab.Icon:GetTexture() == "Interface/Icons/INV_Misc_Bag_08", "the classic backpack icon (the player's pick)")
 check(ns.BankViewTabs[1].bank == "char" and bagsTab ~= ns.BankViewTabs[1], "after the bank's page")
 bagsTab:GetScript("OnMouseUp")(bagsTab)
 local title = f.GetTitleText and f:GetTitleText():GetText()
