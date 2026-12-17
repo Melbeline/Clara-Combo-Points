@@ -71,9 +71,10 @@ end
 
 ---------------------------------------------------------------------------
 -- Dual spec: each spec has its own bars, and a rank learned in one reached only its bars. Back in the other, each spell
--- of its bars that was its highest rank when that spec was last played takes the highest rank known now (6 to 7, and 4
--- to 7 after three ranks learned meanwhile); a lower rank put there on purpose stays. A spec never seen before: a spell
--- set there in one rank only is taken up, one in several ranks (downranking) left. /spellrank: every spell of the bars
+-- of its bars that was its highest rank when that spec was last played takes the highest rank known now, only when it is
+-- the rank just below it (6 to 7); a spell two ranks or more below the highest (4 when 7 is known) is left as it is, as a
+-- lower rank put there on purpose. A spec never seen before: a spell set there in one rank only, the rank just below the
+-- highest, is taken up; one in several ranks (downranking) left. /spellrank (asked by the player): every spell of the bars
 -- to its highest rank, at once. Out of combat, the cursor left as it was.
 ---------------------------------------------------------------------------
 local function Spec()
@@ -151,7 +152,8 @@ local function Upgrade(all)
       local several = 0
       for _ in pairs(ranks[x.name]) do several = several + 1 end
       local was = before and before[x.name]
-      if all or (was and was == x.rank) or (not was and several == 1) then
+      -- (by itself, never more than one rank up: two or more below the highest, a rank kept on purpose)
+      if all or (topRank - x.rank == 1 and ((was and was == x.rank) or (not was and several == 1))) then
         PickupSpell(top)
         PlaceAction(x.slot)
         ClearCursor()
