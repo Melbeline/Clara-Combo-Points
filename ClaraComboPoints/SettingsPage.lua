@@ -17,6 +17,11 @@ local function Click() if SOUNDKIT and PlaySound then PlaySound(SOUNDKIT.IG_MAIN
 local body -- what the page shows, in a scroll frame: the whole page scrolls when it is taller than the game's panel
 local scroll
 
+-- The profession cooldowns' page (QoL.lua puts it under Economy and professions): made here, built with this one
+local pcdPage = CreateFrame("Frame")
+pcdPage:Hide()
+ns.ProfCDPage = pcdPage
+
 local function Button(key, w, onClick)
   local b = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
   b:SetSize(w, 24)
@@ -34,29 +39,38 @@ end
 
 -- Under the window's size, the rest one under the other: each row placed under the shown one before it (a row not
 -- shown takes no room), its texts wrapped in the page's width, its height theirs (Layout).
-local TOP = 166 -- (where the rows start: under the window's size)
-local rows = {}
+-- Each page a section: its scroll frame, its body, its rows, where they start (the root page: under the window's
+-- size; the profession cooldowns' page: under its title). The helpers make their widgets in the section in use (Use).
+local mainSection = { top = 166, rows = {} }
+local profSection = { top = 66, rows = {} }
+local sections = { mainSection, profSection }
+local rows = mainSection.rows
+local function Use(section) body, scroll, rows = section.body, section.scroll, section.rows end
 local function Row(region, x, height, shown, gap)
   rows[#rows + 1] = { region = region, x = x, height = height, shown = shown, gap = gap or 0 }
 end
 
-local function Layout()
-  if not body then return end
-  local w = scroll:GetWidth()
+local function LayoutSection(section)
+  local b, sc = section.body, section.scroll
+  if not b then return end
+  local w = sc:GetWidth()
   if not w or w <= 0 then w = 600 end
-  body:SetWidth(w)
-  local y = -TOP
-  for _, r in ipairs(rows) do
+  b:SetWidth(w)
+  local y = -section.top
+  for _, r in ipairs(section.rows) do
     local on = r.shown == nil or r.shown() and true or false
     r.region:SetShown(on)
     if on then
       y = y - r.gap
       r.region:ClearAllPoints()
-      r.region:SetPoint("TOPLEFT", body, "TOPLEFT", r.x, y)
+      r.region:SetPoint("TOPLEFT", b, "TOPLEFT", r.x, y)
       y = y - r.height(w - r.x)
     end
   end
-  body:SetHeight(-y + 12)
+  b:SetHeight(-y + 12)
+end
+local function Layout()
+  for _, section in ipairs(sections) do LayoutSection(section) end
 end
 
 -- A text row: wrapped in the page's width
@@ -106,15 +120,23 @@ local function OpenOptions()
   ns:ShowOptions()
 end
 
+local function Section(section, frame, name)
+  section.scroll = CreateFrame("ScrollFrame", name, frame, "UIPanelScrollFrameTemplate")
+  section.scroll:SetPoint("TOPLEFT", 0, 0)
+  section.scroll:SetPoint("BOTTOMRIGHT", -26, 4)
+  section.body = CreateFrame("Frame", nil, section.scroll)
+  section.body:SetSize(600, 10)
+  section.scroll:SetScrollChild(section.body)
+  section.scroll:SetScript("OnSizeChanged", function() LayoutSection(section) end)
+end
+
 local function Build()
   built = true
-  scroll = CreateFrame("ScrollFrame", "ClaraComboPointsSettingsScroll", page, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 0, 0)
-  scroll:SetPoint("BOTTOMRIGHT", -26, 4)
-  body = CreateFrame("Frame", nil, scroll)
-  body:SetSize(600, 10)
-  scroll:SetScrollChild(body)
+  Section(mainSection, page, "ClaraComboPointsSettingsScroll")
+  Section(profSection, pcdPage, "ClaraComboPointsProfCDScroll")
+  Use(mainSection)
   page.body = body
+  pcdPage.body = profSection.body
 
   local title = body:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
   title:SetPoint("TOPLEFT", 7, -22)
@@ -184,98 +206,16 @@ local function Build()
   MenuCheck("SP_MENU_LINE", "line")
   MenuCheck("SP_MENU_RELOAD", "reload")
 
-  -- The chat quiet while logging in: the addons' messages of the first 10 seconds taken out
-  Check("SP_QUIET_LOGIN", ns.QuietLogin, ns.SetQuietLogin, "quietLogin")
-  -- /who by first name or surname (Who.lua)
-  Check("SP_WHO_NAMES", ns.WhoNames, ns.SetWhoNames, "whoNames")
-  -- The Who list's column header (Who.lua)
-  Check("SP_WHO_HEADER", ns.WhoHeader, ns.SetWhoHeader, "whoHeader")
-  -- The game's icon in the taskbar not flashing (GameFixes.lua)
-  Check("SP_NO_BLINK", ns.NoBlink, ns.SetNoBlink, "noBlink")
-  -- A spell just learned not put on the action bars (GameFixes.lua)
-  Check("SP_NO_SPELL_PUSH", ns.NoSpellPush, ns.SetNoSpellPush, "noSpellPush")
-  -- The game's Interact Key tutorial bubble not shown (GameFixes.lua)
-  Check("SP_NO_INTERACT_TIP", ns.NoInteractTip, ns.SetNoInteractTip, "noInteractTip")
-  -- Character Models (Standard or High Definition) kept for each character (GameFixes.lua); shown when the game offers
-  -- the choice
-  Check("SP_MODELS_PER_CHAR", ns.ModelsPerChar, ns.SetModelsPerChar, "modelsPerChar", function() return ns.ModelsOffered() end)
-  -- The player's own name, first name alone or with the surname, kept for each character (GameFixes.lua); shown when
-  -- the game has the setting
-  Check("SP_SURNAME_PER_CHAR", ns.SurnamePerChar, ns.SetSurnamePerChar, "surnamePerChar", function() return ns.SurnameOffered() end)
-  -- The PvP timer by the portrait's faction icon with its seconds (GameFixes.lua)
-  Check("SP_PVP_SECONDS", ns.PvpSeconds, ns.SetPvpSeconds, "pvpSeconds")
-  -- The rage about to be spent marked on the portrait's rage bar (PortraitRage.lua); warriors and druids only
-  local function Rage() local _, class = UnitClass("player"); return class == "WARRIOR" or class == "DRUID" end
-  Check("SP_PORTRAIT_RAGE", ns.PortraitRage, ns.SetPortraitRage, "portraitRage", Rage)
-  -- On the game's action bars, a spell that needs a form, stance or stealth takes it first (ActionForms.lua); the
-  -- classes with a stance bar or stealth
-  local function Forms()
-    local _, class = UnitClass("player")
-    return class == "WARRIOR" or class == "DRUID" or class == "ROGUE" or ((GetNumShapeshiftForms and GetNumShapeshiftForms()) or 0) > 0
-  end
-  Check("SP_FORM_FIRST_BARS", ns.FormFirstBars, ns.SetFormFirstBars, "formFirstBars", Forms)
-  -- The player's windows open again after a loading screen (WindowPlaces.lua)
-  Check("SP_KEEP_WINDOWS", ns.KeepWindows, ns.SetKeepWindows, "keepWindows")
-  -- The threat percent over the game's target and focus frames (UnitBoxes.lua)
-  Check("SP_THREAT_BOX", ns.ThreatBox, ns.SetThreatBox, "threatBox")
-  -- Alt + left click in the bags: Disenchant (Disenchant.lua)
-  Check("SP_DISENCHANT", ns.DisenchantClick, ns.SetDisenchantClick, "disenchant")
-  -- A right click on a scroll in the bags: Comprehend Scroll (ComprehendScroll.lua); mages only
-  local function Mage() local _, class = UnitClass("player"); return class == "MAGE" end
-  Check("SP_COMPREHEND", ns.ComprehendClick, ns.SetComprehendClick, "comprehend", Mage)
-  -- Shift + left click on the micro menu's Talents button: the other specialization (SpecSwap.lua)
-  Check("SP_SPEC_SWAP", ns.SpecSwapClick, ns.SetSpecSwapClick, "specSwap")
+  -- The rest of Clara's settings are on its themes' pages (ThemeSettings.lua), with Leatrix Plus's of the same subject.
 
-  -- Fishing mode, and how much louder its sound effects (FishingMode.lua); the module off, or Easy Fishing runs: not
-  -- here (no room taken)
-  local function Fishing() return ns:QolRuns("fishing") end
-  Check("SP_FISHING_MODE", ns.FishingMode, ns.SetFishingMode, "fishingMode", Fishing)
-  local boostRow = CreateFrame("Frame", nil, body)
-  boostRow:SetSize(400, 30)
-  local boostLabel = boostRow:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-  boostLabel:SetPoint("TOPLEFT", 0, -6)
-  labels[#labels + 1] = function() boostLabel:SetText(L.SP_FISHING_BOOST) end
-  local boost = CreateFrame("Slider", nil, boostRow, "UISliderTemplate")
-  boost:SetSize(200, 17)
-  boost:SetOrientation("HORIZONTAL")
-  boost:SetMinMaxValues(1, ns.FISHING_BOOST_MAX)
-  boost:SetValueStep(1)
-  if boost.SetObeyStepOnDrag then boost:SetObeyStepOnDrag(true) end
-  boost:SetPoint("LEFT", boostRow, "TOPLEFT", 210, -13)
-  local boostValue = boostRow:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  boostValue:SetPoint("LEFT", boost, "RIGHT", 8, 0)
-  boost:SetScript("OnValueChanged", function(self, v)
-    v = floor(v + .5)
-    boostValue:SetText("×" .. v)
-    if not self.silent then ns:SetFishingBoost(v) end
-  end)
-  updates[#updates + 1] = function()
-    boost.silent = true
-    boost:SetValue(ns:FishingBoost())
-    boost.silent = false
-    boostValue:SetText("×" .. ns:FishingBoost())
-  end
-  Row(boostRow, 40, function() return 34 end, Fishing)
-  page.fishingBoost = boost
-
-  -- More boxes, one under the other: the Interact Key's icons (InteractKey.lua); without Leatrix
-  -- Plus (its Interface page has them otherwise), quest progress on nameplates (QuestPlates.lua)
-  -- and the zone in the group finder (GroupFinderZone.lua)
+  -- The profession cooldowns: a page of their own (Economy and professions > Profession cooldowns)
+  Use(profSection)
+  local pcdTitle = Text("GameFontHighlightHuge", "TP_ECONOMY_PROFCD")
+  pcdTitle:SetPoint("TOPLEFT", 7, -22)
+  local pcdRule = body:CreateTexture(nil, "ARTWORK")
+  pcdRule:SetAtlas("Options_HorizontalDivider", true)
+  pcdRule:SetPoint("TOP", 0, -50)
   local function Box(key, get, set, field) Check(key, get, set, field) end
-  Box("SP_INTERACT_ICONS", ns.InteractIcons, ns.SetInteractIcons, "interactIcons")
-  Box("SP_LEVEL_SHOTS", ns.LevelShots, ns.SetLevelShots, "levelShots")
-  Box("SP_BOSS_SHOTS", ns.BossShots, ns.SetBossShots, "bossShots")
-  Box("SP_MUTE_CONDUCT", ns.MuteConduct, ns.SetMuteConduct, "muteConduct") -- (QuietLogin.lua)
-  Box("SP_CHAT_FOCUS", ns.ChatKeepsFocus, ns.SetChatKeepsFocus, "chatFocus") -- (ChatFocus.lua)
-  Box("SP_COMMUNITY_CHAT", ns.CommunityChat, ns.SetCommunityChat, "communityChat") -- (CommunityChat.lua)
-  Box("SP_MAIL_SUBJECT", ns.MailSubject, ns.SetMailSubject, "mailSubject") -- (MailSubject.lua)
-  Box("SP_QUEST_SHARE_BUBBLE", ns.QuestShareBubble, ns.SetQuestShareBubble, "questShareBubble") -- (QuestShare.lua)
-  Box("SP_SIT_KEY", ns.SitKey, ns.SetSitKey, "sitKey") -- (SitKey.lua)
-  Box("SP_TARGET_MACRO", ns.TargetMacro, ns.SetTargetMacro, "targetMacro") -- (TargetMacro.lua)
-  Box("SP_FOLLOW_CLICK", ns.FollowClick, ns.SetFollowClick, "followClick") -- (TargetMacro.lua: the portrait)
-  Box("SP_RAID_FOLLOW", ns.RaidFollow, ns.SetRaidFollow, "raidFollow") -- (TargetMacro.lua: the raid and party frames)
-  Box("SP_WORLD_FOLLOW", ns.WorldFollow, ns.SetWorldFollow, "worldFollow") -- (TargetMacro.lua: a character in the world)
-  Box("SP_TARGET_MACRO_SAY", ns.TargetMacroSay, ns.SetTargetMacroSay, "targetMacroSay") -- (its chat line, off by default)
   -- (its box: ticked or not, the list under it shown or not at once)
   Box("SP_PROF_CD", ns.ProfCooldowns, function(n, on) ns.SetProfCooldowns(n, on); Layout() end, "profCooldowns") -- (ProfCooldowns.lua)
   -- Under it, while it is ticked: which cooldowns the tooltip shows, one box each (Mooncloth, the Salt Shaker, each
@@ -517,24 +457,8 @@ local function Build()
     return h
   end
   Row(tmList, 40, TimerRows, function() return ns:ProfCooldowns() and ns.ProfCD ~= nil end, 4)
-  if ns.SetBankView then Box("SP_BANK_VIEW", ns.BankView, ns.SetBankView, "bankView") end -- (Modules/BankView: not in Light)
-  if ns.SetBankViewLast then Box("SP_BANK_VIEW_LAST", ns.BankViewLast, ns.SetBankViewLast, "bankViewLast") end -- (the same: its menu)
-  if ns.SetBankViewAccounts then Box("SP_BANK_VIEW_ACCOUNTS", ns.BankViewAccounts, ns.SetBankViewAccounts, "bankViewAccounts") end -- (the same: its accounts' menu)
-  Box("SP_LEGACY_TREE", ns.LegacyTree, ns.SetLegacyTree, "legacyTree") -- (LegacyTree.lua)
-  Box("SP_MAP_GROUP_TOP", ns.MapGroupOnTop, ns.SetMapGroupOnTop, "mapGroupOnTop") -- (MapGroup.lua)
-  Box("SP_BIOME_ICON", ns.BiomeIcon, ns.SetBiomeIcon, "biomeIcon") -- (Biome.lua)
-  Box("SP_BIOME_MAP", ns.BiomeMapText, ns.SetBiomeMapText, "biomeMapText")
-  Box("SP_BIOME_ANNOUNCE", ns.BiomeAnnounce, ns.SetBiomeAnnounce, "biomeAnnounce") -- (off by default)
-  if not ns:QolRuns("classicui") then
-    Box("SP_PAGE_ARROWS", ns.PageArrowsRight, ns.SetPageArrowsRight, "pageArrowsRight") -- (PageArrows.lua)
-    Box("SP_TRACKING_GLASS", ns.TrackingGlass, ns.SetTrackingGlass, "trackingGlass") -- (TrackingSpell.lua)
-    Box("SP_TRACKING_BUFF", ns.TrackingBuffHidden, ns.SetTrackingBuffHidden, "trackingBuffHidden")
-  end
-  if not ns:QolRuns("leatrix") then
-    Box("QUEST_PLATES", ns.QuestPlates, ns.SetQuestPlates, "questPlates")
-    Box("LFG_ZONE", ns.GroupFinderZone, ns.SetGroupFinderZone, "groupFinderZone")
-  end
 
+  Use(mainSection)
   -- How the addon works: its text in a framed box, the page scrolling over it
   TextRow(Text("GameFontNormalLarge", "SP_HOW"), 14, 12)
   local box = CreateFrame("Frame", nil, body, "InsetFrameTemplate")
@@ -553,8 +477,6 @@ local function Build()
     return h
   end, nil, 6)
   page.readme = readme
-
-  scroll:SetScript("OnSizeChanged", Layout)
 end
 
 -- Shown by the game's options panel (each time it opens, and when the page is picked).
@@ -565,8 +487,16 @@ function page:OnRefresh()
 end
 
 function ns:RefreshSettingsPage()
-  if built and page:IsVisible() then Update() end
+  if built and (page:IsVisible() or pcdPage:IsVisible()) then Update() end
+  if self.RefreshThemeSettings then self:RefreshThemeSettings() end -- (the subject pages' boxes: QoL.lua)
 end
+-- The profession cooldowns' page: the same (built with the root page)
+function pcdPage:OnRefresh()
+  if not ns.sv then return end
+  if not built then Build() end
+  Update()
+end
+pcdPage:SetScript("OnShow", pcdPage.OnRefresh)
 
 -- Registered as the addon loads, so the AddOns tab lists it from the first opening on: "Clara", its name
 -- starting with a space (the game lists the addons by name, and a space comes before every letter and

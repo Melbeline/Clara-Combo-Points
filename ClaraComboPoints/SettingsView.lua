@@ -660,13 +660,16 @@ function ns.BuildQolView(p, OnRefresh)
     local layout = Layout(c)
     if Vertical(layout) then
       for _, init in ipairs(Initializers(layout)) do
-        local data = type(init) == "table" and rawget(init, "data") or nil
-        local setting = type(init) == "table" and (rawget(init, "setting") or (data and data.setting)) or nil
-        local name = (data and data.name) or Call(init, "GetName") or (setting and (Call(setting, "GetName") or setting.name))
-        local tip = (data and data.tooltip) or (setting and setting.tooltip) or rawget(init, "tooltip")
-        name, tip = Clean(name), Clean(tip)
-        if name then entries[#entries + 1] = { text = name, name = name } end
-        if tip then entries[#entries + 1] = { text = tip, name = name } end
+        if type(init) == "table" and Call(init, "ShouldShow") ~= false then -- (a row hidden here: this class, edition)
+          local data = rawget(init, "data")
+          local setting = rawget(init, "setting") or (type(data) == "table" and data.setting) or nil
+          if type(data) ~= "table" then data = nil end
+          local name = (data and data.name) or Call(init, "GetName") or (setting and (Call(setting, "GetName") or setting.name))
+          local tip = (data and data.tooltip) or (setting and setting.tooltip) or rawget(init, "tooltip")
+          name, tip = Clean(name), Clean(tip)
+          if name then entries[#entries + 1] = { text = name, name = name } end
+          if tip then entries[#entries + 1] = { text = tip, name = name } end
+        end
       end
     elseif layout then
       local frame = Call(layout, "GetFrame")

@@ -1,18 +1,44 @@
--- Clara Combo Points - Leatrix Plus's options in the game's own options menu (Esc > Options > AddOns > Clara >
--- Interface > Leatrix Plus), with the game's controls: its check boxes, sliders and dropdowns, the same as the game's
--- own pages. A page per page of its window (Automation, Social, Chat, Text, Interface, Frames, System, Settings),
--- its headings as the game's section headers; under an option with a gear, the settings of its configuration panel
--- (greyed out while the option is off), then a button to that panel for what a page cannot show (lists, text,
--- positions). Each row works the option's own control in its window (Leatrix_Plus.lua keeps them: its mirror), so
--- every option does exactly what it does there. Its main page: its window, and the reload some options need.
+-- Clara Combo Points - Leatrix Plus's options among Clara's own, on Clara's pages by subject (QoL.lua: the themes'
+-- pages), with the game's controls: its check boxes, sliders and dropdowns. No page of its own and no window of its
+-- own: its quest and gossip automations on Quests and progress, its vendors on Economy and professions, its chat and
+-- social options on Chat, its minimap, tooltip, text and frames on Interface, its graphics, sound and game options on
+-- System; under the same headings as in its window (the same heading on two of its pages: one section). Under an
+-- option with a gear, the settings of its configuration panel (greyed out while the option is off); a button to that
+-- panel only for what a page cannot show (lists, text, positions). Each row works the option's own control in its
+-- window (Leatrix_Plus.lua keeps them: its mirror, the window itself never shown), so every option does exactly what
+-- it does there. /ltp, its minimap button and its key binding open these pages.
 local _, ClaraNS = ...
 if not ClaraNS.LeatrixPlus then return end
 local Leatrix_Plus = ClaraNS.LeatrixPlus
 
 -- The pages of its window, in its order (Home and Media have no options)
 local PAGES = { "Page1", "Page2", "Page3", "Page4", "Page5", "Page6", "Page7", "Page8" }
-local PAGE_TITLES = { Page1 = "Automation", Page2 = "Social", Page3 = "Chat", Page4 = "Text", Page5 = "Interface",
-  Page6 = "Frames", Page7 = "System", Page8 = "Settings" }
+-- Where they go: Clara's page for the subject (a page of its window, or each of its headings on it)
+local ROUTE = {
+  Page1 = { Character = "quests.auto", Vendors = "economy.items" },
+  Page2 = "chat.social", Page3 = "chat.window", Page4 = "interface.text",
+  Page5 = { Enhancements = "interface.text", Extras = "interface.general" },
+  Page6 = "interface.text", Page7 = "system", Page8 = "system",
+}
+-- An option somewhere else than its heading says: { page, section } (section: its heading's text, a key of Clara's
+-- texts (TPH_...), or false: Clara's own last section there, no heading)
+local FIELD_ROUTE = {
+  AutomateQuests = { "quests.auto", "Automation" }, AutomateGossip = { "quests.auto", "Automation" },
+  AutoAcceptSummon = { "quests.auto", "Automation" }, AutoAcceptRes = { "quests.auto", "Automation" },
+  AutoReleasePvP = { "quests.auto", "Automation" },
+  LevelUpScreenshot = { "system", false }, -- (beside Clara's screenshots)
+  MinimapModder = { "interface.minimap", "TPH_MINIMAP" }, TipModEnable = { "interface.minimap", "TPH_TOOLTIP" },
+  ShowMinimapIcon = { "system", "Leatrix Plus" },
+}
+-- Not shown: Clara's own settings (its boxes on Quests and progress)
+local SKIP = { ClaraQuestPlates = true, ClaraGroupFinderZone = true }
+-- Options whose configuration panel the page shows whole: no button to it
+local WHOLE = { MuteMountSounds = true, MuteGameSounds = true, FasterLooting = true, AutomateQuests = true,
+  AutoRepairGear = true, ShowPlayerChain = true, ClassColFrames = true, QuestFontChange = true, MaxChatHstory = true,
+  FilterChatMessages = true, AutoAcceptRes = true, AutoReleasePvP = true, SetWeatherDensity = true }
+-- The page of Clara's each page of its window opens (its window asked for: /ltp, its minimap button, a panel's back)
+local PAGE_OPENS = { Page0 = "interface.general", Page1 = "quests.auto", Page2 = "chat.social", Page3 = "chat.window",
+  Page4 = "interface.text", Page5 = "interface.general", Page6 = "interface.text", Page7 = "system", Page8 = "system" }
 
 local function RelayoutVisible()
   local list = SettingsPanel and SettingsPanel.GetSettingsList and SettingsPanel:GetSettingsList()
@@ -24,8 +50,7 @@ end
 
 function Leatrix_Plus.BuildSettingsPages()
   local m = Leatrix_Plus.mirror
-  local parentCategory = ClaraNS:QolCategory("leatrix")
-  if not (m and parentCategory and Settings and Settings.RegisterVerticalLayoutSubcategory and Settings.RegisterProxySetting
+  if not (m and ClaraNS.ThemePage and ClaraNS:ThemePage("interface.general") and Settings and Settings.RegisterVerticalLayoutSubcategory and Settings.RegisterProxySetting
     and Settings.CreateCheckbox and Settings.CreateSlider and Settings.CreateDropdown) then return nil end
   local LC, CB, L = m.LC, m.CB, m.L
   local CL = ClaraNS.L
@@ -59,7 +84,6 @@ function Leatrix_Plus.BuildSettingsPages()
     end
   end
 
-  local main, mainLayout = Settings.RegisterVerticalLayoutSubcategory(parentCategory, Text("Leatrix Plus"))
   local function Button(layout, label, text, onClick, tooltip)
     if CreateSettingsButtonInitializer and layout and layout.AddInitializer then
       layout:AddInitializer(CreateSettingsButtonInitializer(label, text, onClick, tooltip, false))
@@ -71,11 +95,6 @@ function Leatrix_Plus.BuildSettingsPages()
     end
   end
   local function Reload() if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end end
-  Button(mainLayout, Text("Leatrix Plus"), CL.LEAPLUS_OPEN_WINDOW, function()
-    if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
-    if Leatrix_Plus.Open then Leatrix_Plus.Open() end
-  end, CL.LEAPLUS_OPEN_WINDOW_TIP)
-  Button(mainLayout, "", CL.RELOAD_UI, Reload, CL.LEAPLUS_RELOAD_TIP)
 
   local made = { pages = {}, rows = 0 }
   Leatrix_Plus.settingsPages = made
@@ -187,29 +206,70 @@ function Leatrix_Plus.BuildSettingsPages()
     end
   end
 
+  -- Its options in its window's order, each with where it goes: a page of Clara's, a section on it
+  local dest, order = {}, {}
+  local function Dest(id)
+    local d = dest[id]
+    if not d then
+      local category, layout = ClaraNS:ThemePage(id)
+      if not category then return nil end
+      d = { id = id, category = category, layout = layout, sections = {}, list = {} }
+      dest[id] = d
+      order[#order + 1] = d
+    end
+    return d
+  end
   for _, page in ipairs(PAGES) do
     local frame = LC[page]
-    local controls = frame and byOwner[frame]
-    if controls and #controls > 0 then
-      local category, layout = Settings.RegisterVerticalLayoutSubcategory(main, Text(PAGE_TITLES[page]))
-      made.pages[#made.pages + 1] = { page = page, category = category, layout = layout }
-      for _, c in ipairs(controls) do
-        if c.kind == "heading" then
-          Header(layout, Text(c.caption))
-        elseif c.kind == "check" and c.field then
-          c.label = Text(c.caption) .. (c.reload and "*" or "")
-          local tip = c.tip and Text(c.tip) or ""
-          if c.reload then tip = tip .. "|n|n* " .. Text("Requires UI reload.") end
-          local init = Check(category, c, tip)
-          local box = CB[c.field]
-          if init and init.AddModifyPredicate and box and box.IsEnabled then
-            init:AddModifyPredicate(function() return box:IsEnabled() and true or false end) -- (as its window locks it)
+    local heading, headingText
+    for _, c in ipairs(frame and byOwner[frame] or {}) do
+      if c.kind == "heading" then
+        heading, headingText = c.caption, Text(c.caption)
+      elseif c.kind == "check" and c.field and not SKIP[c.field] then
+        local route, id, section = FIELD_ROUTE[c.field], nil, headingText
+        if route then
+          id, section = route[1], route[2]
+          if section then section = section:find("^TPH_") and CL[section] or Text(section) end
+        else
+          id = ROUTE[page]
+          if type(id) == "table" then id = id[heading] end
+        end
+        local d = id and Dest(id)
+        if d then
+          local key = section or false
+          local sec = d.sections[key]
+          if not sec then
+            sec = { text = section, units = {} }
+            d.sections[key] = sec
+            if key == false then table.insert(d.list, 1, sec) else d.list[#d.list + 1] = sec end
           end
-          -- its configuration panel: its settings here, then a button to the panel itself
-          local gear = box and m.gears[box]
-          if gear and panelsOf[c.caption] then -- (its panel is made once the option is on: after the reload it asks)
-            for _, panel in ipairs(panelsOf[c.caption] or {}) do PanelRows(category, layout, panel, init, c.field) end
-            Button(layout, "", CL.LEAPLUS_MORE, function()
+          sec.units[#sec.units + 1] = c
+          if c.reload then d.reload = true end
+        end
+      end
+    end
+  end
+
+  -- Then each page's rows: its sections, each under its heading, each option with its panel's settings
+  for _, d in ipairs(order) do
+    made.pages[#made.pages + 1] = { page = d.id, category = d.category, layout = d.layout }
+    for _, sec in ipairs(d.list) do
+      if sec.text then Header(d.layout, sec.text) end
+      for _, c in ipairs(sec.units) do
+        c.label = Text(c.caption) .. (c.reload and "*" or "")
+        local tip = c.tip and Text(c.tip) or ""
+        if c.reload then tip = tip .. "|n|n* " .. Text("Requires UI reload.") end
+        local init = Check(d.category, c, tip)
+        local box = CB[c.field]
+        if init and init.AddModifyPredicate and box and box.IsEnabled then
+          init:AddModifyPredicate(function() return box:IsEnabled() and true or false end) -- (as its window locks it)
+        end
+        -- its configuration panel: its settings here, then (what a page cannot show) a button to the panel itself
+        local gear = box and m.gears[box]
+        if gear and panelsOf[c.caption] then -- (its panel is made once the option is on: after the reload it asks)
+          for _, panel in ipairs(panelsOf[c.caption] or {}) do PanelRows(d.category, d.layout, panel, init, c.field) end
+          if not WHOLE[c.field] then
+            Button(d.layout, "", CL.LEAPLUS_MORE, function()
               local button = CB[gear]
               local click = button and button.GetScript and button:GetScript("OnClick")
               if click then click(button, "LeftButton") end
@@ -217,10 +277,31 @@ function Leatrix_Plus.BuildSettingsPages()
           end
         end
       end
-      Button(layout, "", CL.RELOAD_UI, Reload, CL.LEAPLUS_RELOAD_TIP)
     end
+    if d.reload then Button(d.layout, "", CL.RELOAD_UI, Reload, CL.LEAPLUS_RELOAD_TIP) end
   end
-  return main
+
+  -- Its window never shown: asked for (/ltp, its minimap button, its key, a configuration panel's back button), it
+  -- opens the page of Clara's with the same options instead (out of a fight: the game's options are not opened in one)
+  local window = LC.PageF
+  if window and window.HookScript and not Leatrix_Plus.redirected then
+    Leatrix_Plus.redirected = true
+    local wanted
+    for page, id in pairs(PAGE_OPENS) do
+      local f = LC[page]
+      if f and f.Show then hooksecurefunc(f, "Show", function() wanted = id end) end
+    end
+    window:HookScript("OnShow", function(self)
+      self:Hide()
+      C_Timer.After(0, function() -- (its page shown right after it, or before)
+        local category = ClaraNS:ThemePage(wanted or "interface.general")
+        wanted = nil
+        if category then ClaraNS:OpenSettingsTo(category) end
+      end)
+    end)
+  end
+  Leatrix_Plus.windowOpens = PAGE_OPENS
+  return (ClaraNS:ThemePage("interface.general"))
 end
 
 -- Its options marked * changed since the last reload (its own Reload button lit): a reload waits
