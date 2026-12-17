@@ -576,16 +576,18 @@ SP.Selected = Selected
 
 -- Items and spells whose data the client has not loaded yet (their name read "#3858" before): asked for, the page
 -- drawn again as each comes (GET_ITEM_INFO_RECEIVED, ITEM_DATA_LOAD_RESULT, SPELL_DATA_LOAD_RESULT)
-local waitItem, waitSpell = {}, {}
+-- Each asked for once a session only: one the client never gives (its answer a failure) asked again at each redraw
+-- drew the page again and again, the rows hidden and shown under the mouse, a click on a recipe lost.
+local waitItem, waitSpell, askedItem, askedSpell = {}, {}, {}, {}
 SP.waitItem, SP.waitSpell = waitItem, waitSpell
 local function WantItem(id)
-  if not id or waitItem[id] then return end
-  waitItem[id] = true
+  if not id or askedItem[id] then return end
+  askedItem[id], waitItem[id] = true, true
   if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
 end
 local function WantSpell(id)
-  if not id or waitSpell[id] then return end
-  waitSpell[id] = true
+  if not id or askedSpell[id] then return end
+  askedSpell[id], waitSpell[id] = true, true
   if C_Spell and C_Spell.RequestLoadSpellData then pcall(C_Spell.RequestLoadSpellData, id) end
 end
 local function ItemName(id)
@@ -754,8 +756,10 @@ local function ShowRows()
   local e = Selected()
   local rows = Rows(e)
   ui.heads, ui.recipes = ui.heads or {}, ui.recipes or {}
-  for _, r in ipairs(ui.heads) do r:Hide() r.data = nil end
-  for _, r in ipairs(ui.recipes) do r:Hide() r.data = nil end
+  -- (the rows kept shown as they are drawn again, the unused ones hidden after: a row hidden and shown again under the
+  -- mouse lost the click being made on it)
+  for _, r in ipairs(ui.heads) do r.data = nil end
+  for _, r in ipairs(ui.recipes) do r.data = nil end
   local h = ui.list:GetHeight() or 0
   if h <= 0 then h = 400 end
   -- (the rows that fit from the first one shown)
@@ -814,6 +818,8 @@ local function ShowRows()
     row:Show()
     y = y + (r.head and HEAD_H or ROW_H2)
   end
+  for i = nh + 1, #ui.heads do ui.heads[i]:Hide() end
+  for i = nr + 1, #ui.recipes do ui.recipes[i]:Hide() end
   ui.rows = {} -- (the rows shown, in order, for the tests)
   for _, row in ipairs(ui.heads) do if row:IsShown() then ui.rows[#ui.rows + 1] = row end end
   for _, row in ipairs(ui.recipes) do if row:IsShown() then ui.rows[#ui.rows + 1] = row end end
@@ -1162,13 +1168,18 @@ function Refresh()
   ui.art:SetShown(not profView) -- (a profession: the window's own dark background, as the game's crafting page)
   if profView then
     if state.key and not Selected() then state.key, state.recipe = nil, nil end
-    Layout()
-    ShowHeader()
-    ShowRows()
-    ShowDetail()
+    -- (each part drawn on its own: one failing leaves the others drawn, its error kept for /cl souris)
+    for _, part in ipairs({ { "layout", Layout }, { "header", ShowHeader }, { "list", ShowRows }, { "sheet", ShowDetail } }) do
+      local ok, err = pcall(part[2])
+      if not ok then
+        SP.lastError = part[1] .. ": " .. tostring(err)
+        if geterrorhandler then pcall(geterrorhandler(), err) end
+      end
+    end
   else
     ShowOverview()
   end
+  SP.redraws = (SP.redraws or 0) + 1
 end
 SP.Refresh = Refresh
 
@@ -1715,8 +1726,8 @@ function SP.Report()
       b:GetFrameLevel() or 0, l and math.floor(l) or "?", t and math.floor(t) or "?",
       b:GetParent() and (b:GetParent():GetName() or "a frame") or "none")
   end
-  return ("saved professions: %d saved (%d of the player's characters, %d of others), tab %s, page %s, waiting to be saved: %s; the window linked: %s; its Save button: %s")
+  return ("saved professions: %d saved (%d of the player's characters, %d of others), tab %s, page %s, waiting to be saved: %s; the window linked: %s; its Save button: %s; the page drawn %d times, the recipe picked %s, its last error: %s")
     :format(own + others, own, others, tab and "made" or "not made", ui.page and ui.page:IsShown() and "shown" or "hidden",
       SP.pending and (SP.pending.n .. " (" .. tostring(SP.pending.p or SP.pending.l) .. ")") or "none",
-      linked and tostring(linkedName) or "no", where)
+      linked and tostring(linkedName) or "no", where, SP.redraws or 0, tostring(state.recipe), SP.lastError or "none")
 end
