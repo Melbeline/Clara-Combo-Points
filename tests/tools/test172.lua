@@ -1,6 +1,6 @@
 -- The bank from anywhere (Modules/BankView): the Shop micro button opens a window drawn as WoW Forever's bank, the
 -- bank of a character as it was last seen slot by slot (Reverse Engineering's data); 8 columns, 88 to a page, its page
--- tabs (the character's bank, then the account bank); the character picked; the search lights the items found; "seen
+-- tabs (the character's bank, its Bags, then the account bank); the character picked; the search lights the items found; "seen
 -- ... ago"; never seen: said; a right click on the button: Clara's options; the box off: the button Clara's again. The
 -- bank read slot by slot as it is open (tabs, items, counts). In an item's tooltip: each character's counts, the
 -- account bank, the total.
@@ -65,7 +65,7 @@ local _, _, _, x9, y9 = b[9]:GetPoint(1)
 check(x1 == 47 and y1 == -63 and x2 == 97 and x9 == 47 and y9 == -110, "laid as the game's bank: 8 columns, 13 and 10 apart")
 local tabs = 0
 for _, t in ipairs(ns.BankViewTabs) do if t:IsShown() then tabs = tabs + 1 end end
-check(tabs == 3, "its page tabs: 2 pages of the character's bank, 1 of the account bank: " .. tabs)
+check(tabs == 4, "its page tabs: 2 pages of the character's bank, its Bags, 1 of the account bank: " .. tabs)
 check(ns.BankViewBags[1]._tex == 133639, "its bag slots: the second tab's bag")
 out("== the second page")
 ns.BankViewTabs[2]:GetScript("OnMouseUp")(ns.BankViewTabs[2])
@@ -86,7 +86,7 @@ check(matched[1] == false and matched[2] == true, "(the game's search overlay ov
 ns.BankViewSearch:SetText("")
 ns.BankViewRefresh()
 out("== the account bank")
-ns.BankViewTabs[3]:GetScript("OnMouseUp")(ns.BankViewTabs[3])
+ns.BankViewTabs[4]:GetScript("OnMouseUp")(ns.BankViewTabs[4])
 shown = 0
 for i = 1, 88 do if b[i]:IsShown() then shown = shown + 1 end end
 check(shown == 24 and b[3]._count == 4, "24 slots, Linen Cloth x4: " .. shown)

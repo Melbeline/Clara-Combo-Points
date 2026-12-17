@@ -129,7 +129,7 @@ for j = 1, #bags do if bags[j]:IsShown() then n = n + 1; if bags[j].DisabledOver
 check(n == 8 and locked == 8, "8 bag slots, all locked: " .. n .. ", " .. locked)
 local tabs = 0
 for _, t in ipairs(ns.BankViewTabs) do if t:IsShown() then tabs = tabs + 1 end end
-check(tabs == 1, "one page tab: " .. tabs)
+check(tabs == 2, "one page tab, and its Bags: " .. tabs)
 check(Near(f:GetHeight(), 460), "460 high")
 check(ns.BankViewSeen:GetText() == ns.L.BV_NEVER, "said never seen")
 check(Title(f) == ns.L.BV_TITLE:format("Lia Moon"), "its title: her name: " .. tostring(Title(f)))
