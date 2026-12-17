@@ -97,6 +97,9 @@ local function EachTab(fn, a)
     if not frame then return false end
     fn(frame.ProfessionsOverviewTab, a)
     for _, tab in ipairs(frame.rightProfessionTabs or EMPTY) do fn(tab, a) end
+    -- (Clara Combo Points: the saved professions' tab, under the others, dressed and shown as they are)
+    local saved = ClaraNS.SavedProfs and ClaraNS.SavedProfs.tab
+    if saved then fn(saved, a) end
     return true
 end
 

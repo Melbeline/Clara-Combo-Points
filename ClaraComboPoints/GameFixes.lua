@@ -1087,6 +1087,10 @@ function ns:MouseReport()
     local ok, line = pcall(ns.AggroHighlightReport, ns)
     out[#out + 1] = ok and line or ("ClassicAggroHighlight: " .. tostring(line))
   end
+  if ns.SavedProfs and ns.SavedProfs.Report then
+    local ok, line = pcall(ns.SavedProfs.Report)
+    out[#out + 1] = ok and line or ("saved professions: " .. tostring(line))
+  end
   -- the unit tooltip showing: its owner, the unit the tooltip gives, the owner's (Leatrix's colors read either)
   if GameTooltip and GameTooltip:IsShown() then
     local okU, name, unit, guid = pcall(GameTooltip.GetUnit, GameTooltip)
