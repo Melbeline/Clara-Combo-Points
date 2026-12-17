@@ -182,13 +182,20 @@ starter:SetScript("OnEvent", function(self, event, name)
   end
 end)
 
--- the its theme's page: the box, and DynamicCam's own window
+-- its theme's page: the box, and its options: its page among Clara's (Interface > DynamicCam), its own window only
+-- when that page is not there (the standalone's, made before Clara's pages)
 ns:SetQolSwitches("dynamiccam", {
   { label = "DC_SW_ON", get = function() return ns:CameraOn() end, set = function(on) ns:SetCameraOn(on) end },
 })
 ns:SetQolOpener("dynamiccam", function()
   local cam = Cam()
-  if cam and cam.OpenMenu then cam:OpenMenu() end
+  local id = cam and cam.Options and cam.Options.menuID
+  local category = id and Settings and Settings.GetCategory and Settings.GetCategory(id)
+  if category then
+    ns:OpenSettingsTo(category)
+  elseif cam and cam.OpenMenu then
+    cam:OpenMenu()
+  end
 end)
 
 -- The max camera distance changed outside DynamicCam (the game's options, another addon): its

@@ -11,7 +11,7 @@ local L = ns.L
 
 -- The modules, in the order they are listed. standalone: the addon it comes from (the built-in one runs
 -- instead of it, from the next reload: it is turned off for the character); theme: the page it is on
--- (combat, interface, quests, economy); keep: its own addon is never turned off (newer than the built-in one:
+-- (combat, chat, interface, quests, economy); keep: its own addon is never turned off (newer than the built-in one:
 -- while it is enabled, it runs and the built-in one steps aside).
 ns.QOL_MODULES = {
   { key = "buyemall", name = "BuyEmAll", standalone = "BuyEmAllClassic", theme = "economy" },
@@ -35,15 +35,15 @@ ns.QOL_MODULES = {
   { key = "tooltipanchor", name = "Tooltip Anchor", theme = "interface" }, -- (Clara's own)
   { key = "barscale", name = "Bar scale", theme = "interface" }, -- (Clara's own: the bars, micro menu and bags at once)
   { key = "xptext", name = "XP bar text", theme = "interface" }, -- (Clara's own: the game's XP bar text, the pet's beside it)
-  { key = "whocooldown", name = "/who cooldown", theme = "interface" }, -- (Clara's own: the time left before the next /who)
-  { key = "chatsearch", name = "Chat search", theme = "interface" }, -- (Clara's own: the chat searched, the words found marked)
-  { key = "savedchat", name = "Saved messages", theme = "interface" }, -- (Clara's own: chat lines kept for good)
+  { key = "whocooldown", name = "/who cooldown", theme = "chat" }, -- (Clara's own: the time left before the next /who)
+  { key = "chatsearch", name = "Chat search", theme = "chat" }, -- (Clara's own: the chat searched, the words found marked)
+  { key = "savedchat", name = "Saved messages", theme = "chat" }, -- (Clara's own: chat lines kept for good)
   { key = "savedprofs", name = "Saved professions", theme = "economy" }, -- (Clara's own: other players' recipes kept, a tab of the professions window)
   { key = "idtip", name = "idTip", standalone = "idTip", theme = "interface" },
   { key = "petfeed", name = "Pet feeding", theme = "combat" }, -- (Clara's own: a hunter's Feed Pet time left on the pet frame)
-  { key = "reportmute", name = "Permanent Report Mute", theme = "interface" }, -- (Clara's own: a reported player muted for good)
-  { key = "chatlook", name = "Chat look", theme = "interface" }, -- (Clara's own: the race's head and the level by the names, a line copied)
-  { key = "chatfilter", name = "Chat blacklist", theme = "interface" }, -- (Clara's own: the lines with a word of its list hidden)
+  { key = "reportmute", name = "Permanent Report Mute", theme = "chat" }, -- (Clara's own: a reported player muted for good)
+  { key = "chatlook", name = "Chat look", theme = "chat" }, -- (Clara's own: the race's head and the level by the names, a line copied)
+  { key = "chatfilter", name = "Chat blacklist", theme = "chat" }, -- (Clara's own: the lines with a word of its list hidden)
   -- (Clara's own, as TipTac shows them; TipTac enabled: it shows its own, this one steps aside, TipTac never turned off)
   { key = "tooltiptarget", name = "Tooltip target", standalone = "TipTac", title = "TipTac", keep = true, theme = "interface" },
   -- (Melbeline's WaterShieldTracker: Water Shield's charges on its icon, for shamans)
@@ -259,7 +259,7 @@ function ns:SetQolSwitches(key, list) self.qolSwitches[key] = list end
 -- theme: each module of the theme, where it stands, its box (on or off from the next reload), what
 -- it does, its main switches and a button to its own pages, which are under the theme's page.
 ---------------------------------------------------------------------------
-local THEMES = { "combat", "interface", "quests", "economy" }
+local THEMES = { "combat", "chat", "interface", "quests", "economy" }
 ns.qolThemes, ns.qolThemePages = {}, {}
 local refreshers = {}
 
@@ -416,6 +416,41 @@ local function BuildTheme(page, theme)
   page.Lay = Lay
 end
 
+---------------------------------------------------------------------------
+-- Each theme's settings, first under its page: pages with the game's own controls (its check boxes, sliders,
+-- dropdowns, as on the game's pages), each on one subject, Clara's settings of that subject and Leatrix Plus's
+-- (Modules/LeatrixPlus/SettingsPages.lua) together; the System page under Clara itself, after the themes. No page
+-- opens another window of options: everything is here. leatrix: only while Leatrix Plus runs (only its settings
+-- there); canvas: a page of Clara's own frame (its name in ns: made by SettingsPage.lua).
+---------------------------------------------------------------------------
+local THEME_PAGES = {
+  combat = { { id = "combat.frames", name = "TP_COMBAT_FRAMES" } },
+  chat = { { id = "chat.window", name = "TP_CHAT_WINDOW" }, { id = "chat.social", name = "TP_CHAT_SOCIAL" } },
+  interface = { { id = "interface.general", name = "TP_INTERFACE_GENERAL" },
+    { id = "interface.minimap", name = "TP_INTERFACE_MINIMAP", leatrix = true },
+    { id = "interface.text", name = "TP_INTERFACE_TEXT", leatrix = true } },
+  quests = { { id = "quests.auto", name = "TP_QUESTS_AUTO" } },
+  economy = { { id = "economy.items", name = "TP_ECONOMY_ITEMS" },
+    { id = "economy.profcd", name = "TP_ECONOMY_PROFCD", canvas = "ProfCDPage" } },
+}
+ns.themePages = {} -- id -> { category, layout } (a canvas: { category, frame })
+
+local function MakeThemePage(parent, spec)
+  if spec.leatrix and not ns:QolRuns("leatrix") then return end
+  if not (parent and Settings) then return end
+  local name = L[spec.name] or spec.name
+  if spec.canvas then
+    local frame = ns[spec.canvas]
+    if not (frame and Settings.RegisterCanvasLayoutSubcategory) then return end
+    local ok, category = pcall(Settings.RegisterCanvasLayoutSubcategory, parent, frame, name)
+    if ok and category then ns.themePages[spec.id] = { category = category, frame = frame } end
+    return
+  end
+  if not Settings.RegisterVerticalLayoutSubcategory then return end
+  local ok, category, layout = pcall(Settings.RegisterVerticalLayoutSubcategory, parent, name)
+  if ok and category then ns.themePages[spec.id] = { category = category, layout = layout } end
+end
+
 for _, theme in ipairs(THEMES) do
   local page = CreateFrame("Frame")
   page:Hide()
@@ -429,8 +464,98 @@ for _, theme in ipairs(THEMES) do
   if ns.settingsCategory and Settings and Settings.RegisterCanvasLayoutSubcategory then
     local ok, category = pcall(Settings.RegisterCanvasLayoutSubcategory, ns.settingsCategory, page,
       L["QOL_THEME_" .. theme:upper()])
-    if ok and category then ns.qolThemes[theme] = category end
+    if ok and category then
+      ns.qolThemes[theme] = category
+      for _, spec in ipairs(THEME_PAGES[theme] or {}) do MakeThemePage(category, spec) end
+    end
   end
+end
+-- System: one page, under Clara (no module of its own)
+if ns.settingsCategory and Settings and Settings.RegisterVerticalLayoutSubcategory then
+  local ok, category, layout = pcall(Settings.RegisterVerticalLayoutSubcategory, ns.settingsCategory, L.QOL_THEME_SYSTEM)
+  if ok and category then ns.themePages["system"] = { category = category, layout = layout } end
+end
+
+-- The subject pages' boxes and sliders of Clara's: told again when a value changes elsewhere (ns:RefreshSettingsPage:
+-- the fishing mode from the professions window, Shift+Space given back after the player bound the key...), so a page
+-- open at that moment shows it
+ns.themeSettings = {}
+function ns:RefreshThemeSettings()
+  for _, setting in ipairs(self.themeSettings) do
+    if setting.NotifyUpdate then pcall(setting.NotifyUpdate, setting) end
+  end
+end
+
+function ns:ThemePage(id)
+  local p = self.themePages[id]
+  if p then return p.category, p.layout end
+end
+
+local function Shown(init, shown)
+  if not (init and shown) then return end
+  if init.AddShownPredicate then
+    init:AddShownPredicate(function() return shown() and true or false end)
+  elseif init.AddModifyPredicate then
+    init:AddModifyPredicate(function() return shown() and true or false end)
+  end
+end
+
+-- A section's title on a page (shown: only while it says so)
+function ns:ThemeHeader(id, text, shown)
+  local _, layout = self:ThemePage(id)
+  if layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
+    local init = CreateSettingsListSectionHeaderInitializer(text)
+    if shown and init and init.AddShownPredicate then Shown(init, shown) end
+    layout:AddInitializer(init)
+    return init
+  end
+end
+
+-- A button on a page (its row's name, the button's text)
+function ns:ThemeButton(id, name, text, onClick, tooltip)
+  local _, layout = self:ThemePage(id)
+  if layout and layout.AddInitializer and CreateSettingsButtonInitializer then
+    local init = CreateSettingsButtonInitializer(name or "", text, onClick, tooltip, true)
+    layout:AddInitializer(init)
+    return init
+  end
+end
+
+-- A box of Clara's on a page: { key = its text's key (its name: key .. "_NAME"; the text itself in its tooltip),
+-- get = function(ns), set = function(ns, on), shown = function (shown only while it says so), var = its setting's name,
+-- default = its feature's default (true or false; "current": whatever it is, the game's Defaults button leaving it) }
+function ns:ThemeBox(id, spec)
+  local category = self:ThemePage(id)
+  if not (category and Settings.RegisterProxySetting and Settings.CreateCheckbox) then return end
+  local VarType = Settings.VarType or {}
+  local function Get() return ns.sv and spec.get(ns) and true or false end
+  local setting = Settings.RegisterProxySetting(category, "Clara_" .. (spec.var or spec.key), VarType.Boolean or "boolean",
+    L[spec.key .. "_NAME"] or L[spec.key] or spec.key, spec.default ~= false,
+    Get,
+    function(on) if ns.sv then spec.set(ns, on and true or false) end end)
+  if spec.default == "current" and setting then setting.GetDefaultValue = function() return Get() end end
+  if setting then ns.themeSettings[#ns.themeSettings + 1] = setting end
+  local init = Settings.CreateCheckbox(category, setting, L[spec.key .. "_NAME"] and L[spec.key] or nil)
+  Shown(init, spec.shown)
+  return init, setting
+end
+
+-- A slider of Clara's: { key, get, set, min, max, step, format = function(value) -> its text, shown, var }
+function ns:ThemeSlider(id, spec)
+  local category = self:ThemePage(id)
+  if not (category and Settings.RegisterProxySetting and Settings.CreateSlider and Settings.CreateSliderOptions) then return end
+  local VarType = Settings.VarType or {}
+  local setting = Settings.RegisterProxySetting(category, "Clara_" .. (spec.var or spec.key), VarType.Number or "number",
+    L[spec.key .. "_NAME"] or L[spec.key] or spec.key, spec.default or spec.min,
+    function() return ns.sv and spec.get(ns) or spec.min end,
+    function(v) if ns.sv then spec.set(ns, v) end end)
+  if setting then ns.themeSettings[#ns.themeSettings + 1] = setting end
+  local options = Settings.CreateSliderOptions(spec.min, spec.max, spec.step or 1)
+  local label = MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label
+  if spec.format and options.SetLabelFormatter and label and label.Right then options:SetLabelFormatter(label.Right, spec.format) end
+  local init = Settings.CreateSlider(category, setting, options, L[spec.key .. "_NAME"] and L[spec.key] or nil)
+  Shown(init, spec.shown)
+  return init, setting
 end
 
 -- The page a module's own pages go under: its theme's (else Clara Combo Points' own)

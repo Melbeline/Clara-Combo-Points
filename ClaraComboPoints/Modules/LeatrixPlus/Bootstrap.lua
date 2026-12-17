@@ -34,9 +34,8 @@ elseif ns:QolState("leatrix") == "standalone" then
   end)
 end
 
--- Its options: the built-in copy's panel, or the standalone's
--- Its options: its pages in the game's options (SettingsPages.lua; its window one click from there, or /ltp), else
--- its window, else the standalone's
+-- Its options: on Clara's pages by subject (SettingsPages.lua: Interface > General first; /ltp opens them too), else
+-- its window (no pages made), else the standalone's
 ns:SetQolOpener("leatrix", function()
   if ns.LeatrixPlus and ns.LeatrixPlus.settingsCategory then
     ns:OpenSettingsTo(ns.LeatrixPlus.settingsCategory)
