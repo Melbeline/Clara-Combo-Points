@@ -337,6 +337,7 @@ end
 if Pr then
   -- an auction house price, by realm and Auctionator's item key: live only (a whole scan comes by the files)
   K.v = { buckets = 16, live = true, heavy = true, every = 20, -- (heavy: not even in an update asked for, a whole scan)
+    wait = function() return Pr.ahOpen == true end, -- (sent once the scan is over: the auction house closed)
     keys = function(d, out) for key in pairs(d.prices.items) do out[key] = true end end,
     stamp = function(d, key) local r = d.prices.items[key]; return r and r.t or 0 end,
     get = function(d, key) local r = d.prices.items[key]; return r and { m = r.m, d = r.d, a = r.a } or nil end,
@@ -609,6 +610,33 @@ end
 
 local msgCount = 0
 local Peers -- (below)
+
+-- Compressed (LibDeflate, zlib license, in Clara's Libs): "~", the signature, then the message deflated and made safe
+-- for the addon channel; a half to a third of the base64 form. Only for the characters whose Clara reads it (its hello
+-- said so: z): an older Clara drops it (not base64) and gets the base64 form as before
+local Deflate = LibStub and LibStub("LibDeflate", true)
+local ZIP = "~"
+S.zip = {}     -- character -> true: its Clara reads the compressed form (its last hello said so)
+S.zipName = {} -- the same, by the lower-case name whispered to
+function S.CanZip(to)
+  if not Deflate then return false end
+  if to then return S.zipName[tostring(to):lower()] == true end
+  -- (the hidden channel and the characters whispered with it: each one heard online must read it, and each one
+  -- whispered; one not heard yet gets the base64 form until its hello comes; no one heard: the base64 form)
+  local any = false
+  for key, at in pairs(S.seen or {}) do
+    if type(at) == "number" and GetTime() - at < (S.PRESENT or 150) then
+      if not S.zip[key] then return false end
+      any = true
+    end
+  end
+  for _, peer in ipairs(Peers and Peers() or {}) do
+    if not S.zipName[tostring(peer):lower()] then return false end
+    any = true
+  end
+  return any
+end
+S.sent = { zipped = 0, plain = 0, bytes = 0 } -- (this session: /cl sync)
 -- A message, signed with the key and cut in parts; to: a character (whispered), or everyone (the hidden channel:
 -- never the group, whose addons could read it, and whispered to the player's characters online the channel does not
 -- reach: Peers, below); unsigned: the key itself, whispered
@@ -618,8 +646,20 @@ local function Send(msg, to, unsigned)
   -- not known yet being taken by it)
   Id.Stamp(msg)
   if not unsigned then msg.a = msg.a or (Gd and Gd.db and Gd.db.me) or nil end
-  local payload = ns.Encode64(ns.Serialize(msg))
-  local text = (unsigned and "------" or Hex(Hash(sdb.key .. payload))) .. payload
+  local text
+  local raw = ns.Serialize(msg)
+  -- (a hello always in the base64 form: any Clara reads it, an older one too, and learns this one is here)
+  local zipped = not unsigned and raw and msg.t ~= "H" and S.CanZip(to)
+  if zipped then
+    local ok, packed = pcall(function() return Deflate:EncodeForWoWAddonChannel(Deflate:CompressDeflate(raw)) end)
+    if ok and type(packed) == "string" then text = ZIP .. Hex(Hash(sdb.key .. packed)) .. packed else zipped = false end
+  end
+  if not text then
+    local payload = ns.Encode64(raw)
+    text = (unsigned and "------" or Hex(Hash(sdb.key .. payload))) .. payload
+  end
+  S.sent[zipped and "zipped" or "plain"] = S.sent[zipped and "zipped" or "plain"] + 1
+  S.sent.bytes = S.sent.bytes + #text
   msgCount = msgCount + 1
   local id = Random(2) .. (msgCount % 10)
   local parts = math.ceil(#text / PART)
@@ -813,12 +853,26 @@ end
 
 local function Hello(to)
   if not S.On() then return end
-  Send({ t = "H", d = S.Digests() }, to)
+  Send({ t = "H", d = S.Digests(), z = 1 }, to)
 end
 S.Hello = Hello
 
 -- f: 1, an update asked for (Update, below): everything compared, the recipes too, this one's own data read now, and
 -- a hello back whatever the time, so that the asker sends what it has newer; 2, that hello back (no other asked for)
+-- Two steps, with a Clara whose hello says z: for each bucket that differs, only its entries' times (L); the other
+-- asks for the ones it lacks or has older (W); only those come (B). Before, the whole bucket came for one line changed.
+-- An older Clara gets the whole buckets, as before.
+function S.Stamps(kind, b)
+  local d, k, list = Dbs(), K[kind], {}
+  for key in pairs(Keys(kind, d)) do
+    if Bucket(key, k.buckets) == b then
+      local rec = k.get(d, key)
+      list[#list + 1] = { key, k.stamp(d, key), Hash(rec and Canon(rec) or "-") }
+    end
+  end
+  return list
+end
+
 local function OnHello(sender, msg, chatType)
   local to = chatType == "WHISPER" and WhisperTo(sender) or nil -- (heard by whisper: answered the same way)
   local full = msg.f == 1 or msg.f == 2
@@ -829,18 +883,79 @@ local function OnHello(sender, msg, chatType)
     local other = type(theirs[kind]) == "table" and theirs[kind] or {}
     for b = 1, #digest do
       if digest[b] ~= other[b] and digest[b] ~= 0 then
-        Send({ t = "B", k = kind, b = b, e = S.BucketEntries(kind, b) }, to)
+        if msg.z then
+          Send({ t = "L", k = kind, b = b, s = S.Stamps(kind, b) }, to)
+        else
+          Send({ t = "B", k = kind, b = b, e = S.BucketEntries(kind, b) }, to)
+        end
       end
     end
   end
+  -- (a hello back, r: not answered by another; an update asked for, f 1: answered whatever the time, f 2)
   if msg.f == 1 then
     greeted[sender] = GetTime()
-    Send({ t = "H", d = S.Digests(true), f = 2 }, to)
-  elseif msg.f ~= 2 and (not greeted[sender] or GetTime() - greeted[sender] > HELLO_AGAIN) then
+    Send({ t = "H", d = S.Digests(true), f = 2, z = 1 }, to)
+  elseif msg.f ~= 2 and not msg.r and (not greeted[sender] or GetTime() - greeted[sender] > HELLO_AGAIN) then
     greeted[sender] = GetTime()
-    Hello(to)
+    if S.On() then Send({ t = "H", d = S.Digests(), z = 1, r = 1 }, to) end
   end
 end
+
+-- Its times for a bucket (L): asked for, the entries it has newer or this one lacks (W); a time equal with another
+-- content too (the two kept the same way, Apply). The same entry asked of the same character once in a while only
+-- (two hellos crossing: one answer)
+S.ASK_AGAIN = 20
+local asked = {} -- character .. kind .. key -> when asked
+local function OnStamps(sender, msg, chatType)
+  local k = K[msg.k]
+  if not k or type(msg.s) ~= "table" then return end
+  local to = chatType == "WHISPER" and WhisperTo(sender) or nil
+  local d, want, now = Dbs(), {}, GetTime()
+  for _, e in ipairs(msg.s) do
+    local key, at, hash = type(e) == "table" and e[1], type(e) == "table" and e[2], type(e) == "table" and e[3]
+    if key ~= nil and type(at) == "number" then
+      local mineAt, take = k.stamp(d, key), false
+      if at > mineAt then
+        take = true
+      elseif at == mineAt then
+        local rec = k.get(d, key)
+        take = Hash(rec and Canon(rec) or "-") ~= hash
+      end
+      local slot = tostring(sender) .. "|" .. msg.k .. "|" .. tostring(key)
+      if take and not (asked[slot] and now - asked[slot] < S.ASK_AGAIN) then
+        asked[slot] = now
+        want[#want + 1] = key
+      end
+    end
+  end
+  for first = 1, #want, CHUNK do
+    local part = {}
+    for i = first, math.min(first + CHUNK - 1, #want) do part[#part + 1] = want[i] end
+    Send({ t = "W", k = msg.k, q = part }, to) -- (q: w is the sender's name)
+  end
+end
+
+-- Entries asked for (W): sent, these only
+local function OnWanted(msg, chatType, sender)
+  local k = K[msg.k]
+  if not k or type(msg.q) ~= "table" then return end
+  local to = chatType == "WHISPER" and WhisperTo(sender) or nil
+  local d, list = Dbs(), {}
+  for _, key in ipairs(msg.q) do
+    if key ~= nil then list[#list + 1] = { key, k.stamp(d, key), k.get(d, key) or false } end
+  end
+  for first = 1, #list, CHUNK do
+    local part = {}
+    for i = first, math.min(first + CHUNK - 1, #list) do part[#part + 1] = list[i] end
+    Send({ t = "B", k = msg.k, e = part }, to)
+  end
+end
+
+-- (the entries asked for, forgotten after a while)
+C_Timer.NewTicker(60, function()
+  local now = GetTime()
+  for slot, at in pairs(asked) do if now - at > S.ASK_AGAIN then asked[slot] = nil end end
+end)
 
 local function OnEntries(list, kind)
   local any = false
@@ -851,10 +966,23 @@ local function OnEntries(list, kind)
 end
 
 -- A change here: out at once (a character's stock at most every half minute)
-local pending, timers = {}, {}
-local function Flush(kind)
+local pending, timers, waiting = {}, {}, {}
+S.WAIT_AT_MOST = 600
+local function Flush(kind, now)
   timers[kind] = nil
   local d, k, list = Dbs(), K[kind], {}
+  -- (a kind that waits: the prices, while the auction house is open, a scan going on; ten minutes at most)
+  if not now and k.wait and k.wait() then
+    local w = waiting[kind] or { at = GetTime(), n = 0 }
+    waiting[kind] = w
+    w.n = w.n + 1
+    if GetTime() - w.at < S.WAIT_AT_MOST and w.n * (k.every or 1) < S.WAIT_AT_MOST then
+      timers[kind] = true
+      C_Timer.After(k.every or 1, function() Flush(kind) end)
+      return
+    end
+  end
+  waiting[kind] = nil
   for key in pairs(pending[kind] or {}) do list[#list + 1] = { key, k.stamp(d, key), k.get(d, key) or false } end
   pending[kind] = nil
   if not S.On() then return end
@@ -882,8 +1010,21 @@ S.Touched = Touched
 local parts = {}   -- sender .. id -> { n, got, list }
 
 local function Handle(sender, chatType, text)
-  local tag, payload = text:sub(1, 6), text:sub(7)
-  local msg = ns.Deserialize(ns.Decode64(payload) or "")
+  local zipped = text:sub(1, 1) == ZIP
+  local tag, payload, msg
+  if zipped then
+    -- (compressed: read only once signed with the key, nothing undone for anyone else)
+    tag, payload = text:sub(2, 7), text:sub(8)
+    if not (Deflate and myKey) or tag ~= Hex(Hash(myKey .. payload)) then return end
+    local ok, raw = pcall(function()
+      local packed = Deflate:DecodeForWoWAddonChannel(payload)
+      return packed and Deflate:DecompressDeflate(packed)
+    end)
+    msg = ok and type(raw) == "string" and ns.Deserialize(raw) or nil
+  else
+    tag, payload = text:sub(1, 6), text:sub(7)
+    msg = ns.Deserialize(ns.Decode64(payload) or "")
+  end
   if type(msg) ~= "table" then return end
   -- Who sends it: its whole name and GUID, as the message says them and as they fit the game's sender (Identity.lua);
   -- a message that does not say them (an older Clara's), or says another's: nothing taken from it
@@ -919,10 +1060,21 @@ local function Handle(sender, chatType, text)
   S.seen[key] = GetTime()
   S.heardOn[key] = chatType
   if not was or GetTime() - was > S.PRESENT then S.Presence(key, true) end
+  -- (its Clara reads the compressed form: its hello says so each time; an older one's does not)
+  if msg.t == "H" or zipped then
+    local reads = (msg.z or zipped) and true or nil
+    S.zip[key] = reads
+    local whole = WhisperTo(key)
+    if whole then S.zipName[whole:lower()] = reads end
+  end
   if msg.t == "H" then
     OnHello(key, msg, chatType)
   elseif msg.t == "B" and K[msg.k] then
     OnEntries(msg.e, msg.k)
+  elseif msg.t == "L" then
+    OnStamps(key, msg, chatType)
+  elseif msg.t == "W" then
+    OnWanted(msg, chatType, key)
   end
 end
 
@@ -1260,6 +1412,13 @@ function S.SetOn(on)
   end
 end
 
+-- (the characters heard reading the compressed form)
+local function ZipPeers()
+  local n = 0
+  for _ in pairs(S.zip) do n = n + 1 end
+  return n
+end
+
 -- Where it stands, for its options and /cl sync
 function S.Status()
   local online = 0
@@ -1271,7 +1430,7 @@ function S.Status()
   for _ in pairs(Friends().list) do friends = friends + 1 end
   return { on = S.On(), channel = channelId ~= nil, online = online, trusted = trusted, key = myKey and Hex(Hash(myKey)),
     peers = #Peers(), extras = #OwnElsewhere(), friends = friends, friendsAdded = S.friendsCame.added,
-    friendsRemoved = S.friendsCame.removed }
+    friendsRemoved = S.friendsCame.removed, sent = S.sent, zipPeers = ZipPeers() }
 end
 
 local peerGreeted = {} -- character -> when greeted last by whisper
@@ -1280,7 +1439,7 @@ local peerGreeted = {} -- character -> when greeted last by whisper
 function S.Fresh()
   if Gd and Gd.Record then pcall(Gd.Record) end
   if C and C.ScanBags then pcall(C.ScanBags) end
-  for kind in pairs(pending) do Flush(kind) end
+  for kind in pairs(pending) do Flush(kind, true) end
 end
 
 -- An update asked for (the gold window's button): the player's characters online on their other accounts asked
@@ -1297,7 +1456,7 @@ function S.Update(done)
   if AF and AF.AskExtras then AF.AskExtras() end
   S.asked = { at = GetTime(), heard = {} }
   local sent, asked = {}, { names = {}, channel = channelId ~= nil }
-  Send({ t = "H", d = S.Digests(true), f = 1 })
+  Send({ t = "H", d = S.Digests(true), f = 1, z = 1 })
   for _, peer in ipairs(Peers()) do
     sent[peer] = true; peerGreeted[peer] = GetTime()
     asked.names[#asked.names + 1] = peer
@@ -1308,7 +1467,7 @@ function S.Update(done)
         sent[peer] = true
         peerGreeted[peer] = GetTime()
         asked.names[#asked.names + 1] = peer
-        Send({ t = "H", d = S.Digests(true), f = 1 }, peer)
+        Send({ t = "H", d = S.Digests(true), f = 1, z = 1 }, peer)
       end
     end
   end)

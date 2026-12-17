@@ -1,4 +1,6 @@
--- Clara Combo Points - /cl perf [seconds]: which addon makes the game halt. For the time asked (20 seconds by default,
+-- Clara Combo Points - /cl perf [seconds]: which addon makes the game halt. First, right away, since the login: Clara's
+-- average time a frame, over the last 60 frames, its worst frame and its rank among the addons; all the addons and the
+-- whole game; the costliest addons (the game's own count). Then: For the time asked (20 seconds by default,
 -- 5 to 120), every frame, each loaded addon's own time in that frame as the game's addon profiler measures it
 -- (C_AddOnProfiler, LastTime: the milliseconds the addon's code took in the last frame), and all of them together.
 -- Then in the chat: the worst frames (when, how long the addons took in all, the three that took the most), and each
@@ -293,6 +295,30 @@ loadEvents:SetScript("OnEvent", function(self, event, a1, a2)
   end
 end)
 
+-- Right away, before the watch: since the login, the game's profiler's own count (its average a frame, over the last 60
+-- frames, its worst frame, its frames over 5 ms): Clara's and its rank among the addons, all of them together and the
+-- whole game, and the costliest addons
+local function Since()
+  local P = C_AddOnProfiler
+  local avg, recent, peak, over5 = Met("SessionAverageTime", 0), Met("RecentAverageTime", 1), Met("PeakTime", 4), Met("CountTimeOver5Ms", 6)
+  local list, rank = {}, nil
+  for _, name in ipairs(Loaded()) do
+    local a = Metric(name, avg)
+    if a > 0 then list[#list + 1] = { name = name, avg = a } end
+  end
+  table.sort(list, function(a, b) return a.avg > b.avg end)
+  for i, x in ipairs(list) do if x.name == ADDON then rank = i end end
+  Say(L.PERF_SINCE:format(Metric(ADDON, avg), Metric(ADDON, recent), Metric(ADDON, peak), Metric(ADDON, over5),
+    rank or (#list + 1), math.max(#list, rank or (#list + 1))))
+  local okAll, all = pcall(P.GetOverallMetric, avg)
+  local okGame, game = pcall(P.GetApplicationMetric, avg)
+  if okAll and type(all) == "number" and okGame and type(game) == "number" then Say(L.PERF_SINCE_ALL:format(all, game)) end
+  local parts = {}
+  for i = 1, math.min(5, #list) do parts[i] = ("%s %.2f ms"):format(list[i].name, list[i].avg) end
+  if #parts > 0 then Say(L.PERF_SINCE_TOP:format(table.concat(parts, ", "))) end
+end
+ns.PerfSince = Since -- (for the tests)
+
 -- /cl perf [seconds] · /cl perf chargement
 function ns.PerfWatch(seconds)
   if type(seconds) == "string" then
@@ -310,6 +336,7 @@ function ns.PerfWatch(seconds)
   if watching then Say(L.PERF_BUSY) return end
   if not Available() then Say(L.PERF_NONE) return end
   seconds = math.max(MIN, math.min(MAX, math.floor(tonumber(seconds) or DEFAULT)))
+  pcall(Since)
   watching = { started = GetTime(), seconds = seconds, names = Loaded(), peak = {}, slow = {}, worst = {}, frames = 0 }
   Say(L.PERF_START:format(seconds))
   frame:Show()

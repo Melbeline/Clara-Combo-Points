@@ -2660,6 +2660,7 @@ SlashCmdList.CLARACOMBOPOINTS = function(msg)
     if L.SYNC_PEERS and s.peers then Print(L.SYNC_PEERS:format(s.peers)) end
     if L.SYNC_EXTRAS and s.extras then Print(L.SYNC_EXTRAS:format(s.extras)) end
     if L.SYNC_FRIENDS and s.friends then Print(L.SYNC_FRIENDS:format(s.friends, s.friendsAdded or 0, s.friendsRemoved or 0)) end
+    if L.SYNC_SENT and s.sent then Print(L.SYNC_SENT:format(s.sent.zipped, s.sent.plain, s.sent.bytes / 1024, s.zipPeers or 0)) end
   elseif (cmd == "quetes" or cmd == "quêtes" or cmd == "quests" or cmd == "quest") and ns.GroupQuests then
     ns.GroupQuests.Report()
   elseif cmd == "help" then
