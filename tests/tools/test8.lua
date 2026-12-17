@@ -92,7 +92,9 @@ M.Fire("UPDATE_SHAPESHIFT_FORM"); M.Fire("UNIT_DISPLAYPOWER", "player")
 check(M.auraLookups <= 1, "bear: icons not read in the event itself (only Frenzied Regeneration: " .. M.auraLookups .. ")")
 local before = M.auraLookups
 M.Frame(0.016)
-check(M.auraLookups - before == 3 * 20, "one icon pass on the next frame (" .. (M.auraLookups - before) .. " lookups for 20 missing icons)")
+-- (where a portrait power bar is there, ClassicUI's in the mock, the portrait's rage mark reads Frenzied Regeneration once: PortraitRage.lua)
+local portrait = (nd.ClassicUIPowerBar and nd.ClassicUIPowerBar(PlayerFrame)) and 1 or 0
+check(M.auraLookups - before == 3 * 20 + portrait, "one icon pass on the next frame (" .. (M.auraLookups - before) .. " lookups for 20 missing icons, the portrait mark " .. portrait .. ")")
 check(M.reveal(nd.powerBar._value) == 30, "bear: rage shown")
 
 out("== bear form: icon rows come down onto the rage bar without combo points")

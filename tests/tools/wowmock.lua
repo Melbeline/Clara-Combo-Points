@@ -148,8 +148,22 @@ function UnitName(u) if u == "target" and S.target then return S.target.name or 
 function UnitIsUnit(a, b) return a == b end
 -- secure state drivers: M.stateDrivers[frame] = { state, value }
 M.stateDrivers = {}
-function RegisterStateDriver(frame, state, value) M.stateDrivers[frame] = { state, value } end
-function UnregisterStateDriver(frame, state) M.stateDrivers[frame] = nil end
+M.stateDriverList = setmetatable({}, { __mode = "k" })
+function RegisterStateDriver(frame, state, value)
+  M.stateDrivers[frame] = { state, value }
+  -- (every driver of a frame, by its state: M.stateDriverList[frame][state])
+  M.stateDriverList[frame] = M.stateDriverList[frame] or {}
+  M.stateDriverList[frame][state] = value
+end
+function UnregisterStateDriver(frame, state)
+  M.stateDrivers[frame] = nil
+  if M.stateDriverList[frame] then M.stateDriverList[frame][state] = nil end
+end
+-- the action slots: S.actions[slot] = { kind, id } ("spell", 9881); the main bar's page: S.actionPage (1 by default)
+function GetActionInfo(slot) local a = (S.actions or {})[slot] if a then return a[1], a[2], a[3] end end
+C_ActionBar = C_ActionBar or {}
+C_ActionBar.GetActionBarPage = function() return S.actionPage or 1 end
+GetActionBarPage = C_ActionBar.GetActionBarPage
 function SecureHandlerSetFrameRef(frame, name, ref) frame:SetAttribute("frameref-" .. name, ref) end
 -- chat: M.sent holds what was sent ({ text, chatType })
 M.sent = {}
@@ -866,6 +880,8 @@ function Region:GetPoint(i)
   local p = self._points and self._points[i or 1]
   if p then return p[1], p[2], p[3], p[4], p[5] end
 end
+-- (the number of its anchors, as the game's)
+function Region:GetNumPoints() return self._points and #self._points or 0 end
 function Region:SetAllPoints(rel)
   rel = rel or self._parent
   self._points = { { "TOPLEFT", rel, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", rel, "BOTTOMRIGHT", 0, 0 } }
@@ -915,6 +931,7 @@ function Texture:SetDrawLayer(layer, sub) self._layer = layer; self._sublayer = 
 function Texture:GetDrawLayer() return self._layer, self._sublayer or 0 end
 function Texture:SetGradient(orientation, a, b) self._gradient = { orientation, a, b } end
 function Texture:SetAtlas(a) self._atlas = a end
+function Texture:GetAtlas() return self._atlas end -- (the game's: the atlas set, or nil)
 -- colors as the game makes them (Blizzard_SharedXMLBase/Color.lua: ColorMixin, CreateColor; C_ColorUtil's text codes)
 ColorMixin = {}
 function CreateColor(r, g, b, a) local c = setmetatable({}, { __index = ColorMixin }); c:OnLoad(r, g, b, a); return c end
@@ -970,6 +987,7 @@ for _, class in ipairs({ "HUNTER", "WARLOCK", "PRIEST", "PALADIN", "MAGE", "ROGU
 end
 for _, c in pairs(RAID_CLASS_COLORS) do c.colorStr = c:GenerateHexColor() end
 function Texture:SetVertexColor(r, g, b, a) self._vc = { r, g, b, a or 1 } end
+function Texture:GetVertexColor() local c = self._vc if c then return c[1], c[2], c[3], c[4] end return 1, 1, 1, 1 end
 function Texture:SetDesaturated(v) self._desat = v and true or false end
 function Texture:GetTexture() return self._file end
 function Texture:AddMaskTexture(m) assert(m._mask, "not a mask"); self._masks = self._masks or {}; table.insert(self._masks, m) end
@@ -1341,6 +1359,11 @@ function Button:SetButtonState(state, locked) self._state = state end
 function Button:GetButtonState() if self._disabled then return "DISABLED" end return self._state or "NORMAL" end
 function Button:LockHighlight() self._locked = true end
 function Button:UnlockHighlight() self._locked = false end
+-- (the game's SetNormalAtlas and kin: the state's texture given that atlas)
+function Button:SetNormalAtlas(a) local t = self:GetNormalTexture(); t:SetAtlas(a); self._normalTex = t end
+function Button:SetPushedAtlas(a) local t = StateTexture(self, "_ptex", "ARTWORK"); t:SetAtlas(a); self._pushedTex = t end
+function Button:SetHighlightAtlas(a) local t = StateTexture(self, "_htex", "HIGHLIGHT"); t:SetAtlas(a); self._highlightTex = t end
+function Button:SetDisabledAtlas(a) local t = StateTexture(self, "_dtex", "ARTWORK"); t:SetAtlas(a); self._disabledTexture = t end
 local CheckButton = class("CheckButton", Button)
 function CheckButton:SetChecked(v) self._checked = v and true or false end
 function CheckButton:GetChecked() return self._checked or false end
@@ -1463,6 +1486,12 @@ function StatusBar:SetStatusBarTexture(f)
   self._bartex = f
   if not self._fill then
     self._fill = setmetatable({ _parent = self, _layer = "ARTWORK", _kind = "Texture", _fillOf = self }, instMT(Texture))
+  end
+  -- (a file or a file ID: the fill's texture, as the game's; an atlas name sets its atlas)
+  if type(f) == "number" or (type(f) == "string" and (f:find("\\", 1, true) or f:find("/", 1, true))) then
+    self._fill._file = f; self._fill._atlas = nil
+  elseif type(f) == "string" and f ~= "" then
+    self._fill._atlas = f
   end
 end
 function StatusBar:GetStatusBarTexture() return self._fill end
@@ -5394,7 +5423,7 @@ do
   for _, n in ipairs({ "strsplit", "strjoin", "strtrim", "strconcat", "SecureCmdOptionParse", "GetShapeshiftForm",
     "IsStealthed", "UnitExists", "UnitIsDead", "UnitIsGhost", "UnitPlayerOrPetInParty", "UnitPlayerOrPetInRaid",
     "IsAltKeyDown", "IsControlKeyDown", "IsShiftKeyDown", "IsModifierKeyDown", "IsModifiedClick", "GetMouseButtonClicked",
-    "IsMounted", "IsSwimming", "IsFlying", "IsIndoors", "IsOutdoors", "GetBindingKey" }) do
+    "IsMounted", "IsSwimming", "IsFlying", "IsIndoors", "IsOutdoors", "GetBindingKey", "GetActionBarPage" }) do
     SAFE[n] = function(...) return _G[n](...) end -- (as the mock has it when called)
   end
   -- (the drivers and unit watches: the game's functions, on the frame of the handle given)
