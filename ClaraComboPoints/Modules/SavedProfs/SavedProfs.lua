@@ -431,7 +431,7 @@ end
 
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_CLOSE",
-  "MODIFIER_STATE_CHANGED" }) do
+  "MODIFIER_STATE_CHANGED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT" }) do
   pcall(events.RegisterEvent, events, e)
 end
 
@@ -464,11 +464,9 @@ end
 -- The page, in the professions window
 ---------------------------------------------------------------------------
 local PAD = 10
-local ROW_H = 16
 local BAR_W = 10
-local LIST_W = 300
 
-local ui, state = {}, { line = nil, key = nil, query = "", first = 0, collapsed = {}, recipe = nil }
+local ui, state = {}, { line = nil, key = nil, query = "", first = 0, collapsed = {}, recipe = nil, onlyNew = nil }
 SP.ui, SP.state = ui, state
 
 local function Fold(s)
@@ -576,19 +574,52 @@ local function Selected()
 end
 SP.Selected = Selected
 
+-- Items and spells whose data the client has not loaded yet (their name read "#3858" before): asked for, the page
+-- drawn again as each comes (GET_ITEM_INFO_RECEIVED, ITEM_DATA_LOAD_RESULT, SPELL_DATA_LOAD_RESULT)
+local waitItem, waitSpell = {}, {}
+SP.waitItem, SP.waitSpell = waitItem, waitSpell
+local function WantItem(id)
+  if not id or waitItem[id] then return end
+  waitItem[id] = true
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+end
+local function WantSpell(id)
+  if not id or waitSpell[id] then return end
+  waitSpell[id] = true
+  if C_Spell and C_Spell.RequestLoadSpellData then pcall(C_Spell.RequestLoadSpellData, id) end
+end
+local function ItemName(id)
+  local name = id and C_Item and C_Item.GetItemNameByID and Str(Call(C_Item.GetItemNameByID, id)) or nil
+  if id and not name then WantItem(id) end
+  return name
+end
+SP.ItemName = ItemName
+
 -- A recipe's name, icon and link (the game's, asked again until they come)
 local function RecipeLook(id, item)
   local api = C_TradeSkillUI
   local r = api and Call(api.GetRecipeInfo, id)
   local name = type(r) == "table" and Str(r.name) or nil
   local icon = type(r) == "table" and r.icon or nil
-  if not name and item and C_Item and C_Item.GetItemNameByID then name = Call(C_Item.GetItemNameByID, item) end
+  if not name and C_Spell and C_Spell.GetSpellName then
+    name = Str(Call(C_Spell.GetSpellName, id))
+    if not name then WantSpell(id) end
+  end
+  if not name and item then name = ItemName(item) end
   if not icon and item and C_Item and C_Item.GetItemIconByID then icon = Call(C_Item.GetItemIconByID, item) end
-  if not name and C_Spell and C_Spell.GetSpellName then name = Call(C_Spell.GetSpellName, id) end
   return name or ("#" .. id), icon or 134400
 end
+SP.RecipeLook = RecipeLook
 
--- The rows: the categories (folded or not) and their recipes, filtered by the search
+-- A recipe's description, as the game's recipe sheet shows it (its spell's); "" while not loaded (asked for)
+local function Description(id)
+  local text = C_Spell and C_Spell.GetSpellDescription and Str(Call(C_Spell.GetSpellDescription, id)) or nil
+  if not text then WantSpell(id) end
+  return text or ""
+end
+
+-- The rows: the categories (folded or not) and their recipes, filtered by the search (and by the filter: only the
+-- recipes none of the player's characters knows)
 local function Rows(e)
   local rows = {}
   if not e then return rows end
@@ -597,7 +628,8 @@ local function Rows(e)
   local query = Fold(state.query or "")
   for id, x in pairs(e.list) do
     local name, icon = RecipeLook(id, x.item)
-    if query == "" or Fold(name):find(query, 1, true) then
+    local new = not e.own and not OwnKnows(id)
+    if (query == "" or Fold(name):find(query, 1, true)) and (not state.onlyNew or new) then
       local cname = cats[x.cat] or L.SPROF_OTHER
       local g = groups[cname]
       if not g then
@@ -605,7 +637,7 @@ local function Rows(e)
         groups[cname] = g
         order[#order + 1] = g
       end
-      g.list[#g.list + 1] = { id = id, item = x.item, name = name, icon = icon, new = not e.own and not OwnKnows(id) }
+      g.list[#g.list + 1] = { id = id, item = x.item, name = name, icon = icon, new = new }
     end
   end
   table.sort(order, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.name < b.name end)
@@ -622,92 +654,169 @@ SP.Rows = Rows
 
 local Refresh
 
-local function RecipeRow(i)
-  local row = CreateFrame("Button", nil, ui.list)
-  row:SetHeight(ROW_H)
-  row:SetPoint("TOPLEFT", ui.list, "TOPLEFT", 0, -(i - 1) * ROW_H)
-  row:SetPoint("RIGHT", ui.list, "RIGHT", 0, 0)
-  row.hl = row:CreateTexture(nil, "HIGHLIGHT")
-  row.hl:SetAllPoints()
-  row.hl:SetColorTexture(1, 1, 1, 0.08)
-  row.sel = row:CreateTexture(nil, "BACKGROUND")
-  row.sel:SetAllPoints()
-  row.sel:SetColorTexture(1, 0.82, 0, 0.15)
-  row.icon = row:CreateTexture(nil, "ARTWORK")
-  row.icon:SetSize(14, 14)
-  row.icon:SetPoint("LEFT", row, "LEFT", 14, 0)
-  row.star = row:CreateTexture(nil, "ARTWORK")
-  row.star:SetSize(12, 12)
-  row.star:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-  row.star:SetAtlas("auctionhouse-icon-favorite")
-  row.text = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  row.text:SetPoint("LEFT", row, "LEFT", 32, 0)
-  row.text:SetPoint("RIGHT", row.star, "LEFT", -2, 0)
-  row.text:SetJustifyH("LEFT")
-  row.text:SetWordWrap(false)
-  row:SetScript("OnClick", function(self)
-    local r = self.data
-    if not r then return end
-    if r.head then
-      state.collapsed[r.name] = not state.collapsed[r.name] or nil
-    else
-      state.recipe = r.id
-    end
-    Refresh()
-  end)
-  row:SetScript("OnEnter", function(self)
-    local r = self.data
-    if not (r and not r.head) then return end
-    if r.new then
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetText(r.name, 1, 1, 1)
-      GameTooltip:AddLine(L.SPROF_NEW_TIP, nil, nil, nil, true)
-      GameTooltip:Show()
-    end
-  end)
-  row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+---------------------------------------------------------------------------
+-- The profession's page, drawn as the game's crafting page (Blizzard_Professions: ProfessionsCraftingPageTemplate, its
+-- Camelot look): its rank bar at the top (the game's own), the recipe list at the left (ProfessionsRecipeListTemplate's
+-- look: its background, its search box and Filter, gold category headers that fold, the recipes in white, the one
+-- chosen and the one under the mouse lit as the game's), the recipe sheet at its right (SchematicFormCraftingTemplate's
+-- look: the profession's art, the recipe's round icon, its name and description, "Reagents:" and a slot for each, as the
+-- game's, the details under them); the crafter's menu and Back where the game has its Create buttons.
+---------------------------------------------------------------------------
+local HEAD_H, ROW_H2 = 25, 20
+
+-- The profession as the game's art names it (Enum.Profession): its rank bar's fill and its sheet's art
+local KITS = { [171] = "Alchemy", [164] = "Blacksmithing", [333] = "Enchanting", [202] = "Engineering", [165] = "Leatherworking",
+  [197] = "Tailoring", [185] = "Cooking", [129] = "FirstAid", [186] = "Mining", [182] = "Herbalism", [393] = "Skinning", [356] = "Fishing" }
+local function ProfInfo(e)
+  local kit = KITS[e.l]
+  return { profession = kit and Enum and Enum.Profession and Enum.Profession[kit] or nil, professionName = e.p or LineName(e.l),
+    skillLevel = tonumber(e.r) or 0, maxSkillLevel = tonumber(e.x) or 0, skillModifier = 0, professionID = e.l, parentProfessionID = e.l }
+end
+local function SheetArt(e)
+  if Professions and Professions.GetProfessionBackgroundAtlas then
+    local ok, atlas = pcall(Professions.GetProfessionBackgroundAtlas, ProfInfo(e))
+    if ok and type(atlas) == "string" then return atlas end
+  end
+  return "Professions-Recipe-Background"
+end
+
+-- A category's header, as the game's (ProfessionsRecipeListCategoryTemplate: the list header's look and behavior, its
+-- title gold, lit under the mouse; its fold button)
+local function HeaderRow(parent)
+  local ok, row = pcall(CreateFrame, "Button", nil, parent, "ListHeaderVisualTemplate, ListHeaderCodeTemplate")
+  if not ok or not row then
+    row = CreateFrame("Button", nil, parent)
+    row.ButtonText = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    row.ButtonText:SetPoint("LEFT", 8, 0)
+    row:SetFontString(row.ButtonText)
+  end
+  row:SetHeight(HEAD_H)
+  row.head = true
+  if row.SetTitleColor and NORMAL_FONT_COLOR then
+    pcall(row.SetTitleColor, row, false, NORMAL_FONT_COLOR)
+  elseif row.ButtonText and row.ButtonText.SetTextColor then
+    row.ButtonText:SetTextColor(1, 0.82, 0)
+  end
+  if row.CollapseButton then
+    row.CollapseButton:SetScript("OnClick", function() if row:GetScript("OnClick") then row:GetScript("OnClick")(row) end end)
+  end
   return row
 end
 
+local function RecipeRowNew(parent)
+  local row = CreateFrame("Button", nil, parent)
+  row:SetHeight(ROW_H2)
+  row.Label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight_NoShadow")
+  row.Label:SetPoint("LEFT", row, "LEFT", 21, 0)
+  row.Label:SetPoint("RIGHT", row, "RIGHT", -20, 0)
+  row.Label:SetJustifyH("LEFT")
+  row.Label:SetWordWrap(false)
+  row.SelectedOverlay = row:CreateTexture(nil, "OVERLAY", nil, 2)
+  row.SelectedOverlay:SetAtlas("Professions_Recipe_Active", true)
+  row.SelectedOverlay:SetPoint("CENTER", 0, -1)
+  row.SelectedOverlay:Hide()
+  row.HighlightOverlay = row:CreateTexture(nil, "HIGHLIGHT")
+  row.HighlightOverlay:SetAtlas("Professions_Recipe_Hover", true)
+  row.HighlightOverlay:SetPoint("CENTER", 0, -1)
+  row.HighlightOverlay:SetAlpha(0.5)
+  row.star = row:CreateTexture(nil, "OVERLAY")
+  row.star:SetSize(14, 13)
+  row.star:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+  row.star:SetAtlas("auctionhouse-icon-favorite")
+  return row
+end
+
+local function RowClicked(self)
+  local r = self.data
+  if not r then return end
+  if r.head then
+    state.collapsed[r.name] = not state.collapsed[r.name] or nil
+  else
+    state.recipe = r.id
+    if IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+      local link = C_Spell and C_Spell.GetSpellLink and Call(C_Spell.GetSpellLink, r.id)
+      if link then ChatEdit_InsertLink(link) end
+    end
+  end
+  Refresh()
+end
+local function RowEnter(self)
+  local r = self.data
+  if not (r and not r.head and r.new) then return end
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  GameTooltip:SetText(r.name, 1, 1, 1)
+  GameTooltip:AddLine(L.SPROF_NEW_TIP, nil, nil, nil, true)
+  GameTooltip:Show()
+end
+
+-- A pool of rows of each kind, laid from the top as far as the list goes (headers 25 high, recipes 20)
 local function ShowRows()
   local e = Selected()
   local rows = Rows(e)
-  ui.rows = ui.rows or {}
+  ui.heads, ui.recipes = ui.heads or {}, ui.recipes or {}
+  for _, r in ipairs(ui.heads) do r:Hide() r.data = nil end
+  for _, r in ipairs(ui.recipes) do r:Hide() r.data = nil end
   local h = ui.list:GetHeight() or 0
-  local shown = math.max(1, math.floor(h / ROW_H))
-  state.first = math.max(0, math.min(state.first, math.max(0, #rows - shown)))
-  for i = 1, shown do
-    local row = ui.rows[i] or RecipeRow(i)
-    ui.rows[i] = row
-    local r = rows[state.first + i]
-    row.data = r
-    if r then
-      if r.head then
-        row.icon:SetTexture(state.collapsed[r.name] and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-        row.icon:ClearAllPoints()
-        row.icon:SetPoint("LEFT", row, "LEFT", 0, 0)
-        row.text:SetPoint("LEFT", row, "LEFT", 18, 0)
-        row.text:SetFontObject("GameFontNormalSmall")
-        row.text:SetText(("%s (%d)"):format(r.name, r.count))
-        row.star:Hide()
-        row.sel:Hide()
-      else
-        row.icon:SetTexture(r.icon)
-        row.icon:ClearAllPoints()
-        row.icon:SetPoint("LEFT", row, "LEFT", 14, 0)
-        row.text:SetPoint("LEFT", row, "LEFT", 32, 0)
-        row.text:SetFontObject("GameFontHighlightSmall")
-        row.text:SetText(r.name)
-        row.star:SetShown(r.new and true or false)
-        row.sel:SetShown(state.recipe == r.id)
-      end
-      row:Show()
-    else
-      row:Hide()
+  if h <= 0 then h = 400 end
+  -- (the rows that fit from the first one shown)
+  local function Fits(first)
+    local used, n = 0, 0
+    for i = first + 1, #rows do
+      local rh = rows[i].head and HEAD_H or ROW_H2
+      if used + rh > h then break end
+      used, n = used + rh, n + 1
     end
+    return n
   end
-  for i = shown + 1, #ui.rows do ui.rows[i]:Hide() end
-  ui.bar:Set(state.first, #rows, shown)
+  local most = #rows
+  for first = 0, #rows do
+    if first + Fits(first) >= #rows then most = first break end
+  end
+  state.first = math.max(0, math.min(state.first, most))
+  local shown = Fits(state.first)
+  local y, nh, nr = 0, 0, 0
+  for i = state.first + 1, state.first + shown do
+    local r = rows[i]
+    local row
+    if r.head then
+      nh = nh + 1
+      row = ui.heads[nh] or HeaderRow(ui.list)
+      ui.heads[nh] = row
+      local title = ("%s (%d)"):format(r.name, r.count)
+      if row.SetHeaderText then pcall(row.SetHeaderText, row, title) else row:SetText(title) end
+      local folded = state.collapsed[r.name] and state.query == ""
+      if row.CollapseButton then
+        if row.CollapseButton.UpdateCollapsedState then
+          pcall(row.CollapseButton.UpdateCollapsedState, row.CollapseButton, folded)
+        elseif row.CollapseButton.Icon then
+          row.CollapseButton.Icon:SetAtlas(folded and "common-button-list-plus" or "common-button-list-minus", true)
+        end
+      end
+    else
+      nr = nr + 1
+      row = ui.recipes[nr] or RecipeRowNew(ui.list)
+      ui.recipes[nr] = row
+      row.Label:SetText(r.name)
+      row.SelectedOverlay:SetShown(state.recipe == r.id)
+      row.star:SetShown(r.new and true or false)
+    end
+    row.data = r
+    row:SetScript("OnClick", RowClicked)
+    if not r.head then -- (a header keeps the game's own: its title lit under the mouse)
+      row:SetScript("OnEnter", RowEnter)
+      row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", ui.list, "TOPLEFT", 0, -y)
+    row:SetPoint("RIGHT", ui.list, "RIGHT", 0, 0)
+    row:Show()
+    y = y + (r.head and HEAD_H or ROW_H2)
+  end
+  ui.rows = {} -- (the rows shown, in order, for the tests)
+  for _, row in ipairs(ui.heads) do if row:IsShown() then ui.rows[#ui.rows + 1] = row end end
+  for _, row in ipairs(ui.recipes) do if row:IsShown() then ui.rows[#ui.rows + 1] = row end end
+  table.sort(ui.rows, function(a, b) return (a:GetTop() or 0) > (b:GetTop() or 0) end)
+  ui.bar:Set(state.first, #rows, math.max(1, shown))
   ui.none:SetShown(e ~= nil and #rows == 0)
   ui.hint:SetShown(e == nil)
 end
@@ -732,13 +841,14 @@ local function Reagents(id)
   local r = db and db.recipes and db.recipes[id]
   if r and type(r.r) == "table" then
     local out = {}
-    for rid, need in pairs(r.r) do
-      if tonumber(rid) and tonumber(need) then out[#out + 1] = { tonumber(rid), tonumber(need) } end
+    for i = 1, #r.r - 1, 2 do
+      if tonumber(r.r[i]) and tonumber(r.r[i + 1]) then out[#out + 1] = { tonumber(r.r[i]), tonumber(r.r[i + 1]) } end
     end
-    if #out > 0 then return out, tonumber(r.q) end
+    if #out > 0 then return out, tonumber(r.m) end
   end
   return nil
 end
+SP.Reagents = Reagents
 
 local function InBags(item)
   if C_Item and C_Item.GetItemCount then return Call(C_Item.GetItemCount, item, false) or 0 end
@@ -746,43 +856,138 @@ local function InBags(item)
   return 0
 end
 
+-- One reagent slot, as the game's (ProfessionsReagentSlotBaseTemplate): its slot (Professions-Slot-bg and -Frame), the
+-- item's icon, "0/12 Greater Eternal Essence" at its right (greyed while the bags hold too few)
+local function ReagentSlot(parent)
+  local s = CreateFrame("Frame", nil, parent)
+  s:SetSize(180, 50)
+  local b = CreateFrame("Button", nil, s)
+  b:SetSize(39, 39)
+  b:SetPoint("LEFT")
+  b.SlotBackground = b:CreateTexture(nil, "BACKGROUND")
+  b.SlotBackground:SetAtlas("Professions-Slot-bg")
+  b.SlotBackground:SetAllPoints()
+  b.Icon = b:CreateTexture(nil, "ARTWORK")
+  b.Icon:SetPoint("TOPLEFT", 2, -2)
+  b.Icon:SetPoint("BOTTOMRIGHT", -2, 2)
+  b.IconBorder = b:CreateTexture(nil, "OVERLAY")
+  b.IconBorder:SetAtlas("Professions-Slot-Frame")
+  b.IconBorder:SetAllPoints()
+  b:SetScript("OnEnter", function(self)
+    if not self.item then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnClick", function(self)
+    if not self.item then return end
+    local _, link = C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(self.item)
+    if link and HandleModifiedItemClick then HandleModifiedItemClick(link) end
+  end)
+  s.Button = b
+  s.Name = s:CreateFontString(nil, "BORDER", "GameFontHighlight_NoShadow")
+  s.Name:SetSize(130, 36)
+  s.Name:SetPoint("LEFT", 46, 0)
+  s.Name:SetJustifyH("LEFT")
+  return s
+end
+
+local function DetailRow(d, i)
+  d.details = d.details or {}
+  local r = d.details[i]
+  if r then return r end
+  r = {}
+  r.label = d:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+  r.label:SetJustifyH("LEFT")
+  r.value = d:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  r.value:SetJustifyH("RIGHT")
+  r.value:SetWordWrap(true)
+  d.details[i] = r
+  return r
+end
+
 local function ShowDetail()
   local d = ui.detail
   local e = Selected()
+  if e then d.Background:SetAtlas(SheetArt(e), false) end
   local x = e and state.recipe and e.list[state.recipe]
+  for _, s in ipairs(d.slots or {}) do s:Hide() end
+  for _, r in ipairs(d.details or {}) do r.label:Hide() r.value:Hide() end
   if not x then
-    d.icon:Hide() d.name:SetText("") d.made:SetText("") d.lines:SetText("") d.known:SetText("")
+    d.OutputIcon:Hide() d.OutputText:SetText("") d.RequiredText:SetText("") d.Description:SetText("")
+    d.ReagentsLabel:Hide()
     d.empty:SetShown(e ~= nil)
-    d.iconButton.item = nil
+    d.OutputIcon.item = nil
     return
   end
   d.empty:Hide()
   local name, icon = RecipeLook(state.recipe, x.item)
-  d.icon:SetTexture(icon)
-  d.icon:Show()
-  d.iconButton.item = x.item
-  d.name:SetText(name)
   local reagents, q = Reagents(state.recipe)
-  d.made:SetText((q and q > 1) and L.SPROF_MAKES:format(q) or "")
-  local lines = {}
-  if reagents then
-    lines[#lines + 1] = L.SPROF_REAGENTS
-    for _, pair in ipairs(reagents) do
-      local rid, need = pair[1], pair[2]
-      local rname = (C_Item and C_Item.GetItemNameByID and Call(C_Item.GetItemNameByID, rid)) or ("#" .. rid)
-      local have = InBags(rid)
-      local color = have >= need and "|cffffffff" or "|cffff4040"
-      lines[#lines + 1] = ("%s%d/%d|r  %s"):format(color, have, need, rname)
-    end
-  else
-    lines[#lines + 1] = L.SPROF_NO_REAGENTS
+  local out = d.OutputIcon
+  out.item = x.item
+  local quality = x.item and C_Item and C_Item.GetItemQualityByID and Call(C_Item.GetItemQualityByID, x.item) or nil
+  -- (the game's own: its count and shadow, its icon, its quality ring)
+  local done = Professions and Professions.SetupOutputIconCommon and out.Count and out.CountShadow and out.Icon
+    and pcall(Professions.SetupOutputIconCommon, out, q or 1, q or 1, icon, x.item, quality)
+  if not done then
+    if SetItemButtonTexture then SetItemButtonTexture(out, icon) elseif out.icon then out.icon:SetTexture(icon) end
+    if out.Count then out.Count:SetText((q and q > 1) and q or "") end
+    if out.CountShadow then out.CountShadow:SetShown(q ~= nil and q > 1) end
+    if SetItemButtonQuality and x.item then pcall(SetItemButtonQuality, out, quality, x.item) end
   end
-  d.lines:SetText(table.concat(lines, "\n"))
+  out:Show()
+  d.OutputText:SetText(name)
+  -- (in the game's "Requires:" place: none of the player's characters knows it)
+  d.RequiredText:SetText((not e.own and not OwnKnows(state.recipe)) and ("|cffff2020" .. L.SPROF_KNOWN_BY_NONE .. "|r") or "")
+  d.Description:SetText(Description(state.recipe))
+  -- the reagents, two to a row, as the game's
+  d.ReagentsLabel:Show()
+  d.ReagentsLabel:SetText(reagents and L.SPROF_REAGENTS or L.SPROF_NO_REAGENTS)
+  d.slots = d.slots or {}
+  local n = 0
+  for i, pair in ipairs(reagents or {}) do
+    local rid, need = pair[1], pair[2]
+    local s = d.slots[i] or ReagentSlot(d)
+    d.slots[i] = s
+    local have = InBags(rid)
+    local rname = ItemName(rid) or ("#" .. rid)
+    local text = ("%d/%d %s"):format(have, need, rname)
+    s.Name:SetText(text)
+    if have >= need then s.Name:SetTextColor(1, 1, 1) else s.Name:SetTextColor(0.5, 0.5, 0.5) end
+    s.Button.item = rid
+    s.Button.Icon:SetTexture(C_Item and C_Item.GetItemIconByID and Call(C_Item.GetItemIconByID, rid) or 134400)
+    -- (its border in the item's quality color, as the game's: white items keep the slot's own)
+    local quality = C_Item and C_Item.GetItemQualityByID and Num(Call(C_Item.GetItemQualityByID, rid)) or nil
+    local color = quality and quality > 1 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+    if color then s.Button.IconBorder:SetVertexColor(color.r, color.g, color.b) else s.Button.IconBorder:SetVertexColor(1, 1, 1) end
+    s:ClearAllPoints()
+    local col, rowN = (i - 1) % 2, math.floor((i - 1) / 2)
+    s:SetPoint("TOPLEFT", d.ReagentsLabel, "BOTTOMLEFT", col * 185, -2 - rowN * 50)
+    s:Show()
+    n = i
+  end
+  -- the details, as the game's (gold label at the left, its value at the right)
+  local lines = {}
   local knowers = OwnKnowers(state.recipe)
-  if #knowers > 0 then
-    d.known:SetText(L.SPROF_KNOWN_BY:format(table.concat(knowers, ", ")))
-  else
-    d.known:SetText(L.SPROF_KNOWN_BY_NONE)
+  lines[#lines + 1] = { L.SPROF_KNOWN, #knowers > 0 and table.concat(knowers, ", ") or ("|cffff2020" .. L.SPROF_NONE_MINE .. "|r") }
+  lines[#lines + 1] = { L.SPROF_CRAFTER_LABEL, e.n }
+  if e.at and e.at > 0 and not e.virtual then lines[#lines + 1] = { L.SPROF_SAVED, date(L.SAVEDCHAT_DATE or "%d/%m/%Y %H:%M", e.at) } end
+  if e.virtual then lines[#lines + 1] = { L.SPROF_SOURCE, L.SPROF_FROM_RE } end
+  local rowsUsed = math.ceil(n / 2)
+  local top = d.ReagentsLabel
+  local yoff = -(8 + rowsUsed * 50)
+  for i, pair in ipairs(lines) do
+    local r = DetailRow(d, i)
+    r.label:ClearAllPoints()
+    r.label:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, yoff - (i - 1) * 16)
+    r.label:SetText(pair[1])
+    r.value:ClearAllPoints()
+    r.value:SetPoint("TOPRIGHT", d, "TOPLEFT", (d:GetWidth() or 360) - 27, 0)
+    r.value:SetPoint("TOP", r.label, "TOP", 0, 0)
+    r.value:SetPoint("LEFT", r.label, "RIGHT", 10, 0)
+    r.value:SetText(pair[2])
+    r.label:Show() r.value:Show()
   end
 end
 
@@ -792,14 +997,22 @@ local function ShowHeader()
   if ui.dropdown and ui.dropdown.GenerateMenu then pcall(ui.dropdown.GenerateMenu, ui.dropdown) end
   ui.delete:SetShown(e ~= nil and not e.virtual)
   if e then
-    local r, x = tonumber(e.r), tonumber(e.x)
-    ui.rank:SetValue((r and x and x > 0) and math.min(r / x, 1) or 0)
-    ui.rank.text:SetText(r and x and ("%s %d/%d"):format(e.p or LineName(e.l), r, x) or (e.p or LineName(e.l)))
+    local info = ProfInfo(e)
+    if ui.rank.Update then
+      -- (the game's own rank bar: its fill in the profession's colors; its expansions' menu left out)
+      local ok = pcall(ui.rank.Update, ui.rank, info)
+      if not ok and ui.rank.Rank and ui.rank.Rank.Text then
+        ui.rank.Rank.Text:SetText(("%s %d/%d"):format(info.professionName, info.skillLevel, info.maxSkillLevel))
+      end
+    else
+      local r, x = tonumber(e.r), tonumber(e.x)
+      ui.rank:SetValue((r and x and x > 0) and math.min(r / x, 1) or 0)
+      ui.rank.text:SetText(r and x and ("%s %d/%d"):format(info.professionName, r, x) or info.professionName)
+    end
+    if ui.rank.ExpansionDropdownButton then ui.rank.ExpansionDropdownButton:Hide() end
     ui.rank:Show()
-    ui.date:SetText(e.virtual and L.SPROF_FROM_RE or (e.at and e.at > 0 and L.SPROF_SAVED_AT:format(date(L.SAVEDCHAT_DATE or "%d/%m/%Y %H:%M", e.at))) or "")
   else
     ui.rank:Hide()
-    ui.date:SetText("")
   end
   ui.title2:SetText(LineName(state.line))
 end
@@ -854,24 +1067,29 @@ local function ShowOverview()
   for i = #lines + 1, #ui.cards do ui.cards[i]:Hide() end
 end
 
--- Side by side when wide, the detail under the list when narrow (ClassicUI's window)
+-- The game's crafting page's places (Blizzard_ProfessionsCrafting.xml, Camelot: from the window's top left; the page
+-- starts 2 right, 21 down): its rank bar at 110, -40; its recipe list at 5, -72, 304 wide, down to 5 from the bottom;
+-- the recipe sheet at its right, 2 apart. Narrow (ClassicUI's window): the sheet under the list.
+local RANK_X, RANK_Y = 108, -19
+local LIST_X, LIST_Y, LIST_W2 = 3, -51, 304
+local BOTTOM_ROW = 32 -- (the game's Create buttons' row: the crafter's menu and Back here)
 local function Layout()
   local page = ui.page
-  local w = page:GetWidth() or 700
+  local w = page:GetWidth() or 780
   ui.listBack:ClearAllPoints()
   ui.detail:ClearAllPoints()
   if w >= 560 then
-    ui.listBack:SetPoint("TOPLEFT", page, "TOPLEFT", PAD, -92)
-    ui.listBack:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", PAD, PAD)
-    ui.listBack:SetWidth(LIST_W)
-    ui.detail:SetPoint("TOPLEFT", ui.listBack, "TOPRIGHT", 8, 0)
-    ui.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -PAD, PAD)
+    ui.listBack:SetPoint("TOPLEFT", page, "TOPLEFT", LIST_X, LIST_Y)
+    ui.listBack:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", LIST_X, 3)
+    ui.listBack:SetWidth(LIST_W2)
+    ui.detail:SetPoint("TOPLEFT", ui.listBack, "TOPRIGHT", 2, 0)
+    ui.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -3, BOTTOM_ROW + 3)
   else
-    ui.listBack:SetPoint("TOPLEFT", page, "TOPLEFT", PAD, -92)
-    ui.listBack:SetPoint("RIGHT", page, "RIGHT", -PAD, 0)
-    ui.listBack:SetHeight(math.max(120, ((page:GetHeight() or 400) - 102) * 0.55))
-    ui.detail:SetPoint("TOPLEFT", ui.listBack, "BOTTOMLEFT", 0, -6)
-    ui.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -PAD, PAD)
+    ui.listBack:SetPoint("TOPLEFT", page, "TOPLEFT", LIST_X, LIST_Y)
+    ui.listBack:SetPoint("RIGHT", page, "RIGHT", -3, 0)
+    ui.listBack:SetHeight(math.max(140, ((page:GetHeight() or 400) - 90) * 0.5))
+    ui.detail:SetPoint("TOPLEFT", ui.listBack, "BOTTOMLEFT", 0, -2)
+    ui.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -3, BOTTOM_ROW + 3)
   end
 end
 
@@ -882,6 +1100,7 @@ function Refresh()
   ui.title:SetShown(not profView)
   ui.about:SetShown(not profView)
   ui.profView:SetShown(profView)
+  ui.art:SetShown(not profView) -- (a profession: the window's own dark background, as the game's crafting page)
   if profView then
     if state.key and not Selected() then state.key, state.recipe = nil, nil end
     Layout()
@@ -950,6 +1169,7 @@ local function Build(parent)
   bg:SetAllPoints()
   bg:SetColorTexture(0.06, 0.05, 0.04, 1)
   local art = page:CreateTexture(nil, "BORDER")
+  ui.art = art
   art:SetAllPoints()
   art:SetAtlas("Profession-Background-Overview")
   -- the overview
@@ -964,32 +1184,148 @@ local function Build(parent)
   ui.overview = CreateFrame("Frame", nil, page)
   ui.overview:SetPoint("TOPLEFT", page, "TOPLEFT", 24, -86)
   ui.overview:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -PAD, PAD)
-  -- one profession
+  -- one profession, drawn as the game's crafting page
   local v = CreateFrame("Frame", nil, page)
   ui.profView = v
   v:SetAllPoints(page)
   v:Hide()
-  ui.back = CreateFrame("Button", nil, v, "UIPanelButtonTemplate")
-  ui.back:SetSize(80, 22)
-  ui.back:SetPoint("TOPRIGHT", v, "TOPRIGHT", -PAD, -10)
-  ui.back:SetText(L.SPROF_BACK)
-  ui.back:SetScript("OnClick", function()
-    state.line, state.key, state.recipe = nil, nil, nil
+  -- its rank bar: the game's own (ProfessionsRankBarTemplate: its frame, its fill in the profession's colors), its
+  -- events left to us; else a bar of the older look
+  local okR, bar = pcall(CreateFrame, "Frame", nil, v, "ProfessionsRankBarTemplate")
+  if okR and bar and bar.Update then
+    bar.ownerManagesEvents = true
+    bar:SetFrameStrata(page:GetFrameStrata())
+    if bar.ExpansionDropdownButton then bar.ExpansionDropdownButton:Hide() end
+    ui.rank = bar
+  else
+    ui.rank = ClassicBar(v)
+    ui.rank:SetWidth(440)
+  end
+  ui.rank:SetPoint("TOPLEFT", v, "TOPLEFT", RANK_X, RANK_Y)
+  -- the recipe list (ProfessionsRecipeListTemplate's look: its background, its inset border)
+  local back = CreateFrame("Frame", nil, v)
+  ui.listBack = back
+  back.Background = back:CreateTexture(nil, "BACKGROUND")
+  back.Background:SetAtlas("Professions-background-summarylist")
+  back.Background:SetAllPoints()
+  local nine = CreateFrame("Frame", nil, back)
+  nine:SetAllPoints()
+  if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then pcall(NineSliceUtil.ApplyLayoutByName, nine, "InsetFrameTemplate") end
+  -- its Filter (the game's filter button): the recipes none of the player's characters knows, alone
+  local okF, filter = pcall(CreateFrame, "DropdownButton", nil, back, "WowStyle1FilterDropdownTemplate")
+  if okF and filter then
+    ui.filter = filter
+    filter:SetPoint("TOPRIGHT", back, "TOPRIGHT", -8, -9)
+    if filter.SetText then filter:SetText(FILTER or L.SPROF_FILTER) end
+    filter:SetupMenu(function(_, root)
+      root:CreateCheckbox(L.SPROF_FILTER_NEW, function() return state.onlyNew == true end, function()
+        state.onlyNew = not state.onlyNew or nil
+        state.first = 0
+        Refresh()
+      end)
+    end)
+  end
+  -- its search box (the game's)
+  local okS, search = pcall(CreateFrame, "EditBox", nil, back, "SearchBoxTemplate")
+  if not okS or not search then search = CreateFrame("EditBox", nil, back, "InputBoxTemplate") end
+  search:SetHeight(20)
+  search:SetAutoFocus(false)
+  search:SetPoint("TOPLEFT", back, "TOPLEFT", 13, -8)
+  if ui.filter then search:SetPoint("RIGHT", ui.filter, "LEFT", -4, 0) else search:SetPoint("RIGHT", back, "RIGHT", -8, 0) end
+  if search.Instructions then search.Instructions:SetText(SEARCH or L.SPROF_SEARCH) end
+  search:HookScript("OnTextChanged", function(self)
+    local text = self:GetText() or ""
+    if text ~= state.query then
+      state.query = text
+      state.first = 0
+      Refresh()
+    end
+  end)
+  search:HookScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  ui.search = search
+  ui.list = CreateFrame("Frame", nil, back)
+  ui.list:SetPoint("TOPLEFT", back, "TOPLEFT", 8, -35)
+  ui.list:SetPoint("BOTTOMRIGHT", back, "BOTTOMRIGHT", -20, 5)
+  ui.list:EnableMouseWheel(true)
+  ui.list:SetScript("OnMouseWheel", function(_, delta)
+    state.first = math.max(0, state.first - delta * 3)
     Refresh()
   end)
-  ui.title2 = v:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-  ui.title2:SetPoint("RIGHT", ui.back, "LEFT", -10, 0)
+  ui.bar = ScrollBar(back, function(first) state.first = first Refresh() end)
+  ui.bar:SetPoint("TOPLEFT", ui.list, "TOPRIGHT", 4, 0)
+  ui.bar:SetPoint("BOTTOMLEFT", ui.list, "BOTTOMRIGHT", 4, 0)
+  ui.hint = back:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  ui.hint:SetPoint("TOP", back, "TOP", 0, -60)
+  ui.hint:SetWidth(200)
+  ui.hint:SetText(L.SPROF_PICK)
+  ui.none = back:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  ui.none:SetPoint("TOP", back, "TOP", 0, -60)
+  ui.none:SetWidth(200)
+  ui.none:SetText(L.SPROF_NONE_FOUND)
+  -- the recipe sheet (SchematicFormCraftingTemplate's look: the profession's art, the inside frame's border)
+  local d = CreateFrame("Frame", nil, v)
+  ui.detail = d
+  d.Background = d:CreateTexture(nil, "BACKGROUND")
+  d.Background:SetAtlas("Professions-Recipe-Background", false)
+  d.Background:SetAllPoints()
+  local dnine = CreateFrame("Frame", nil, d)
+  dnine:SetAllPoints()
+  if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then pcall(NineSliceUtil.ApplyLayoutByName, dnine, "InsetFrameTemplate") end
+  local okO, out = pcall(CreateFrame, "Button", nil, d, "ProfessionsOutputButtonTemplate")
+  if not okO or not out then
+    out = CreateFrame("Button", nil, d)
+    out:SetSize(47, 47)
+    out.icon = out:CreateTexture(nil, "ARTWORK")
+    out.icon:SetAllPoints()
+  end
+  d.OutputIcon = out
+  out:SetPoint("TOPLEFT", d, "TOPLEFT", 28, -28) -- (the game's sheet, not minimized)
+  out:SetScript("OnEnter", function(self)
+    if not self.item then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item) end
+    GameTooltip:Show()
+  end)
+  out:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  out:SetScript("OnClick", function(self)
+    if not self.item then return end
+    local _, link = C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(self.item)
+    if link and HandleModifiedItemClick then HandleModifiedItemClick(link) end
+  end)
+  out:Hide()
+  d.OutputText = d:CreateFontString(nil, "ARTWORK", "GameFontHighlightMed2")
+  d.OutputText:SetPoint("LEFT", out, "RIGHT", 14, 17)
+  d.OutputText:SetPoint("RIGHT", d, "RIGHT", -40, 0)
+  d.OutputText:SetJustifyH("LEFT")
+  d.RequiredText = d:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall2")
+  d.RequiredText:SetPoint("TOPLEFT", d.OutputText, "BOTTOMLEFT", 0, -3)
+  d.RequiredText:SetPoint("RIGHT", d, "RIGHT", -27, 0)
+  d.RequiredText:SetJustifyH("LEFT")
+  d.Description = d:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall2")
+  d.Description:SetPoint("TOPLEFT", out, "BOTTOMLEFT", 0, -14)
+  d.Description:SetPoint("RIGHT", d, "RIGHT", -27, 0)
+  d.Description:SetJustifyH("LEFT")
+  d.Description:SetJustifyV("TOP")
+  d.ReagentsLabel = d:CreateFontString(nil, "BACKGROUND", "GameFontNormalSmall")
+  d.ReagentsLabel:SetPoint("TOPLEFT", d.Description, "BOTTOMLEFT", 0, -14)
+  d.ReagentsLabel:SetJustifyH("LEFT")
+  d.ReagentsLabel:Hide()
+  d.empty = d:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  d.empty:SetPoint("CENTER", d, "CENTER")
+  d.empty:SetWidth(260)
+  d.empty:SetText(L.SPROF_PICK_RECIPE)
+  -- the bottom row, where the game has its Create buttons: the crafter's menu and its cross, then Back
   local okD, dd = pcall(CreateFrame, "DropdownButton", nil, v, "WowStyle1DropdownTemplate")
   if okD and dd then
     ui.dropdown = dd
     dd:SetWidth(200)
-    dd:SetPoint("TOPLEFT", v, "TOPLEFT", 108, -12)
+    dd:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, -BOTTOM_ROW + 4)
     if dd.SetDefaultText then dd:SetDefaultText(L.SPROF_CRAFTER) end
     dd:SetupMenu(function(_, root) CrafterMenu(root) end)
   end
   ui.delete = CreateFrame("Button", nil, v, "UIPanelCloseButtonNoScripts")
   ui.delete:SetSize(22, 22)
-  if ui.dropdown then ui.delete:SetPoint("LEFT", ui.dropdown, "RIGHT", 2, 0) else ui.delete:SetPoint("TOPLEFT", v, "TOPLEFT", 312, -12) end
+  if ui.dropdown then ui.delete:SetPoint("LEFT", ui.dropdown, "RIGHT", 2, 0) else ui.delete:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 204, -BOTTOM_ROW + 4) end
   ui.delete:SetScript("OnClick", function()
     local e = Selected()
     if not e or e.virtual then return end
@@ -1001,89 +1337,18 @@ local function Build(parent)
     GameTooltip:Show()
   end)
   ui.delete:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  ui.rank = ClassicBar(v)
-  ui.rank:SetPoint("TOPLEFT", v, "TOPLEFT", 112, -46)
-  ui.rank:SetWidth(240)
-  ui.date = v:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  ui.date:SetPoint("LEFT", ui.rank, "RIGHT", 12, 0)
-  -- the search
-  local search = CreateFrame("EditBox", nil, v, "InputBoxTemplate")
-  search:SetSize(LIST_W - 12, 20)
-  search:SetAutoFocus(false)
-  search:SetPoint("TOPLEFT", v, "TOPLEFT", PAD + 6, -68)
-  search.hint = search:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  search.hint:SetPoint("LEFT", search, "LEFT", 2, 0)
-  search.hint:SetText(L.SPROF_SEARCH)
-  search:SetScript("OnTextChanged", function(self)
-    local text = self:GetText() or ""
-    self.hint:SetShown(text == "")
-    if text ~= state.query then
-      state.query = text
-      state.first = 0
-      Refresh()
-    end
-  end)
-  search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
-  search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-  ui.search = search
-  -- the recipes
-  local back = CreateFrame("Frame", nil, v, "TooltipBackdropTemplate")
-  ui.listBack = back
-  if back.SetBackdropColor then back:SetBackdropColor(0, 0, 0, 0.45) end
-  ui.list = CreateFrame("Frame", nil, back)
-  ui.list:SetPoint("TOPLEFT", back, "TOPLEFT", 6, -6)
-  ui.list:SetPoint("BOTTOMRIGHT", back, "BOTTOMRIGHT", -(BAR_W + 8), 6)
-  ui.list:EnableMouseWheel(true)
-  ui.list:SetScript("OnMouseWheel", function(_, delta)
-    state.first = math.max(0, state.first - delta * 3)
+  local okB, backBtn = pcall(CreateFrame, "Button", nil, v, "SharedButtonSmallTemplate")
+  if not okB or not backBtn then backBtn = CreateFrame("Button", nil, v, "UIPanelButtonTemplate") end
+  ui.back = backBtn
+  backBtn:SetSize(80, 22)
+  backBtn:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", 0, -BOTTOM_ROW + 4)
+  backBtn:SetText(L.SPROF_BACK)
+  backBtn:SetScript("OnClick", function()
+    state.line, state.key, state.recipe = nil, nil, nil
     Refresh()
   end)
-  ui.bar = ScrollBar(back, function(first) state.first = first Refresh() end)
-  ui.bar:SetPoint("TOPRIGHT", back, "TOPRIGHT", -4, -6)
-  ui.bar:SetPoint("BOTTOMRIGHT", back, "BOTTOMRIGHT", -4, 6)
-  ui.hint = back:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-  ui.hint:SetPoint("LEFT", back, "LEFT", 12, 0)
-  ui.hint:SetPoint("RIGHT", back, "RIGHT", -12, 0)
-  ui.hint:SetText(L.SPROF_PICK)
-  ui.none = back:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-  ui.none:SetPoint("LEFT", back, "LEFT", 12, 0)
-  ui.none:SetPoint("RIGHT", back, "RIGHT", -12, 0)
-  ui.none:SetText(L.SPROF_NONE_FOUND)
-  -- the detail
-  local d = CreateFrame("Frame", nil, v, "TooltipBackdropTemplate")
-  ui.detail = d
-  if d.SetBackdropColor then d:SetBackdropColor(0, 0, 0, 0.45) end
-  d.iconButton = CreateFrame("Button", nil, d)
-  d.iconButton:SetSize(40, 40)
-  d.iconButton:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -12)
-  d.icon = d.iconButton:CreateTexture(nil, "ARTWORK")
-  d.icon:SetAllPoints()
-  d.iconButton:SetScript("OnEnter", function(self)
-    if not self.item then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item) end
-    GameTooltip:Show()
-  end)
-  d.iconButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  d.name = d:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-  d.name:SetPoint("TOPLEFT", d.iconButton, "TOPRIGHT", 10, -2)
-  d.name:SetPoint("RIGHT", d, "RIGHT", -12, 0)
-  d.name:SetJustifyH("LEFT")
-  d.made = d:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  d.made:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -4)
-  d.lines = d:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-  d.lines:SetPoint("TOPLEFT", d.iconButton, "BOTTOMLEFT", 0, -14)
-  d.lines:SetPoint("RIGHT", d, "RIGHT", -12, 0)
-  d.lines:SetJustifyH("LEFT")
-  d.lines:SetSpacing(3)
-  d.known = d:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-  d.known:SetPoint("TOPLEFT", d.lines, "BOTTOMLEFT", 0, -14)
-  d.known:SetPoint("RIGHT", d, "RIGHT", -12, 0)
-  d.known:SetJustifyH("LEFT")
-  d.empty = d:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-  d.empty:SetPoint("LEFT", d, "LEFT", 12, 0)
-  d.empty:SetPoint("RIGHT", d, "RIGHT", -12, 0)
-  d.empty:SetText(L.SPROF_PICK_RECIPE)
+  ui.title2 = v:CreateFontString(nil, "ARTWORK", "GameFontNormal") -- (kept for the tests: the profession's name)
+  ui.title2:Hide()
   page:SetScript("OnSizeChanged", function() Refresh() end)
   page:SetScript("OnShow", function() Refresh() end)
   return page
@@ -1213,10 +1478,17 @@ function UpdateSave()
     saveButton:SetPoint("RIGHT", panel.rank, "RIGHT", -4, 1)
     saveButton:SetFrameLevel((panel.rank:GetFrameLevel() or 1) + 5)
   elseif anchor then
+    -- (the rank bar sits in the HIGH strata: the button there too, over it, so that nothing of the page covers it)
     saveButton:ClearAllPoints()
+    saveButton:SetParent(frame)
+    saveButton:SetFrameStrata(anchor:GetFrameStrata() or "HIGH")
     saveButton:SetPoint("LEFT", anchor, "RIGHT", 10, 0)
-    saveButton:SetParent(anchor:GetParent() or frame)
     saveButton:SetFrameLevel((anchor:GetFrameLevel() or 1) + 5)
+  else
+    saveButton:ClearAllPoints()
+    saveButton:SetParent(frame)
+    saveButton:SetFrameStrata("HIGH")
+    saveButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -40, -36)
   end
   local saved = nil
   if SP.pending then
@@ -1327,6 +1599,18 @@ events:SetScript("OnEvent", function(_, event, a)
     UpdateSave()
     return
   end
+  if event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" or event == "SPELL_DATA_LOAD_RESULT" then
+    -- (a name or a description asked for come: the page drawn again, once for all that come together)
+    local list = event == "SPELL_DATA_LOAD_RESULT" and SP.waitSpell or SP.waitItem
+    if list and a and list[a] then
+      list[a] = nil
+      if not SP.redraw and ui.page and ui.page:IsShown() then
+        SP.redraw = true
+        C_Timer.After(0.1, function() SP.redraw = nil if Refresh then Refresh() end end)
+      end
+    end
+    return
+  end
   Setup()
   Soon()
 end)
@@ -1342,7 +1626,19 @@ SP.OnChange(function() if ui.page and ui.page:IsShown() then Refresh() end Updat
 function SP.Report()
   local own, others = 0, 0
   for _, r in pairs(SP.db.rec) do if r.o then own = own + 1 else others = others + 1 end end
-  return ("saved professions: %d saved (%d of the player's characters, %d of others), tab %s, page %s, waiting to be saved: %s")
+  local api = C_TradeSkillUI
+  local linked, linkedName = nil, nil
+  if api then linked, linkedName = Call(api.IsTradeSkillLinked) end
+  local b = saveButton
+  local where = "not made"
+  if b then
+    local l, t = b:GetLeft(), b:GetTop()
+    where = ("%s, %s %d, at %s %s, its parent %s"):format(b:IsShown() and "shown" or "hidden", tostring(b:GetFrameStrata()),
+      b:GetFrameLevel() or 0, l and math.floor(l) or "?", t and math.floor(t) or "?",
+      b:GetParent() and (b:GetParent():GetName() or "a frame") or "none")
+  end
+  return ("saved professions: %d saved (%d of the player's characters, %d of others), tab %s, page %s, waiting to be saved: %s; the window linked: %s; its Save button: %s")
     :format(own + others, own, others, tab and "made" or "not made", ui.page and ui.page:IsShown() and "shown" or "hidden",
-      SP.pending and (SP.pending.n .. " (" .. tostring(SP.pending.p or SP.pending.l) .. ")") or "none")
+      SP.pending and (SP.pending.n .. " (" .. tostring(SP.pending.p or SP.pending.l) .. ")") or "none",
+      linked and tostring(linkedName) or "no", where)
 end
