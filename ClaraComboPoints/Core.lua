@@ -131,6 +131,7 @@ local defaults = {
   outline  = "OUTLINE",
   showText = true,
   druidCatOnly = true, -- druids: HUD only in Cat and Bear Form
+  druidEnergyOutOfCat = true, -- druids: the energy bar also out of Cat Form (caster, travel forms...)
   cpSource = "TARGET", -- TARGET: GetComboPoints(player, target) / PLAYER: UnitPower(player, combo)
   fadeOOC  = false,    -- out of combat the HUD fades to the two opacities below
   oocPower = .2,       -- energy / rage bar
@@ -742,6 +743,31 @@ local function UpdateRegen()
   end
 end
 
+-- Rage about to be spent, whatever the HUD shows or wants: the queued next-swing attack, the cast in progress and
+-- what Frenzied Regeneration has left to take (true second value while it counts down). The rage bar of the player's
+-- portrait marks it (PortraitRage.lua).
+function ns:PendingRage()
+  local rage, ticking = 0, false
+  if IsCurrentSpell then
+    for _, spell in ipairs(swingSpells) do
+      local ok, current = pcall(IsCurrentSpell, spell)
+      if ok and current == true then rage = RageCost(spell) break end
+    end
+  end
+  local spell = CastSpell()
+  if spell then rage = rage + RageCost(spell) end
+  if regenName then
+    local aura = self:FindAura("player", regenName, "HELPFUL")
+    local ends = aura and Plain(aura.expirationTime)
+    if not (ends and ends > 0) and not aura and regenCast and AurasSecret() and GetTime() < regenCast + REGEN_DURATION then
+      ends = regenCast + REGEN_DURATION -- hidden in combat: counted from your cast
+    end
+    local left = ends and ends > 0 and ends - GetTime()
+    if left and left > 0 then rage, ticking = rage + REGEN_PER_SECOND * math.ceil(left), true end
+  end
+  return rage, ticking
+end
+
 local function UpdateCost()
   UpdateManaCost()
   local rage = 0
@@ -816,6 +842,17 @@ local function FormShown()
   return issecretvalue(pt) or pt == POWER_ENERGY or pt == POWER_RAGE
 end
 
+-- A druid's energy bar out of Cat Form ("Show the energy bar out of Cat Form" off): hidden, its room kept, so that the
+-- icons stay where they are in every form (and their click buttons, placed out of combat: Clicks.lua). Shown while
+-- unlocked or while the options are open, as the forms' rule.
+local function EnergyShown()
+  if not ns.isDruid or ns.db.druidEnergyOutOfCat ~= false then return true end
+  if not ns.db.locked or ns:EditingIcons() or ns.optionsOpen then return true end
+  if WantedPowerType() ~= POWER_ENERGY then return true end
+  local pt = UnitPowerType("player")
+  return issecretvalue(pt) or pt == POWER_ENERGY
+end
+
 -- The combo cells turned on, in order.
 local function CellsOn()
   local on = {}
@@ -847,7 +884,8 @@ end
 
 -- Which bars show: combo points and energy / rage as the form allows, the others always.
 local function BarShown(key)
-  if key == "combo" or key == "power" then return BarUsed(key) and FormShown() end
+  if key == "power" then return BarUsed(key) and FormShown() and EnergyShown() end
+  if key == "combo" then return BarUsed(key) and FormShown() end
   return BarUsed(key)
 end
 
@@ -1363,6 +1401,12 @@ end
 
 function ns:SetDruidCatOnly(on)
   self.db.druidCatOnly = on and true or false
+  self:UpdateVisibility()
+  self:RefreshOptions()
+end
+
+function ns:SetDruidEnergyOutOfCat(on)
+  self.db.druidEnergyOutOfCat = on and true or false
   self:UpdateVisibility()
   self:RefreshOptions()
 end
@@ -1894,6 +1938,20 @@ local function InitDB()
   if sv.noInteractTip ~= false then sv.noInteractTip = nil end -- (the same: the Interact Key tutorial bubble not shown)
   if sv.modelsPerChar ~= false then sv.modelsPerChar = nil end -- (Character Models kept per character: GameFixes.lua)
   if sv.pvpSeconds ~= false then sv.pvpSeconds = nil end -- (the PvP timer with its seconds: GameFixes.lua)
+  if sv.portraitRage ~= false then sv.portraitRage = nil end -- (the rage about to be spent on the portrait: PortraitRage.lua)
+  if sv.formFirstBars ~= false then sv.formFirstBars = nil end -- (the form first on the game's bars: ActionForms.lua)
+  if type(sv.skillBars) == "table" then -- (a skill as the experience bar, each character's by its GUID: SkillBar.lua)
+    for who, rec in pairs(sv.skillBars) do
+      if type(who) ~= "string" or type(rec) ~= "table" or type(rec.id) ~= "number" then sv.skillBars[who] = nil
+      else
+        if type(rec.w) ~= "number" then rec.w = nil end
+        if type(rec.f) ~= "number" then rec.f = nil end
+      end
+    end
+    if not next(sv.skillBars) then sv.skillBars = nil end
+  else
+    sv.skillBars = nil
+  end
   if sv.keepWindows ~= false then sv.keepWindows = nil end -- (the windows open again after a loading screen: WindowPlaces.lua)
   if sv.surnamePerChar ~= false then sv.surnamePerChar = nil end -- (the own name's surname kept per character: GameFixes.lua)
   if type(sv.surnameChars) == "table" then -- (each character's, by its GUID: true its surname shown)

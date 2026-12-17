@@ -357,6 +357,12 @@ function ClaraNS.ClassicUIHealthBar(frame)
     return lay and lay.health or nil
 end
 
+-- (Clara Combo Points: the power bar drawn over a unit frame's, for Clara's rage mark on the portrait: PortraitRage.lua)
+function ClaraNS.ClassicUIPowerBar(frame)
+    local lay = frame and lays[frame]
+    return lay and lay.power or nil
+end
+
 -- The name's top off the host: in its box, or over the frame when the health bar takes the box.
 function UF.NameY(kind)
     return UF.NAME_TEXT_Y + (UF.Thick(kind) == "name" and NAME_ABOVE or 0)

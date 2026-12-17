@@ -30,6 +30,8 @@ Flyout.lua
 AmmoFlyout.lua
 InspectTabs.lua
 GameFixes.lua
+PortraitRage.lua
+SkillBar.lua
 RestedXP.lua
 PlayerInfo.lua
 AltFriends.lua
@@ -75,6 +77,7 @@ ProfCooldowns.lua
 LegacyTree.lua
 Tracker.lua
 Clicks.lua
+ActionForms.lua
 LearnedSpells.lua
 Moan.lua
 Look.lua

@@ -1043,6 +1043,18 @@ function ns:MouseReport()
     local ok, line = pcall(ns.ModelsReport, ns)
     if ok and line then out[#out + 1] = line end
   end
+  if ns.SkillBarReport then
+    local ok, line = pcall(ns.SkillBarReport, ns)
+    out[#out + 1] = ok and line or ("skill as the experience bar: " .. tostring(line))
+  end
+  if ns.ActionFormsReport then
+    local ok, line = pcall(ns.ActionFormsReport, ns)
+    out[#out + 1] = ok and line or ("form first on the game's bars: " .. tostring(line))
+  end
+  if ns.PortraitRageReport then
+    local ok, line = pcall(ns.PortraitRageReport, ns)
+    out[#out + 1] = ok and line or ("portrait rage: " .. tostring(line))
+  end
   if ns.SurnameReport then
     local ok, line = pcall(ns.SurnameReport, ns)
     if ok and line then out[#out + 1] = line end
