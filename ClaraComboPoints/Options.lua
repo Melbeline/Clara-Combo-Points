@@ -3190,6 +3190,9 @@ local function VisibilityPage(p, vis, OnRefresh)
   showAddon:SetPoint("TOPLEFT", LEFT, -80)
   local catOnly = Check(vis, Tr("CAT_ONLY"), function(on) ns:SetDruidCatOnly(on) end)
   catOnly:SetPoint("TOPLEFT", LEFT, -104)
+  -- (the energy bar out of Cat Form: of use while the HUD shows out of the two forms, greyed otherwise)
+  local energyOut = Check(vis, Tr("ENERGY_OUT_OF_CAT"), function(on) ns:SetDruidEnergyOutOfCat(on) end)
+  energyOut:SetPoint("TOPLEFT", LEFT, -128)
   local menuPart = Part(vis) -- under the box above, whatever its height
   Section(menuPart, "SP_MENU", LEFT, 0, nil, -62)
   local menuLine = Check(menuPart, Tr("MENU_SECTION"), function(on) ns:SetMenuOption("line", on) end)
@@ -3201,7 +3204,11 @@ local function VisibilityPage(p, vis, OnRefresh)
     local druid = editing == "DRUID"
     catOnly:SetShown(druid)
     catOnly:Set(ns.db.druidCatOnly)
-    local bottom = druid and -118 or -94
+    energyOut:SetShown(druid)
+    energyOut:Set(ns.db.druidEnergyOutOfCat ~= false)
+    energyOut.check:SetEnabled(not ns.db.druidCatOnly)
+    energyOut:SetAlpha(ns.db.druidCatOnly and .5 or 1)
+    local bottom = druid and -142 or -94
     shownBox:Fit(bottom)
     menuPart:Place(bottom - 28)
     menuLine:Set(ns.sv.menu.line ~= false)
