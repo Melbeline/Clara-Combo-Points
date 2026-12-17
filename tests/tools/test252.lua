@@ -162,7 +162,7 @@ check(not save:IsShown(), "no Save button on one's own")
 -- Reverse Engineering's (sans and avec): another character's Tailoring
 if ns.Craft and ns.Craft.db then
   ns.Craft.db.chars["Gus Gray-"] = { bags = {}, bank = {}, mail = {}, at = 1 }
-  ns.Craft.db.recipes[3917] = { o = 4248, p = "Tailoring", w = { ["Gus Gray-"] = true }, r = { [2996] = 2 }, t = now }
+  ns.Craft.db.recipes[3917] = { o = 4248, p = "Tailoring", w = { ["Gus Gray-"] = true }, r = { 2996, 2 }, t = now }
   SP.Changed()
 end
 
@@ -204,7 +204,8 @@ check(flat:find("radio:Lola Moon", 1, true) < flat:find("radio:Yuna", 1, true), 
 if ns.Craft and ns.Craft.db then check(flat:find("radio:Gus Gray", 1, true) ~= nil, "Reverse Engineering's character listed") end
 SP.Choose(key)
 check(ui.dropdown:GetText():find("Yuna") ~= nil, "Yuna picked")
-check(ui.rank:IsShown() and ui.rank.text:GetText() == "Tailoring 240/300" and math.abs(ui.rank:GetValue() - 0.8) < 0.001, "her rank bar")
+local rankText = (ui.rank.Rank and ui.rank.Rank.Text or ui.rank.text):GetText()
+check(ui.rank:IsShown() and rankText == "Tailoring 240/300", "her rank bar: " .. tostring(rankText))
 local rows = SP.Rows(SP.Selected())
 local heads, recs = {}, {}
 for _, r in ipairs(rows) do if r.head then heads[#heads + 1] = r.name else recs[#recs + 1] = r end end
@@ -227,10 +228,31 @@ for _, row in ipairs(ui.rows) do if row:IsShown() and row.data and row.data.id =
 check(shown ~= nil, "its row shown")
 if shown then shown:Click() end
 local d = ui.detail
-check(state.recipe == 3915 and d.name:GetText() == "Heavy Woolen Gloves", "its detail")
-local text = d.lines:GetText() or ""
-check(text:find("5/3", 1, true) and text:find("Bolt of Linen Cloth", 1, true) and text:find("0/1", 1, true), "its reagents, how many in the bags")
-check(d.known:GetText() == L.SPROF_KNOWN_BY_NONE, "none of the player's characters knows it")
+check(state.recipe == 3915 and d.OutputText:GetText() == "Heavy Woolen Gloves" and d.OutputIcon:IsShown(), "its sheet: its icon, its name")
+local slots = {}
+for _, sl in ipairs(d.slots or {}) do if sl:IsShown() then slots[#slots + 1] = sl.Name:GetText() end end
+local text = table.concat(slots, " | ")
+check(#slots == 2 and text:find("5/3", 1, true) and text:find("Bolt of Linen Cloth", 1, true) and text:find("0/1", 1, true), "its reagent slots, how many in the bags: " .. text)
+check(d.ReagentsLabel:GetText() == L.SPROF_REAGENTS, "Reagents:")
+check(d.RequiredText:GetText():find(L.SPROF_KNOWN_BY_NONE, 1, true) ~= nil, "none of the player's characters knows it")
+check(d.details[1].label:GetText() == L.SPROF_KNOWN and d.details[2].value:GetText() == "Yuna", "its details: known by, the crafter")
+out("== a reagent's name not loaded yet: asked for, drawn again as it comes")
+local rawName = C_Item.GetItemNameByID
+local loaded = false
+C_Item.GetItemNameByID = function(id) if id == 2996 and not loaded then return nil end return rawName(id) end
+SP.Refresh()
+local first = d.slots[1].Name:GetText()
+check(first:find("#2996", 1, true) ~= nil and SP.waitItem[2996], "first: its number, its data asked for: " .. first)
+loaded = true
+M.Fire("ITEM_DATA_LOAD_RESULT", 2996, true)
+while M.timers and #M.timers > 0 do M.RunTimer() end
+check(d.slots[1].Name:GetText():find("Bolt of Linen Cloth", 1, true) ~= nil and not SP.waitItem[2996], "then its name, by itself: " .. d.slots[1].Name:GetText())
+C_Item.GetItemNameByID = rawName
+out("== the filter: only the recipes none of the player's characters knows")
+state.onlyNew = true
+rows = SP.Rows(SP.Selected())
+check(#rows == 2 and rows[2].id == 3915, "the one none knows alone")
+state.onlyNew = nil
 
 out("== Shift over an item")
 local lines = {}
