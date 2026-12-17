@@ -1,6 +1,7 @@
 import re, sys
 from lupa.lua51 import LuaRuntime
 src_path, rares_path, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
+version = sys.argv[4] if len(sys.argv) > 4 else '?'  # RareScanner's version, for the file's header
 src = open(src_path, encoding='utf-8').read()
 L = LuaRuntime(unpack_returned_tuples=True, register_eval=False, register_builtins=False)
 run = L.execute("""
@@ -55,7 +56,7 @@ for k, v in info.items():
         rows.append((nid, '  [%d] = { %d, %s },' % (nid, level, ', '.join(parts))))
 rows.sort()
 head = '''-- Clara Combo Points - where the rares of Rares.lua show, for the world map (RareMap.lua): each one's level and spawn
--- points, map by map, from RareScanner for WoW Forever (1.60.1.19): its IDs, levels and coordinates only, none of its code.
+-- points, map by map, from RareScanner for WoW Forever (VERSION): its IDs, levels and coordinates only, none of its code.
 -- [NPC ID] = { level (0: unknown), map ID, "x-y x-y ...", map ID, "...", ... }: its main spot first, then the others where
 -- it was seen (patrols), each point in hundredths of a percent of the map ("5120-2060": 51.2 %, 20.6 %). Left out: the rares with no known spot, and the dungeons' (RareScanner's own maps).
 
@@ -63,5 +64,5 @@ local _, ns = ...
 
 ns.RARE_SPOTS = {
 '''
-open(out_path, 'w', encoding='utf-8').write(head + '\n'.join(r for _, r in rows) + '\n}\n')
+open(out_path, 'w', encoding='utf-8').write(head.replace("VERSION", version) + '\n'.join(r for _, r in rows) + '\n}\n')
 print('rares', len(rows), 'spots', nspots, skipped)

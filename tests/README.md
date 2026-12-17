@@ -77,4 +77,6 @@ extraite dans un dossier à part, jamais exécutée) :
   niveaux, zones, noms français et allemands), lus dans ses métadonnées ;
 - `venv/bin/python -I tools/rs/add_rares.py <Rares.lua> qdb_npcs.json nouveaux.json` : ajoute à `Rares.lua` ceux qui
   n'y sont pas, avec leurs noms français et allemands de QuestieDB ;
-- `venv/bin/python -I tools/rs/spots.py <NpcInfoTables.lua> <Rares.lua> RareSpots.lua` : refait `RareSpots.lua`.
+- `venv/bin/python -I tools/rs/spots.py <NpcInfoTables.lua> <Rares.lua> RareSpots.lua <version>` : refait `RareSpots.lua`
+  (la version de RareScanner va dans son en-tête). Un rare que RareScanner a retiré mais que QuestieDB dit encore rare
+  (Magister Hawkhelm, Lady Sesspira, Master Feardred depuis 1.60.1.21) garde ses lignes : les remettre à la main.
