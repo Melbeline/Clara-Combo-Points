@@ -116,6 +116,23 @@ bags[3]:GetScript("OnEnter")(bags[3])
 check(GameTooltip:IsShown(), "an empty bag slot's tooltip")
 bags[3]:GetScript("OnLeave")(bags[3])
 
+out("== many bags (140 slots): all on one page, the window wider, no page tab more")
+sizes[2], sizes[3], sizes[4] = 22, 22, 22; sizes[1] = 22
+ns.Craft.ScanBags()
+bagsTab:GetScript("OnMouseUp")(bagsTab)
+local many = 0
+for i = 1, #b do if b[i]:IsShown() then many = many + 1 end end
+check(many == 140, "all 140 slots shown: " .. many)
+check(f:GetWidth() == 480 + 5 * 50, "13 columns, the window wider: " .. tostring(f:GetWidth()))
+check(f:GetHeight() == 460 + 5 * 47, "11 rows high, as a page of the bank: " .. tostring(f:GetHeight()))
+local nBags = 0
+for _, tab in ipairs(ns.BankViewTabs) do if tab:IsShown() and tab.bank == "bags" then nBags = nBags + 1 end end
+check(nBags == 1 and not (ns.BankViewSeen:GetText() or ""):find("/", 1, true), "one Bags tab, no page: " .. tostring(ns.BankViewSeen:GetText()))
+check(b[140]:IsShown() and b[140].tab == 6, "the keyring's last slot on it")
+sizes[2], sizes[3], sizes[4] = 0, 0, 0; sizes[1] = 10
+ns.Craft.ScanBags()
+bagsTab:GetScript("OnMouseUp")(bagsTab)
+check(math.abs(f:GetWidth() - 480) < 0.01, "back to its own width: " .. tostring(f:GetWidth()))
 out("== another character picked: the tab kept, her bags as last seen")
 local menu = { rows = {} }
 function menu:CreateRadio(label, isOn, pick, key) local r = { label = label, pick = pick, key = key }; self.rows[#self.rows + 1] = r; return r end

@@ -163,6 +163,9 @@ check(not save:IsShown(), "no Save button on one's own")
 if ns.Craft and ns.Craft.db then
   ns.Craft.db.chars["Gus Gray-"] = { bags = {}, bank = {}, mail = {}, at = 1 }
   ns.Craft.db.recipes[3917] = { o = 4248, p = "Tailoring", w = { ["Gus Gray-"] = true }, r = { 2996, 2 }, t = now }
+  -- (Bolt of Linen Cloth, a reagent of the gloves, made by Gus: Reverse Engineering shows it under the sheet)
+  ns.Craft.db.recipes[2963] = { o = 2996, m = 1, p = "Tailoring", w = { ["Gus Gray-"] = true }, r = { 2589, 2 }, t = now }
+  if ns.Craft.RecipesChanged then ns.Craft.RecipesChanged() end
   SP.Changed()
 end
 
@@ -236,6 +239,34 @@ check(#slots == 2 and text:find("5/3", 1, true) and text:find("Bolt of Linen Clo
 check(d.ReagentsLabel:GetText() == L.SPROF_REAGENTS, "Reagents:")
 check(d.RequiredText:GetText():find(L.SPROF_KNOWN_BY_NONE, 1, true) ~= nil, "none of the player's characters knows it")
 check(d.details[1].label:GetText() == L.SPROF_KNOWN and d.details[2].value:GetText() == "Yuna", "its details: known by, the crafter")
+out("== the sheet as the game's: its reagent slots, nothing cut")
+local s1, s2 = d.slots[1], d.slots[2]
+local _, _, _, x2 = s2:GetPoint(1)
+check(s1:GetWidth() == 160 and s1.Name:GetWidth() == 108 and x2 == 165, "slots 160 wide, side by side 165 apart, names 108 wide: " .. tostring(x2))
+check(d.c:GetHeight() >= (ui.sheetNeed or 0), "the sheet's content as tall as all it holds (scrolled when taller)")
+if ns.Craft and ns.Craft.NewPanel then
+  check(d.re and d.re.frame:IsShown(), "Reverse Engineering's panel under the sheet (a reagent one of the player's makes)")
+end
+out("== the crafter's menu at the top, at the left of the rank bar")
+local p, rel = ui.dropdown:GetPoint(1)
+local _, _, _, rx = ui.rank:GetPoint(1)
+check(p == "TOPLEFT" and rel == ui.profView and rx == 272, "the menu at the top left, the rank bar at its right: " .. tostring(rx))
+check(ui.rank:GetWidth() <= 453, "the rank bar no wider than the game's")
+for _, row in ipairs(ui.heads or {}) do
+  local title = (row.ButtonText and row.ButtonText:GetText()) or row:GetText()
+  if row:IsShown() then check(title and not title:find("%(%d+%)"), "a category's title without a count: " .. tostring(title)) break end
+end
+out("== the menu not made again while it is open (a click on a name kept)")
+local made = 0
+local rawGen, rawOpen = ui.dropdown.GenerateMenu, ui.dropdown.IsMenuOpen
+ui.dropdown.GenerateMenu = function(self) made = made + 1 return rawGen(self) end
+ui.dropdown.IsMenuOpen = function() return true end
+SP.Refresh()
+check(made == 0, "open: not made again")
+ui.dropdown.IsMenuOpen = function() return false end
+SP.Refresh()
+check(made == 1, "closed: made again for its text")
+ui.dropdown.GenerateMenu, ui.dropdown.IsMenuOpen = rawGen, rawOpen
 out("== a reagent's name not loaded yet: asked for, drawn again as it comes")
 local rawName = C_Item.GetItemNameByID
 local loaded = false
