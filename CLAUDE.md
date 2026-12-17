@@ -72,6 +72,9 @@ Un seul dépôt, `Melbeline/Clara-Combo-Points` :
 - Toute la suite, 4 tests à la fois : `bash tools/runpar.sh <dossier ClaraComboPoints> <dossier de sortie>`. Toujours
   donner le dossier de sortie (la valeur par défaut est un ancien dossier). N'affiche que les tests qui ne passent pas,
   puis `finished`.
+- Durée réelle : environ 6 minutes pour les 3 éditions (1 à 4 minutes chacune). Les lancer au premier plan, l'une
+  après l'autre, et regarder le résultat dès qu'elles ont fini (chacune affiche `finished`) : ne jamais attendre au
+  hasard ni annoncer une durée estimée à l'utilisateur. Une fois tout passé, pousser tout de suite.
 - **Les suites complètes des 3 éditions doivent passer sans aucun échec avant de pousser l'addon.** Un fichier hors de
   l'addon (test, script) peut être poussé après son propre test.
 - Seules erreurs acceptées : les actions bloquées de `Fishing.lua` lignes 34 et 35 dans test246 et test247 (un
