@@ -80,6 +80,7 @@ Tracker.lua
 Clicks.lua
 ActionForms.lua
 LearnedSpells.lua
+LearnedRecipes.lua
 Moan.lua
 Look.lua
 Options.lua

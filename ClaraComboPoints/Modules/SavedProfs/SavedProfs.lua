@@ -782,8 +782,10 @@ local function ShowRows()
       nh = nh + 1
       row = ui.heads[nh] or HeaderRow(ui.list)
       ui.heads[nh] = row
-      local title = ("%s (%d)"):format(r.name, r.count)
-      if row.SetHeaderText then pcall(row.SetHeaderText, row, title) else row:SetText(title) end
+      local title = r.name -- (no count: as the game's)
+      local region = (row.GetTitleRegion and row:GetTitleRegion()) or row.ButtonText
+      if region and region.SetText then region:SetText(title) else row:SetText(title) end
+      if row.SetHeaderText then pcall(row.SetHeaderText, row, title) end -- (the game's: its title color too)
       local folded = state.collapsed[r.name] and state.query == ""
       if row.CollapseButton then
         if row.CollapseButton.UpdateCollapsedState then
@@ -849,6 +851,16 @@ local function Reagents(id)
   return nil
 end
 SP.Reagents = Reagents
+-- Reverse Engineering (sans and avec) told a saved recipe's reagents, the ones it does not know itself
+do
+  SP.ExternalRecipe = function(id)
+    local c = SP.db and SP.db.cache[id]
+    if not (c and type(c.o) == "number" and type(c.r) == "table" and #c.r > 0) then return nil end
+    local list = {}
+    for _, pair in ipairs(c.r) do list[#list + 1] = pair[1]; list[#list + 1] = pair[2] end
+    return { o = c.o, m = c.q or 1, r = list }
+  end
+end
 
 local function InBags(item)
   if C_Item and C_Item.GetItemCount then return Call(C_Item.GetItemCount, item, false) or 0 end
@@ -857,10 +869,12 @@ local function InBags(item)
 end
 
 -- One reagent slot, as the game's (ProfessionsReagentSlotBaseTemplate): its slot (Professions-Slot-bg and -Frame), the
--- item's icon, "0/12 Greater Eternal Essence" at its right (greyed while the bags hold too few)
+-- item's icon, "0/12 Greater Eternal Essence" at its right (greyed while the bags hold too few); Camelot's width (160:
+-- two side by side in the sheet, ProfessionsRecipeSchematicFormOverride.lua), its name on two lines as the game's (108)
+local SLOT_W, SLOT_STEP_X, SLOT_STEP_Y = 160, 165, 45
 local function ReagentSlot(parent)
   local s = CreateFrame("Frame", nil, parent)
-  s:SetSize(180, 50)
+  s:SetSize(SLOT_W, 50)
   local b = CreateFrame("Button", nil, s)
   b:SetSize(39, 39)
   b:SetPoint("LEFT")
@@ -887,7 +901,8 @@ local function ReagentSlot(parent)
   end)
   s.Button = b
   s.Name = s:CreateFontString(nil, "BORDER", "GameFontHighlight_NoShadow")
-  s.Name:SetSize(130, 36)
+  s.Name:SetSize(108, 36)
+  s.Name:SetWordWrap(true)
   s.Name:SetPoint("LEFT", 46, 0)
   s.Name:SetJustifyH("LEFT")
   return s
@@ -898,9 +913,9 @@ local function DetailRow(d, i)
   local r = d.details[i]
   if r then return r end
   r = {}
-  r.label = d:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+  r.label = d.c:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
   r.label:SetJustifyH("LEFT")
-  r.value = d:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  r.value = d.c:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   r.value:SetJustifyH("RIGHT")
   r.value:SetWordWrap(true)
   d.details[i] = r
@@ -914,11 +929,17 @@ local function ShowDetail()
   local x = e and state.recipe and e.list[state.recipe]
   for _, s in ipairs(d.slots or {}) do s:Hide() end
   for _, r in ipairs(d.details or {}) do r.label:Hide() r.value:Hide() end
+  local width = math.max(200, (d:GetWidth() or 360) - 24)
+  d.c:SetWidth(width)
+  if d.re then d.re.frame:Hide() end
   if not x then
     d.OutputIcon:Hide() d.OutputText:SetText("") d.RequiredText:SetText("") d.Description:SetText("")
     d.ReagentsLabel:Hide()
     d.empty:SetShown(e ~= nil)
     d.OutputIcon.item = nil
+    d.c:SetHeight(d.scroll:GetHeight() or 1)
+    if d.scroll.ScrollBar then d.scroll.ScrollBar:Hide() end
+    d.scroll:SetVerticalScroll(0)
     return
   end
   d.empty:Hide()
@@ -948,7 +969,7 @@ local function ShowDetail()
   local n = 0
   for i, pair in ipairs(reagents or {}) do
     local rid, need = pair[1], pair[2]
-    local s = d.slots[i] or ReagentSlot(d)
+    local s = d.slots[i] or ReagentSlot(d.c)
     d.slots[i] = s
     local have = InBags(rid)
     local rname = ItemName(rid) or ("#" .. rid)
@@ -963,7 +984,7 @@ local function ShowDetail()
     if color then s.Button.IconBorder:SetVertexColor(color.r, color.g, color.b) else s.Button.IconBorder:SetVertexColor(1, 1, 1) end
     s:ClearAllPoints()
     local col, rowN = (i - 1) % 2, math.floor((i - 1) / 2)
-    s:SetPoint("TOPLEFT", d.ReagentsLabel, "BOTTOMLEFT", col * 185, -2 - rowN * 50)
+    s:SetPoint("TOPLEFT", d.ReagentsLabel, "BOTTOMLEFT", col * SLOT_STEP_X, -2 - rowN * SLOT_STEP_Y)
     s:Show()
     n = i
   end
@@ -976,28 +997,53 @@ local function ShowDetail()
   if e.virtual then lines[#lines + 1] = { L.SPROF_SOURCE, L.SPROF_FROM_RE } end
   local rowsUsed = math.ceil(n / 2)
   local top = d.ReagentsLabel
-  local yoff = -(8 + rowsUsed * 50)
+  local yoff = -(12 + rowsUsed * SLOT_STEP_Y)
   for i, pair in ipairs(lines) do
     local r = DetailRow(d, i)
     r.label:ClearAllPoints()
     r.label:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, yoff - (i - 1) * 16)
     r.label:SetText(pair[1])
     r.value:ClearAllPoints()
-    r.value:SetPoint("TOPRIGHT", d, "TOPLEFT", (d:GetWidth() or 360) - 27, 0)
+    r.value:SetPoint("TOPRIGHT", d.c, "TOPLEFT", width - 6, 0)
     r.value:SetPoint("TOP", r.label, "TOP", 0, 0)
     r.value:SetPoint("LEFT", r.label, "RIGHT", 10, 0)
     r.value:SetText(pair[2])
     r.label:Show() r.value:Show()
   end
+  -- Reverse Engineering (sans and avec): its panel under the details, as under the reagents in the game's window (the
+  -- reagents one of the player's characters makes, and theirs)
+  local reHeight = 0
+  local below = d.details[#lines] and d.details[#lines].label or top
+  if ns.Craft and ns.Craft.NewPanel then
+    d.re = d.re or ns.Craft.NewPanel(d.c, function() if Refresh then Refresh() end end)
+    local f = d.re.frame
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -14)
+    local ok, h = pcall(d.re.Update, d.re, state.recipe, width - 34)
+    reHeight = ok and type(h) == "number" and h or 0
+    f:SetShown(reHeight > 0)
+  end
+  -- the sheet's height: all it holds, scrolled when taller than the sheet (nothing cut)
+  local descH = d.Description:GetStringHeight() or 0
+  local need = 28 + 47 + 14 + descH + 14 + 16 + rowsUsed * SLOT_STEP_Y + 12 + #lines * 16 + (reHeight > 0 and (14 + reHeight) or 0) + 20
+  local shown = d.scroll:GetHeight() or 0
+  d.c:SetHeight(math.max(shown, need))
+  if d.scroll.ScrollBar then d.scroll.ScrollBar:SetShown(need > shown + 1) end
+  if need <= shown + 1 then d.scroll:SetVerticalScroll(0) end
+  if d.scroll.UpdateScrollChildRect then d.scroll:UpdateScrollChildRect() end
+  ui.sheetNeed = need -- (for the tests)
 end
 
 local function ShowHeader()
   local e = Selected()
   if ui.dropdown and ui.dropdown.SetDefaultText then ui.dropdown:SetDefaultText(L.SPROF_CRAFTER) end
-  if ui.dropdown and ui.dropdown.GenerateMenu then pcall(ui.dropdown.GenerateMenu, ui.dropdown) end
+  -- (its text again; never while its menu is open: a menu made again under the mouse lost the click on a name)
+  local open = ui.dropdown and ui.dropdown.IsMenuOpen and ui.dropdown:IsMenuOpen()
+  if ui.dropdown and ui.dropdown.GenerateMenu and not open then pcall(ui.dropdown.GenerateMenu, ui.dropdown) end
   ui.delete:SetShown(e ~= nil and not e.virtual)
   if e then
     local info = ProfInfo(e)
+    info.profession = -1 -- (no profession's own colors: the game's blue, as its crafting page shows it)
     if ui.rank.Update then
       -- (the game's own rank bar: its fill in the profession's colors; its expansions' menu left out)
       local ok = pcall(ui.rank.Update, ui.rank, info)
@@ -1070,12 +1116,25 @@ end
 -- The game's crafting page's places (Blizzard_ProfessionsCrafting.xml, Camelot: from the window's top left; the page
 -- starts 2 right, 21 down): its rank bar at 110, -40; its recipe list at 5, -72, 304 wide, down to 5 from the bottom;
 -- the recipe sheet at its right, 2 apart. Narrow (ClassicUI's window): the sheet under the list.
-local RANK_X, RANK_Y = 108, -19
+local RANK_X, RANK_Y = 272, -19 -- (the game's at 108: room at its left for the crafter's menu)
+-- The rank bar as wide as the room left at the right of the crafter's menu (the game's way: its overrideWidth)
+local function SizeRank(width)
+  local bar = ui.rank
+  if not bar then return end
+  width = math.floor(math.max(160, math.min(453, width)))
+  if bar.lastWidth == width then return end
+  bar.lastWidth = width
+  bar:SetWidth(width)
+  for _, key in ipairs({ "Background", "Border" }) do if bar[key] and bar[key].SetWidth then bar[key]:SetWidth(width) end end
+  if bar.Fill and bar.Fill.SetWidth then bar.Fill:SetWidth(width - 12) end
+  if bar.Mask and bar.GetMaskWidth and bar.ratio then pcall(function() bar.Mask:SetWidth(bar:GetMaskWidth(bar.ratio)) end) end
+end
 local LIST_X, LIST_Y, LIST_W2 = 3, -51, 304
 local BOTTOM_ROW = 32 -- (the game's Create buttons' row: the crafter's menu and Back here)
 local function Layout()
   local page = ui.page
   local w = page:GetWidth() or 780
+  SizeRank(w - RANK_X - 12)
   ui.listBack:ClearAllPoints()
   ui.detail:ClearAllPoints()
   if w >= 560 then
@@ -1271,15 +1330,30 @@ local function Build(parent)
   local dnine = CreateFrame("Frame", nil, d)
   dnine:SetAllPoints()
   if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then pcall(NineSliceUtil.ApplyLayoutByName, dnine, "InsetFrameTemplate") end
-  local okO, out = pcall(CreateFrame, "Button", nil, d, "ProfessionsOutputButtonTemplate")
+  -- (what it holds scrolls as one, a bar inside its right edge when there is more below: nothing cut)
+  local scroll = CreateFrame("ScrollFrame", nil, d, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -4)
+  scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", 0, 4)
+  if scroll.ScrollBar then
+    scroll.ScrollBar:ClearAllPoints()
+    scroll.ScrollBar:SetPoint("TOPRIGHT", d, "TOPRIGHT", -4, -20)
+    scroll.ScrollBar:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -4, 20)
+    scroll.ScrollBar:Hide()
+  end
+  if scroll.EnableMouseWheel then scroll:EnableMouseWheel(true) end
+  local c = CreateFrame("Frame", nil, scroll)
+  c:SetSize(340, 400)
+  scroll:SetScrollChild(c)
+  d.scroll, d.c = scroll, c
+  local okO, out = pcall(CreateFrame, "Button", nil, c, "ProfessionsOutputButtonTemplate")
   if not okO or not out then
-    out = CreateFrame("Button", nil, d)
+    out = CreateFrame("Button", nil, c)
     out:SetSize(47, 47)
     out.icon = out:CreateTexture(nil, "ARTWORK")
     out.icon:SetAllPoints()
   end
   d.OutputIcon = out
-  out:SetPoint("TOPLEFT", d, "TOPLEFT", 28, -28) -- (the game's sheet, not minimized)
+  out:SetPoint("TOPLEFT", c, "TOPLEFT", 28, -24) -- (the game's sheet, not minimized: 28, -28)
   out:SetScript("OnEnter", function(self)
     if not self.item then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1293,20 +1367,20 @@ local function Build(parent)
     if link and HandleModifiedItemClick then HandleModifiedItemClick(link) end
   end)
   out:Hide()
-  d.OutputText = d:CreateFontString(nil, "ARTWORK", "GameFontHighlightMed2")
+  d.OutputText = c:CreateFontString(nil, "ARTWORK", "GameFontHighlightMed2")
   d.OutputText:SetPoint("LEFT", out, "RIGHT", 14, 17)
-  d.OutputText:SetPoint("RIGHT", d, "RIGHT", -40, 0)
+  d.OutputText:SetWidth(225) -- (the game's, Camelot: GetOutputItemMaxWidth)
   d.OutputText:SetJustifyH("LEFT")
-  d.RequiredText = d:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall2")
+  d.RequiredText = c:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall2")
   d.RequiredText:SetPoint("TOPLEFT", d.OutputText, "BOTTOMLEFT", 0, -3)
-  d.RequiredText:SetPoint("RIGHT", d, "RIGHT", -27, 0)
+  d.RequiredText:SetWidth(250) -- (the game's required tools', Camelot)
   d.RequiredText:SetJustifyH("LEFT")
-  d.Description = d:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall2")
+  d.Description = c:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall2")
   d.Description:SetPoint("TOPLEFT", out, "BOTTOMLEFT", 0, -14)
-  d.Description:SetPoint("RIGHT", d, "RIGHT", -27, 0)
+  d.Description:SetWidth(305) -- (the game's, Camelot: GetDescriptionWidth)
   d.Description:SetJustifyH("LEFT")
   d.Description:SetJustifyV("TOP")
-  d.ReagentsLabel = d:CreateFontString(nil, "BACKGROUND", "GameFontNormalSmall")
+  d.ReagentsLabel = c:CreateFontString(nil, "BACKGROUND", "GameFontNormalSmall")
   d.ReagentsLabel:SetPoint("TOPLEFT", d.Description, "BOTTOMLEFT", 0, -14)
   d.ReagentsLabel:SetJustifyH("LEFT")
   d.ReagentsLabel:Hide()
@@ -1318,14 +1392,14 @@ local function Build(parent)
   local okD, dd = pcall(CreateFrame, "DropdownButton", nil, v, "WowStyle1DropdownTemplate")
   if okD and dd then
     ui.dropdown = dd
-    dd:SetWidth(200)
-    dd:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, -BOTTOM_ROW + 4)
+    dd:SetWidth(180)
+    dd:SetPoint("TOPLEFT", v, "TOPLEFT", 60, -16) -- (at the top, left of the rank bar)
     if dd.SetDefaultText then dd:SetDefaultText(L.SPROF_CRAFTER) end
     dd:SetupMenu(function(_, root) CrafterMenu(root) end)
   end
   ui.delete = CreateFrame("Button", nil, v, "UIPanelCloseButtonNoScripts")
   ui.delete:SetSize(22, 22)
-  if ui.dropdown then ui.delete:SetPoint("LEFT", ui.dropdown, "RIGHT", 2, 0) else ui.delete:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 204, -BOTTOM_ROW + 4) end
+  if ui.dropdown then ui.delete:SetPoint("LEFT", ui.dropdown, "RIGHT", 2, 0) else ui.delete:SetPoint("TOPLEFT", v, "TOPLEFT", 242, -18) end
   ui.delete:SetScript("OnClick", function()
     local e = Selected()
     if not e or e.virtual then return end
@@ -1448,6 +1522,7 @@ function SP.ShowPage()
   state.sig = WindowSig()
   ui.page:Show()
   Look(frame)
+  if UpdateSave then UpdateSave() end
   if SP.OnShowPage then pcall(SP.OnShowPage, frame) end
   Refresh()
 end
@@ -1456,6 +1531,7 @@ function SP.HidePage()
   if ui.page and ui.page:IsShown() then
     ui.page:Hide()
     UncoverBars()
+    if UpdateSave then UpdateSave() end
     if tab then SetTabChecked(tab, false) end
     if SP.OnHidePage then pcall(SP.OnHidePage, ProfessionsFrame) end
   end
@@ -1470,6 +1546,8 @@ function UpdateSave()
   local linked, linkedName = nil, nil
   if api then linked, linkedName = Call(api.IsTradeSkillLinked) end
   if not (frame and frame:IsShown() and linked and Str(linkedName)) then saveButton:Hide() return end
+  -- (the saved professions' page over the window: the button is the game's page's, not shown over it)
+  if ui.page and ui.page:IsShown() then saveButton:Hide() return end
   local panel = ClassicPanel()
   local anchor = frame.CraftingPage and frame.CraftingPage.RankBar
   if panel then

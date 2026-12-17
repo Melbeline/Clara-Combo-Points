@@ -760,7 +760,14 @@ end
 function C.RecipesChanged() byItem = nil end
 
 -- A recipe, read now or kept from before
-function C.Recipe(id) return C.Read(id) or db.recipes[id] end
+-- (a recipe neither the game nor Reverse Engineering knows: the saved professions' reagents, seen in another player's
+-- window, Modules/SavedProfs)
+function C.Recipe(id)
+  local r = C.Read(id) or db.recipes[id]
+  local external = ns.SavedProfs and ns.SavedProfs.ExternalRecipe
+  if (not r or #r.r == 0) and external then return external(id) or r end
+  return r
+end
 
 -- The recipe making an item (one this character knows first)
 function C.RecipeFor(itemID)
