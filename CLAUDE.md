@@ -102,5 +102,6 @@ Reginald Holmsby pour l'Alliance, Mosh'gra pour la Horde) ne sont jamais signal�
 - RareScanner 1.60.1.21 à 1.60.1.23 : les télécharger par l'API CurseForge et ajouter leurs nouveaux rares dans les
   3 éditions.
 - L'utilisateur doit relancer `Installer.bat` avant de se connecter sur le compte de son ami.
-- Tâches programmées : « Entretien hebdo Clara Combo Points » (jeudi 0 h 01, heure de Paris) arrive dans la session
-  d'origine ; « Patch US WoW Forever (mardi) » ouvre une nouvelle session chaque mardi.
+- Tâches programmées : « Entretien hebdo Clara Combo Points » (jeudi 0 h 01, heure de Paris) et « Patch US WoW
+  Forever (mardi) » ouvrent chacune une nouvelle session à chaque fois. Un seul travail sur Clara à la fois : deux
+  sessions qui poussent sur les mêmes branches en même temps se gênent.
