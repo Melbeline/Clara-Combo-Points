@@ -3,7 +3,9 @@
 -- a creature or an object of their quest: after the other addons' lines, not when Questie or the game already
 -- shows that member, nothing for players, secret data or a name only part of an item's. Members by their whole name
 -- and GUID: each message says who sends it ("~First Surname~GUID" at its end), taken only from the member of that name
--- and GUID; a first name alone, an older Clara's message (without them), another's name: not taken
+-- and GUID; a first name alone, an older Clara's message (without them), another's name: not taken. A group without
+-- another Clara player: only "H" sent, nothing more (changes neither); the log once a member with Clara is heard, not
+-- twice when two answer at once; a fight's changes gathered 3 seconds
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -94,20 +96,35 @@ G.Update(true)
 Drain()
 check(#Sent() == 0, "not in a group: no message")
 
-out("== joining a group: asked for theirs, ours sent whole")
+out("== joining a group: only asked for theirs")
 S.group = "party"
 S.units = { party1 = { name = "Lia", surname = "Moon", guid = "Player-1-0001", player = true, class = "MAGE" } }
 M.Fire("GROUP_ROSTER_UPDATE")
 Timers(); Drain(); Timers(); Drain()
 local sent = Sent()
-check(#sent >= 2 and sent[1][2] == "H~Rogue Dark~Player-1" and sent[1][3] == "PARTY", "\"H\" first, to the party, saying who sends it: " .. tostring(sent[1] and sent[1][2]))
-local whole = sent[2] and sent[2][2] or ""
+check(#sent == 1 and sent[1][2] == "H~Rogue Dark~Player-1" and sent[1][3] == "PARTY", "\"H\" alone, to the party, saying who sends it: " .. tostring(sent[1] and sent[1][2]) .. " (" .. #sent .. ")")
+M.addonSent = {}
+log[1].objs[1].numFulfilled = 1
+M.Fire("QUEST_LOG_UPDATE"); Timers(); Drain()
+check(#Sent() == 0, "no other Clara player heard: a change sends nothing")
+log[1].objs[1].numFulfilled = 0
+
+out("== a member's Clara answers: ours sent whole, once")
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("H"), "PARTY", "Lia")
+Timers(); Drain(); Timers(); Drain()
+sent = Sent()
+check(G.HasPeer(), "Lia Moon: a Clara player")
+local whole = sent[1] and sent[1][2] or ""
 check(whole:find("~Rogue Dark~Player%-1$"), "each message ends with this character's whole name and GUID")
 check(whole:find("^F~") and whole:find("Q%^2904%^0%^A Fine Mess%^0,1,e,Kernobee rescued") and whole:find("Q%^2930%^0%^Data Rescue%^0,1,i,Prismatic Punch Card"),
   "then the whole log: " .. whole)
 local long = true
 for _, m in ipairs(sent) do if #m[2] > 255 then long = false end end
 check(long, "every message under the game's 255")
+local n = #sent
+M.Fire("CHAT_MSG_ADDON", "ClaraQuests", From("F~Q^1^0^x^1,2,i,y"), "PARTY", "Lia")
+Timers(); Drain()
+check(#Sent() == n, "her log heard a moment later: ours not sent again (" .. #Sent() - n .. ")")
 
 out("== a count changing: only that quest; a quest gone: said so")
 M.addonSent = {}
@@ -120,6 +137,21 @@ table.remove(log, 1)
 M.Fire("QUEST_REMOVED", 2904); Timers(); Drain()
 sent = Sent()
 check(#sent == 1 and Body(sent[1][2]) == "X^2904", "the quest gone: " .. tostring(sent[1] and sent[1][2]))
+
+out("== in a fight: a few kills gathered (3 seconds, 1 out of it)")
+M.addonSent = {}
+Timers()
+S.inCombat = true
+log[1].objs[1].numFulfilled = 0
+G.Soon(false) -- (as a quest event does)
+check(M.lastDelay == 3, "in a fight: " .. tostring(M.lastDelay) .. " s")
+Timers(); Drain()
+S.inCombat = false
+log[1].objs[1].numFulfilled = 1
+G.Soon(false)
+check(M.lastDelay == 1, "out of it: " .. tostring(M.lastDelay) .. " s")
+Timers(); Drain()
+check(#Sent() == 2, "each sent (" .. #Sent() .. ")")
 
 out("== many quests: several messages, each whole records")
 M.addonSent = {}

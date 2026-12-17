@@ -28,7 +28,7 @@ if ns:QolState("enhancedraidframes") == nil then out("(no Enhanced Raid Frames i
 M.Fire("ADDON_LOADED", "ClaraComboPoints"); E.loggedIn = true; M.Fire("PLAYER_LOGIN")
 
 check(ns:QolState("enhancedraidframes") == "standalone" and not ns.ERFRuns and ns.ERF == nil, "its own addon runs; the built-in one not loaded")
-check(LibStub("AceBucket-3.0", true) == nil and LibStub("LibDeflate", true) == nil, "nor its libraries")
+check(LibStub("AceBucket-3.0", true) == nil, "nor its libraries (LibDeflate is Clara's own now: the sync's compression)")
 check(disabled.EnhancedRaidFrames, "its own addon turned off for the character, from the next reload")
 M.Fire("PLAYER_LOGOUT")
 check(ClaraEnhancedRaidFramesDB and ClaraEnhancedRaidFramesDB.profiles.Default.rangeAlpha == 0.3, "its settings carried over")

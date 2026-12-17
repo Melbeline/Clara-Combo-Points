@@ -16,7 +16,7 @@ function LibStub:NewLibrary(major, minor)
   self.minors[major] = minor
   return self.libs[major], old and self.minors[major]
 end
-function LibStub:GetLibrary(major, silent) return self.libs[major] end
+function LibStub:GetLibrary(major, silent) return self.libs[major], self.minors[major] end -- (its minor too, as the real one)
 M.LoadAddon(ADDON_DIR, ns)
 -- (an edition shipping LibSharedMedia itself, as EnhancedRaidFrames's in the one with ClassicUI: that copy upgrades
 -- the fake in place, as LibStub does in the game, so the extra font is registered with it the way SharedMedia would)

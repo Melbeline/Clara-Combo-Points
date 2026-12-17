@@ -9,6 +9,7 @@
 -- Shared with every Clara player of the group, not only the player's own accounts (the user: "tous les personnages
 -- avec Clara envoie les données liées à ce module"; with the auction house prices, the exceptions to the own-accounts
 -- rule): Xxjeanne Darkxx, a stranger (no gold tracker, no sync of hers), sends and gets them as Lia Moon does.
+-- Nothing but "H" sent until a member with Clara is heard.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -58,10 +59,20 @@ local function Timers() local n = #(M.timers or {}) for _ = 1, n do M.RunTimer()
 local now = 100
 GetTime = function() return now end
 
-out("== in a group at login: everyone's asked for, ours sent")
+out("== in a group at login: everyone's asked for, nothing else")
 M.Fire("PLAYER_ENTERING_WORLD", true, false)
 Timers(); Timers()
-check(sent[1] and sent[1].text == "H~Elle Woods~Player-1" and sent[1].channel == "PARTY" and sent[1].prefix == "ClaraFriendsXP", "asked: H, saying who asks: " .. tostring(sent[1] and sent[1].text))
+check(#sent == 1 and sent[1].text == "H~Elle Woods~Player-1" and sent[1].channel == "PARTY" and sent[1].prefix == "ClaraFriendsXP", "asked: H alone, saying who asks: " .. tostring(sent[1] and sent[1].text) .. " (" .. #sent .. ")")
+out("== no other Clara player heard: our experience moving sends nothing")
+UnitXP = function() return 26300 end
+M.Fire("PLAYER_XP_UPDATE", "player")
+now = now + 5; Timers()
+check(#sent == 1, "nothing sent (" .. #sent .. ")")
+UnitXP = function() return 26071 end
+out("== a member's Clara answering: ours sent")
+local hx, hfrom = From("H", "party1")
+F.Heard(hx, "PARTY", hfrom)
+now = now + 5; Timers()
 check(sent[2] and sent[2].text == "X^40^26071^90700^30806^HUNTER~Elle Woods~Player-1", "ours: " .. tostring(sent[2] and sent[2].text))
 out("== the experience moving in a fight: one message, 5 seconds apart at most")
 local before = #sent

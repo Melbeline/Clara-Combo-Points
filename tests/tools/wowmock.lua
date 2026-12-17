@@ -704,6 +704,7 @@ function time() return 1700000000 + math.floor(M.now or 0) end
 local timerWraps = setmetatable({}, { __mode = "k" })
 C_Timer = { After = function(d, fn)
   M.timers = M.timers or {}
+  M.lastDelay = d -- (the delay asked, for a test to read: the timers run in order, whatever their delay)
   local gen = M.addonLoads or 0
   if gen ~= 0 then
     local own = fn
