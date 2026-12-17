@@ -8,8 +8,10 @@
 -- (Stratholme), the rares and rare elites of QuestieDB for Forever (1.1.6, which Forever Sightings and Forever Finds
 -- read), with their French and German names, Ragglesnout (Razorfen Downs), a rare of DungeonMaster (2.0.5), and the 29
 -- RareScanner for WoW Forever added up to 1.60.1.19 (its names in English, French and German from QuestieDB where it
--- has them); Mother Fang left out since then, a normal elite in Forever (RareScanner 1.60.1.20). A creature is known by
--- its ID here, and other players' sightings come by name, in their game's language.
+-- has them); Mother Fang left out since then, a normal elite in Forever (RareScanner 1.60.1.20). Up to 1.60.1.23 it adds
+-- none Clara lacks (Bruegal Ironknuckle and Ragglesnout, back in 1.60.1.23, are here already); Magister Hawkhelm, Lady
+-- Sesspira and Master Feardred, which 1.60.1.21 dropped, stay: still rares in QuestieDB for Forever (1.1.15). A creature
+-- is known by its ID here, and other players' sightings come by name, in their game's language.
 
 local _, ns = ...
 
