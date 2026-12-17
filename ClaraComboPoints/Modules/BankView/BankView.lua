@@ -18,8 +18,12 @@
 --   * its place: as Clara's quest log, beside the game's windows (one open: at the right of the rightmost, its top with
 --     theirs; none: back at its own place; moved by hand beside one: left there while it stays open), the quest log at
 --     its right in turn; with ClassicUI, one of its row's windows, as its quest log;
---   * a character whose bank was never seen: an empty bank, every texture drawn; "seen ... ago" under the slots.
--- The banks come from Reverse Engineering's data (Modules/Crafting: read each time a bank is open, sent at once to the
+--   * a character whose bank was never seen: an empty bank, every texture drawn; "seen ... ago" under the slots;
+--   * a Bags tab under the bank's page tabs (the game's backpack icon): the character's bags drawn the same way, its
+--     backpack, its four bags and its keyring (when it holds anything) in turn, their slots under "Bag Slots:" (each
+--     bag's icon, an empty bag slot empty; hovered: its slots lit blue); the character played's as they are now, the
+--     others' as they were when each last logged out; the search and the menus' green light count the bags too.
+-- The banks and bags come from Reverse Engineering's data (Modules/Crafting: read each time a bank is open, sent at once to the
 -- player's other characters online when it closes, shared between the player's own WoW accounts by the sync, never a
 -- friend's). A right click on the button: Clara's options (the Escape menu's Clara button too). In every item's
 -- tooltip: how many each of the player's characters has, in its bags, bank and mail, and the account bank. A box on
@@ -52,6 +56,11 @@ local QUEST_BORDER = TEXTURE_ITEM_QUEST_BORDER or "Interface\\ContainerFrame\\UI
 local CHAR_ICONS = { "Interface/ICONS/INV_SideTab_Bank_c60", "Interface/ICONS/ACHIEVEMENT_GUILDPERK_MOBILEBANKING",
   "Interface/ICONS/TRADE_ARCHAEOLOGY_CHESTOFTINYGLASSANIMALS", "Interface/ICONS/Ability_Racial_PackHobgoblin" }
 local ACCOUNT_ICON = "Interface/ICONS/UI_Warbands"
+-- (the Bags tab's and its backpack's icon, its keyring's: the game's bag bar, MainMenuBarBagButtons.xml)
+local BAGS_ICON = "Interface/Icons/ui-hud-actionbar-bag"
+local KEYRING_ICON = "Interface/ICONS/ui-hud-actionbar-keyring"
+local BAGS_TABS = 5 -- (a character's bags never seen: its backpack and four bag slots, empty)
+local BACKPACK_SLOTS = 16
 
 function ns:BankView() return not (self.sv and self.sv.bankView == false) end
 local Claim = function() end
@@ -172,13 +181,13 @@ end
 
 local state -- (the window's: below)
 
--- The characters listed: the character played, and the player's characters whose bank was seen (the list grows as
--- each one logs in and opens its bank); only one account's when its menu picked one; sorted as the gear's menu says.
+-- The characters listed: the character played, and the player's characters whose bank or bags were seen (the list grows
+-- as each one logs in); only one account's when its menu picked one; sorted as the gear's menu says.
 -- (The others the data knows, mailed to and never logged in here, are not listed.)
 local function Characters(all)
   local list, here = {}, false
   for key, c in pairs(C.db and C.db.chars or {}) do
-    if type(c) == "table" and c.view then list[#list + 1] = key; here = here or key == Me() end
+    if type(c) == "table" and (c.view or c.bv) then list[#list + 1] = key; here = here or key == Me() end
   end
   -- (this character, its bank kept or not: a bank never seen is shown empty, and the character played stays in the list
   -- whichever one is shown)
@@ -290,9 +299,27 @@ local function CharView(who)
   return c and c.view
 end
 
+-- A character's bags: this one's as they are now; else as they were last seen
+local function CharBags(who)
+  if who and who == Me() and C.LiveBags then
+    local live = C.LiveBags()
+    if live then return live end
+  end
+  local c = C.db.chars[who or ""]
+  return c and c.bv
+end
+
 local function CurrentView()
   if state.bank == "account" then return C.db.accountView end
+  if state.bank == "bags" then return CharBags(Who()) end
   return CharView(Who())
+end
+
+-- Bags never seen: a backpack of 16 slots, empty, its four bag slots empty
+local function EmptyBags()
+  local t = { BACKPACK_SLOTS }
+  for i = 2, BAGS_TABS do t[i] = 0 end
+  return { t = t, b = {}, k = {}, s = {}, m = BAGS_TABS, empty = true }
 end
 
 -- A bank never seen: the bank's own slots, all empty, its bag slots all locked (the newest bank seen tells how many
@@ -376,8 +403,12 @@ local function PageTab(i)
   end)
   tab:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    local text = self.bank == "account" and (ACCOUNT_BANK_PAGE_NUMBER or (L.BV_ACCOUNT .. " %d")) or (PAGE_NUMBER or "Page %d")
-    GameTooltip:SetText(text:format(self.page), 1, 1, 1)
+    if self.bank == "bags" then
+      GameTooltip:SetText(self.pages > 1 and (L.BV_INVENTORY .. " · " .. (PAGE_NUMBER or "Page %d"):format(self.page)) or L.BV_INVENTORY, 1, 1, 1)
+    else
+      local text = self.bank == "account" and (ACCOUNT_BANK_PAGE_NUMBER or (L.BV_ACCOUNT .. " %d")) or (PAGE_NUMBER or "Page %d")
+      GameTooltip:SetText(text:format(self.page), 1, 1, 1)
+    end
     GameTooltip:Show()
   end)
   tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -391,8 +422,8 @@ local function LayTabs(view)
     for page = 1, pages do
       n = n + 1
       local tab = PageTab(n)
-      tab.bank, tab.page = bank, page
-      tab.Icon:SetTexture(bank == "account" and ACCOUNT_ICON or CHAR_ICONS[min(page, #CHAR_ICONS)])
+      tab.bank, tab.page, tab.pages = bank, page, pages
+      tab.Icon:SetTexture(bank == "account" and ACCOUNT_ICON or bank == "bags" and BAGS_ICON or CHAR_ICONS[min(page, #CHAR_ICONS)])
       tab:ClearAllPoints()
       if last then tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -2) else tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, -60) end
       local on = state.bank == bank and state.page == page
@@ -403,17 +434,35 @@ local function LayTabs(view)
     end
   end
   Add("char", Pages(state.bank == "char" and view or (CharView(Who()) or EmptyView())))
+  Add("bags", Pages(state.bank == "bags" and view or (CharBags(Who()) or EmptyBags())))
   if C.db.accountView then Add("account", Pages(C.db.accountView)) end
   for i = n + 1, #pageTabs do pageTabs[i]:Hide() end
 end
 
 -- The bag slots under the slots (the game's RefreshBagButtons): one for each of the bank's tabs past its first, its
 -- bag's icon and quality; a lock on each one not bought
-local function LayBags(view)
+local function LayBags(view, bags)
   local most = view and view.m or MAX_TABS
   for j, b in ipairs(bagButtons) do
     local tab = j + 1
-    if tab <= most then
+    if bags then
+      -- (the bags: the backpack first, each bag, the keyring; an empty bag slot drawn empty, no lock)
+      b.bags = true
+      if j <= most then
+        local bag = view.k and view.k[j] or nil
+        local id = bag and tonumber(bag:match("^item:(%d+)"))
+        local icon = j == 1 and BAGS_ICON or (j == view.y and KEYRING_ICON) or (view.b and view.b[j]) or nil
+        b.tab, b.bought, b.bag, b.kind = j, true, bag, j == 1 and "backpack" or (j == view.y and "keyring" or "bag")
+        if SetItemButtonTexture then SetItemButtonTexture(b, icon) elseif b.icon then b.icon:SetTexture(icon) end
+        if SetItemButtonQuality then pcall(SetItemButtonQuality, b, bag and Quality(id) or nil, id) end
+        b.DisabledOverlay:Hide()
+        b:Show()
+      else
+        b.tab, b.bought, b.bag, b.kind = nil, false, nil, nil
+        b:Hide()
+      end
+    elseif tab <= most then
+      b.bags, b.kind = nil, nil
       local bought = view ~= nil and view.t[tab] ~= nil
       local bag = bought and view.k and view.k[tab] or nil
       local id = bag and tonumber(bag:match("^item:(%d+)"))
@@ -424,6 +473,7 @@ local function LayBags(view)
       b.DisabledOverlay:SetShown(not bought)
       b:Show()
     else
+      b.bags, b.kind = nil, nil
       b.tab, b.bought, b.bag = nil, false, nil
       b:Hide()
     end
@@ -433,7 +483,7 @@ end
 Refresh = function()
   if not (frame and frame:IsShown()) then return end
   local seen = CurrentView()
-  local view = seen or EmptyView()
+  local view = seen or (state.bank == "bags" and EmptyBags() or EmptyView())
   local total = Total(view)
   local pages = Pages(view)
   if state.page > pages then state.page = pages end
@@ -472,14 +522,18 @@ Refresh = function()
       b:Hide()
     end
   end
-  LayBags(not account and view or nil)
+  local bags = state.bank == "bags"
+  LayBags(not account and view or nil, bags)
   for _, b in ipairs(bagButtons) do if account then b:Hide() end end
   bagText:SetShown(not account)
-  local name = account and L.BV_ACCOUNT or L.BV_TITLE:format(Who() and NameOf(Who()) or MyName())
+  local name = account and L.BV_ACCOUNT
+    or L[bags and "BV_BAGS_TITLE" or "BV_TITLE"]:format(Who() and NameOf(Who()) or MyName())
   if frame.SetTitle then frame:SetTitle(name) end
   local ago = Ago(seen and seen.at)
   local page = pages > 1 and ("  ·  " .. L.BV_PAGE:format(state.page, pages)) or ""
-  if not seen then
+  if bags then
+    seenText:SetText(not seen and L.BV_BAGS_NEVER or seen.live and (L.BV_BAGS_LIVE .. page) or (L.BV_SEEN:format(ago or "?") .. page))
+  elseif not seen then
     -- (this character at its open bank, nothing read: why, in place of "never seen")
     local why, tabs
     if not account and Who() == Me() and C.BankWhy then why, tabs = C.BankWhy() end
@@ -586,7 +640,13 @@ local function BagButton(j)
     local shown = false
     if self.bought and self.bag then shown = pcall(GameTooltip.SetHyperlink, GameTooltip, self.bag) end
     if not shown then
-      GameTooltip:SetText(self.bought and (BANK_BAG or L.BV_BAG) or (BANK_BAG_PURCHASE or L.BV_BAG_BUY))
+      if self.bags then
+        local backpack = type(BACKPACK_TOOLTIP) == "string" and BACKPACK_TOOLTIP or L.BV_BACKPACK
+        local keyring = type(KEYRING) == "string" and KEYRING or L.BV_KEYRING
+        GameTooltip:SetText(self.kind == "backpack" and backpack or self.kind == "keyring" and keyring or L.BV_NO_BAG)
+      else
+        GameTooltip:SetText(self.bought and (BANK_BAG or L.BV_BAG) or (BANK_BAG_PURCHASE or L.BV_BAG_BUY))
+      end
     end
     GameTooltip:Show()
     Glow(self.tab)
@@ -599,7 +659,8 @@ local function BagButton(j)
   return b
 end
 
--- A bank holding an item the search names (any of its slots); never with no search
+-- A bank (or bags) holding an item the search names (any of its slots); never with no search; a character's: its bank
+-- or its bags
 local function ViewHolds(view, text)
   if text == "" or type(view) ~= "table" or type(view.s) ~= "table" then return false end
   for _, entry in pairs(view.s) do
@@ -608,7 +669,7 @@ local function ViewHolds(view, text)
   end
   return false
 end
-local function BankHolds(key, text) return ViewHolds(CharView(key), text) end
+local function BankHolds(key, text) return ViewHolds(CharView(key), text) or ViewHolds(CharBags(key), text) end
 ns.BankViewHolds = BankHolds -- (for the tests)
 
 -- A menu row lit green while its bank (or one of its account's) holds what the search names: the game's own row
@@ -655,7 +716,7 @@ local function Menu(root)
     local c = C.db.chars[key]
     local label = ("|c%s%s|r"):format(ClassHex(c and c.class), NameOf(key))
     local radio = root:CreateRadio(label, function() return Who() == key end, function()
-      state.who, state.bank, state.page = key, "char", 1
+      state.who, state.bank, state.page = key, state.bank == "bags" and "bags" or "char", 1
       if ns.sv then ns.sv.bankViewWho = key end -- (the last one picked: shown first next time, the box on)
       Refresh()
     end, key)
@@ -687,7 +748,7 @@ local function AccountMenu(root)
     local list = Characters()
     local listed = false
     for _, key in ipairs(list) do listed = listed or key == Who() end
-    if id and not listed and list[1] then state.who, state.bank, state.page = list[1], "char", 1 end
+    if id and not listed and list[1] then state.who, state.bank, state.page = list[1], state.bank == "bags" and "bags" or "char", 1 end
     Refresh()
   end
   root:CreateRadio(L.BV_ALL_ACCOUNTS, function() return state.account == nil end, function() Pick(nil) end, "all")
@@ -955,7 +1016,7 @@ function ns.BankViewToggle(who)
   if frame:IsShown() and not who then frame:Hide() else frame:Show(); Refresh() end
 end
 
--- (the bank just seen, or another character's bank come by the sync, the window open: shown again)
+-- (the bank or the bags just seen, or another character's come by the sync, the window open: shown again)
 C.BankSeen = function() if frame and frame:IsShown() then Refresh() end end
 
 ---------------------------------------------------------------------------

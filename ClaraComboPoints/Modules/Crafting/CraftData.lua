@@ -3,6 +3,7 @@
 -- shared with the other WoW accounts (Modules/Sync):
 --   the account's characters' bags, bank and mailbox, read when each is open (each with when, the newer
 --   wins), and each mail sent to one of them (counted on it until it opens its mail); the account bank;
+--   each character's bank and bags slot by slot too (Modules/BankView shows them: its bank, its Bags tab);
 --   the recipes seen in a professions window, any character's: what each makes, how many, from what,
 --   and who knows it, so that a reagent made by another profession shows its own reagents too.
 -- Also the search (a recipe found by its name or one of its reagents; "Name" in quotes: that recipe
@@ -41,12 +42,15 @@ end
 -- A bank as it was seen, slot by slot (Modules/BankView shows it): { at = when, t = { slots of each tab, in order },
 -- b = { [tab] = its bag's icon }, k = { [tab] = its bag ("item:...") }, m = the bank's tabs at most (its own and its
 -- bag slots, bought or not), s = { [slot over all the tabs] = "item:...;count", ";q" after it a quest item, ";!" one
--- that starts a quest not taken yet } }
+-- that starts a quest not taken yet } }. A character's bags the same way (its "bv"): its backpack first (tab 1), its
+-- four bags (2 to 5: b, its bag's icon, k, its bag; an empty bag slot, no slot), its keyring last when it holds anything
+-- (y: its tab); m: their number.
 local function CleanView(v)
   if type(v) ~= "table" or type(v.t) ~= "table" or type(v.s) ~= "table" then return nil end
   local out = { at = type(v.at) == "number" and v.at or 0, t = {}, b = {}, s = {}, k = {},
     m = type(v.m) == "number" and v.m >= 1 and v.m <= 20 and floor(v.m) or nil,
-    f = type(v.f) == "string" and #v.f > 0 and #v.f < 60 and v.f or nil } -- (f: the character's whole name)
+    f = type(v.f) == "string" and #v.f > 0 and #v.f < 60 and v.f or nil, -- (f: the character's whole name)
+    y = type(v.y) == "number" and v.y >= 2 and v.y <= 12 and floor(v.y) or nil } -- (y: a bags' keyring tab)
   for i, bag in pairs(type(v.k) == "table" and v.k or {}) do
     if type(i) == "number" and i >= 2 and i <= 20 and type(bag) == "string" and #bag < 200 and bag:find("^item:%d+") then out.k[i] = bag end
   end
@@ -74,7 +78,8 @@ local function Clean(db)
     if type(key) == "string" and key:find("-", 1, true) and type(c) == "table" then
       chars[key] = { bags = Counts(c.bags), bank = Counts(c.bank), mail = Counts(c.mail),
         mailAt = type(c.mailAt) == "number" and c.mailAt or nil, at = type(c.at) == "number" and c.at or 0,
-        class = type(c.class) == "string" and c.class or nil, remote = c.remote == true or nil, view = CleanView(c.view) }
+        class = type(c.class) == "string" and c.class or nil, remote = c.remote == true or nil, view = CleanView(c.view),
+        bv = CleanView(c.bv) }
     end
   end
   -- the mails sent to the account's characters: { to, at, items } each, by a key of its own
@@ -401,13 +406,6 @@ local function Same(a, b)
   return true
 end
 
-function C.ScanBags()
-  if not Bound() then return end
-  local bags = Scan(BAGS)
-  if Same(bags, mine.bags) and mine.at > 0 then return end
-  mine.bags, mine.at = bags, time()
-  Touch("h", me)
-end
 -- A slot's quest mark, as the game's bank shows it: ";q" a quest item (its gold border), ";!" one that starts a quest
 -- not taken yet (its "!"); "" else
 local function QuestMark(bag, slot)
@@ -484,9 +482,11 @@ function C.BankReport()
   local last = lastRead and ("last read %s ago (%d slots in %d tabs, open by %s)"):format(
     SecondsToTime and SecondsToTime(math.max(1, time() - lastRead.at)) or math.max(1, time() - lastRead.at) .. " s", lastRead.slots,
     lastRead.tabs, lastRead.by) or "not read this session"
-  return ("bank: this character %s%s, banks seen %d%s%s, the account bank %s, the bank %s, %s%s"):format(tostring(me or "not known yet"),
+  local bagsKept = 0
+  for _, c in pairs(db and db.chars or {}) do if type(c) == "table" and c.bv then bagsKept = bagsKept + 1 end end
+  return ("bank: this character %s%s, banks seen %d%s%s, bags kept %d, the account bank %s, the bank %s, %s%s"):format(tostring(me or "not known yet"),
     me and db and db.chars[me] and db.chars[me].view and " (its bank kept)" or (me and " (its bank not kept)" or ""),
-    seen, #names > 0 and " (" or "", table.concat(names, ", ") .. (#names > 0 and ")" or ""),
+    seen, #names > 0 and " (" or "", table.concat(names, ", ") .. (#names > 0 and ")" or ""), bagsKept,
     db and db.accountView and "seen" or "never seen",
     BankOpen() and ("open, its tabs " .. (#tabs > 0 and table.concat(tabs, " ") or "none")) or "closed", last,
     C.putBack > 0 and (", its entry put back " .. C.putBack .. " time(s)") or "")
@@ -500,7 +500,7 @@ local function SameView(a, b)
   for i, v in pairs(a.b) do if b.b[i] ~= v then return false end end
   for i, v in pairs(a.k or {}) do if (b.k or {})[i] ~= v then return false end end
   for i in pairs(b.k or {}) do if not (a.k or {})[i] then return false end end
-  return a.f == b.f and a.m == b.m
+  return a.f == b.f and a.m == b.m and a.y == b.y
 end
 
 -- This character's whole name ("First Surname"), kept with its bank as seen
@@ -508,6 +508,57 @@ local function WholeName()
   local ok, name = pcall(ns.FullName, ns, "player")
   if ok and type(name) == "string" and name ~= "" and #name < 60 then return name end
   return nil
+end
+
+-- This character's bags slot by slot, as the bank's view (Modules/BankView's Bags tab): its backpack, its four bags
+-- (each bag's icon and item from its equipment slot), its keyring after them while it holds anything
+local KEYRING = B.Keyring or KEYRING_CONTAINER or -1
+local function BagsView()
+  local api = C_Container
+  local view = ViewOf({ 0, 1, 2, 3, 4 })
+  if not view then return nil end
+  for i = 2, 5 do
+    local okI, inv = pcall(api.ContainerIDToInventoryID, i - 1)
+    if okI and type(inv) == "number" and not issecret(inv) then
+      local okT, icon = pcall(GetInventoryItemTexture, "player", inv)
+      if okT and icon and not issecret(icon) then view.b[i] = icon end
+      local okL, link = pcall(GetInventoryItemLink, "player", inv)
+      local item = okL and type(link) == "string" and not issecret(link) and link:match("|H(item:[%-%d:]+)|h")
+      if item then view.k[i] = item:gsub(":+$", "") end
+    end
+  end
+  local keys = ViewOf({ KEYRING })
+  if keys and next(keys.s) and (keys.t[1] or 0) > 0 then
+    local at = 0
+    for _, n in ipairs(view.t) do at = at + n end
+    local i = #view.t + 1
+    view.t[i], view.y = keys.t[1], i
+    for slot, entry in pairs(keys.s) do view.s[at + slot] = entry end
+  end
+  view.m = #view.t
+  view.f = WholeName()
+  return view
+end
+C.BagsView = BagsView -- (for the tests)
+
+-- This character's bags, as they are now (the Bags tab shows the character played's so)
+function C.LiveBags()
+  if not me then return nil end
+  local view = BagsView()
+  if view then view.at, view.live = time(), true end
+  return view
+end
+
+-- Its bags read again (each bag changed, the world entered): their counts and their slots; what changed sent on
+function C.ScanBags()
+  if not Bound() then return end
+  local bags = Scan(BAGS)
+  local bv = BagsView()
+  if Same(bags, mine.bags) and mine.at > 0 and (not bv or SameView(bv, mine.bv)) then return end
+  mine.bags, mine.at = bags, time()
+  if bv then bv.at = mine.at; mine.bv = bv end
+  Touch("h", me)
+  if C.BankSeen then C.BankSeen() end -- (the bank window open on its Bags tab: shown again)
 end
 
 -- The account bank viewable here: not locked, as the game tells (as Syndicator reads it)

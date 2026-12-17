@@ -219,14 +219,14 @@ if C then
     stamp = function(d, key) local c = d.craft.chars[key]; return c and c.at or 0 end,
     get = function(d, key)
       local c = d.craft.chars[key]
-      return c and { bags = c.bags, bank = c.bank, mail = c.mail, mailAt = c.mailAt, at = c.at, class = c.class, remote = c.remote, view = c.view } or nil
+      return c and { bags = c.bags, bank = c.bank, mail = c.mail, mailAt = c.mailAt, at = c.at, class = c.class, remote = c.remote, view = c.view, bv = c.bv } or nil
     end,
     put = function(key, rec)
       -- (by its whole name only: an older Clara's first-name entry tells no one; never this character's own)
       if type(key) ~= "string" or not Id.IsWhole(key) or key == C.me or Id.IsMe(key) or type(rec) ~= "table" then return end
       local clean = C.Clean({ chars = { [key] = rec } }).chars[key]
       if clean then C.db.chars[key] = clean end
-      if clean and C.BankSeen then C.BankSeen() end -- (the bank window open: that character's bank shown as it is now)
+      if clean and C.BankSeen then C.BankSeen() end -- (the bank window open: that character's bank and bags shown as they are now)
     end,
   }
   K.s = { buckets = 4,
