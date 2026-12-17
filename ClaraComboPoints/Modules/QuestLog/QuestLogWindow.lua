@@ -617,18 +617,24 @@ end
 -- Beside the game's windows, as the game puts its own side by side: a window of the game open (the mail, the
 -- character's, the communities', the macros'...), the log stands at its right, its top with theirs; none open
 -- any more, back at its own place. The world map left out (the log over it, as before). Moved by hand while beside
--- one: left where it is put while that window stays open (and that place kept as its own).
+-- one: left where it is put while that window stays open (and that place kept as its own). Clara's bank window (from
+-- anywhere, Modules/BankView: itself beside the game's windows) counts as one of them: the log at its right.
 local BESIDE_GAP, BESIDE_RISE = 24, 12 -- (its book's ring clear of the window; its top as high above theirs as at home)
 local beside, besideHooked, leftBeside = nil, setmetatable({}, { __mode = "k" }), nil
 local PANEL_AREAS = { "left", "doublewide", "center", "right" }
 local function ScreenOf(f) return f:GetEffectiveScale() / UIParent:GetEffectiveScale() end
--- The rightmost of the game's windows open now: it, its right edge and its top in the screen's units
+-- The rightmost of the game's windows open now (and Clara's bank's): it, its right edge and its top in the screen's units
 local function RightmostPanel()
   if type(GetUIPanel) ~= "function" then return nil end
   local best
+  local candidates = {}
   for _, key in ipairs(PANEL_AREAS) do
     local ok, p = pcall(GetUIPanel, key)
-    if ok and type(p) == "table" and p ~= frame and p ~= WorldMapFrame and p.IsShown and p:IsShown() then
+    if ok then candidates[#candidates + 1] = p end
+  end
+  candidates[#candidates + 1] = _G.ClaraBankFrame
+  for _, p in ipairs(candidates) do
+    if type(p) == "table" and p ~= frame and p ~= WorldMapFrame and p.IsShown and p:IsShown() then
       local right, top = p:GetRight(), p:GetTop()
       if right and top then
         local s = ScreenOf(p)

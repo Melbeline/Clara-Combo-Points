@@ -251,6 +251,28 @@ local function FormMacro(spell, id, bar)
   return ("/cast [stealth] %s; %s"):format(name, need.stealth)
 end
 
+-- For the game's own action bars (ActionForms.lua), the same reading of what a spell needs: the condition a secure
+-- snippet reads with SecureCmdOptionParse, "action" when all is there (the bar's own action, untouched), else the macro
+-- of what is missing first ("/cast Bear Form", then "/cast Prowl"); nil for a spell that needs nothing (or a form
+-- without a name to cast). Two forms on two lines (Feral Charge): either form will do, the first one taken first.
+function ns:FormCondition(id, bar)
+  bar = bar or StanceBar()
+  local need = type(id) == "number" and Needs(id, bar)
+  if not need then return end
+  if need.forms then
+    local forms, form = table.concat(need.forms, "/"), bar.names[need.forms[1]]
+    if not form then return end
+    if need.stealth then
+      return ("[form:%s,stealth] action; [form:%s] /cast %s; /cast %s"):format(forms, forms, need.stealth, form)
+    end
+    return ("[form:%s] action; /cast %s"):format(forms, form)
+  end
+  return ("[stealth] action; /cast %s"):format(need.stealth)
+end
+ns.FormStanceBar = StanceBar
+-- (a new spell or form: what each spell needs read again)
+function ns:FormForget() wipe(needs) wipe(firstAt) end
+
 ---------------------------------------------------------------------------
 -- Buttons
 ---------------------------------------------------------------------------

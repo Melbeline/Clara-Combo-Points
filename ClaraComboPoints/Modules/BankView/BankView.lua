@@ -13,7 +13,11 @@
 --     of the WoW accounts (ICKSTU, WANJ, WoW1: the gold tracker's) that keeps only one account's characters in the list,
 --     or All; a gear by the close button: how the list is sorted (by level, the highest or the lowest first, by role as
 --     in the mail's list, by name, by the last visit to the bank, by account), and the character played at the top;
---   * its search box lights the items whose name holds the text, as the game's (the others darkened);
+--   * its search box lights the items whose name holds the text, as the game's (the others darkened), and in the two
+--     menus the characters whose bank holds one, and their accounts (lit green);
+--   * its place: as Clara's quest log, beside the game's windows (one open: at the right of the rightmost, its top with
+--     theirs; none: back at its own place; moved by hand beside one: left there while it stays open), the quest log at
+--     its right in turn; with ClassicUI, one of its row's windows, as its quest log;
 --   * a character whose bank was never seen: an empty bank, every texture drawn; "seen ... ago" under the slots.
 -- The banks come from Reverse Engineering's data (Modules/Crafting: read each time a bank is open, sent at once to the
 -- player's other characters online when it closes, shared between the player's own WoW accounts by the sync, never a
@@ -36,6 +40,7 @@ local PER_PAGE, COLUMNS = 88, 8           -- (its maximumTotalSlotsPerPage, its 
 local SLOT, GAP_X, GAP_Y = 37, 13, 10     -- (an item button, the room between two: uniform spacing)
 local FIRST_X, FIRST_Y = 47, -63          -- (its first slot)
 local BAG_X, BAG_Y, BAG_STEP = 200, 115, 50 -- (its first bag slot, from its bottom left; the next ones; at 0.75)
+local TAB_ROOM = 48        -- the page tabs' room past its right edge (43 wide) and a little gap
 local MAX_TABS = 9          -- the bank's tabs at most where its view does not tell (its own and 8 bag slots)
 local BASE_SLOTS = 48       -- the bank's own slots where no bank seen tells (a bank never seen: drawn empty)
 local TIP_MAX = 8           -- characters listed in an item's tooltip, at most
@@ -309,6 +314,9 @@ local function Matches(id, text)
   return ns:SearchKey(name):find(text, 1, true) ~= nil
 end
 
+-- The search's text (the game's way: folded, accents and case aside); "" with no search
+local function SearchText() return search and ns:SearchKey(search:GetText() or "") or "" end
+
 local function Quality(id)
   local q = id and C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id) or nil
   if issecret(q) then return nil end
@@ -433,7 +441,7 @@ Refresh = function()
   local shownSlots = max(0, min(PER_PAGE, total - from))
   local rows = ceil(shownSlots / COLUMNS)
   frame:SetHeight(BASE_HEIGHT + max(0, rows - BASE_ROWS) * ROW_HEIGHT)
-  local text = search and ns:SearchKey(search:GetText() or "") or ""
+  local text = SearchText()
   -- (each slot's tab: the bank's own first, then each bag's in turn)
   local tabOf, at = {}, 0
   for tab, n in ipairs(view.t) do
@@ -591,6 +599,37 @@ local function BagButton(j)
   return b
 end
 
+-- A bank holding an item the search names (any of its slots); never with no search
+local function ViewHolds(view, text)
+  if text == "" or type(view) ~= "table" or type(view.s) ~= "table" then return false end
+  for _, entry in pairs(view.s) do
+    local item, _, id = Parse(entry)
+    if item and Matches(id, text) then return true end
+  end
+  return false
+end
+local function BankHolds(key, text) return ViewHolds(CharView(key), text) end
+ns.BankViewHolds = BankHolds -- (for the tests)
+
+-- A menu row lit green while its bank (or one of its account's) holds what the search names: the game's own row
+-- highlight (MenuVariants.CreateHighlight, the gradient shown under the mouse) in green, kept shown
+local LIT_R, LIT_G, LIT_B = 0.15, 1, 0.2
+local function LightRow(radio)
+  if type(radio) ~= "table" or not radio.AddInitializer then return end
+  radio:AddInitializer(function(button)
+    if not button.AttachTexture then return end
+    local lit = button:AttachTexture()
+    lit:SetAllPoints()
+    if lit.SetBlendMode then lit:SetBlendMode("ADD") end
+    lit:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    lit:SetDrawLayer("BACKGROUND")
+    lit:SetVertexColor(LIT_R, LIT_G, LIT_B)
+    lit:SetAlpha(1)
+    lit:Show()
+    button.claraBankLit = lit -- (for the tests)
+  end)
+end
+
 -- A character's level at the right of its row: the character shown's in gold, the highest level's in white, the others'
 -- in green (the game's menus: a font string attached, as the chat menu's shortcuts)
 local function LevelText(key)
@@ -611,6 +650,7 @@ local function Menu(root)
   local listed = false
   for _, key in ipairs(list) do listed = listed or key == who end
   if who and not listed then table.insert(list, 1, who) end
+  local text = SearchText()
   for _, key in ipairs(list) do
     local c = C.db.chars[key]
     local label = ("|c%s%s|r"):format(ClassHex(c and c.class), NameOf(key))
@@ -634,6 +674,7 @@ local function Menu(root)
         end
       end)
     end
+    if BankHolds(key, text) then LightRow(radio) end
   end
 end
 ns.BankViewMenu = Menu -- (for the tests)
@@ -662,8 +703,17 @@ local function AccountMenu(root)
     if ra ~= rb then return ra < rb end
     return tostring(a) < tostring(b)
   end)
+  -- (an account lit when one of its characters' banks holds what the search names)
+  local text, holds = SearchText(), {}
+  if text ~= "" then
+    for _, key in ipairs(Characters(true)) do
+      local id = AccountOf(key)
+      if id and not holds[id] and BankHolds(key, text) then holds[id] = true end
+    end
+  end
   for _, id in ipairs(ids) do
-    root:CreateRadio(AccountName(id) or "?", function() return state.account == id end, function() Pick(id) end, id)
+    local radio = root:CreateRadio(AccountName(id) or "?", function() return state.account == id end, function() Pick(id) end, id)
+    if holds[id] then LightRow(radio) end
   end
 end
 ns.BankViewAccountMenu = AccountMenu -- (for the tests)
@@ -690,6 +740,94 @@ local function GearMenu(root)
 end
 ns.BankViewGearMenu = GearMenu -- (for the tests)
 
+---------------------------------------------------------------------------
+-- Its place, as Clara's quest log (QuestLogWindow.lua): a window of the game open (the mail, the character's, the
+-- communities', the macros'...), it stands at the right of the rightmost one, its top with theirs, the game's own gap
+-- between them; none open any more, back at its own place. The world map left out (the bank over it). Moved by hand
+-- while beside one: left where it is put while that window stays open (that place kept as its own). Clara's quest log
+-- stands at its right in turn. With ClassicUI (its quest log one of the windows of its row): one of that row's windows
+-- too, laid out by ClassicUI with the game's, as its quest log.
+---------------------------------------------------------------------------
+local HOME_X, HOME_Y = 16, -116
+local BESIDE_GAP = 32 -- (the game's panel manager's own gap, PANEl_SPACING_X)
+local PANEL_AREAS = { "left", "doublewide", "center", "right" }
+local beside, leftBeside, inRow = nil, nil, false
+local besideHooked = setmetatable({}, { __mode = "k" })
+local function ScreenOf(f) return f:GetEffectiveScale() / UIParent:GetEffectiveScale() end
+-- The rightmost of the game's windows open now: it, its right edge and its top in the screen's units
+local function RightmostPanel()
+  if type(GetUIPanel) ~= "function" then return nil end
+  local best
+  for _, key in ipairs(PANEL_AREAS) do
+    local ok, p = pcall(GetUIPanel, key)
+    if ok and type(p) == "table" and p ~= frame and p ~= WorldMapFrame and p.IsShown and p:IsShown() then
+      local right, top = p:GetRight(), p:GetTop()
+      if right and top then
+        local sc = ScreenOf(p)
+        right, top = right * sc, top * sc
+        if not best or right > best.right then best = { panel = p, right = right, top = top } end
+      end
+    end
+  end
+  return best
+end
+local function PlaceHome()
+  local pos = ns.sv and ns.sv.bankViewPos
+  local x, y = HOME_X, HOME_Y
+  if type(pos) == "table" and type(pos[1]) == "number" and type(pos[2]) == "number" then x, y = pos[1], pos[2] end
+  local scale = frame:GetScale()
+  frame:ClearAllPoints()
+  frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x / scale, y / scale)
+end
+-- Clara's quest log placed again after it (at its right, the bank being the rightmost window)
+local function QuestLogAfter()
+  local Q = ns.QuestLogPrivate
+  local QL = Q and Q.QL
+  if QL and QL.PlaceBeside then pcall(QL.PlaceBeside) end
+end
+local Place
+local function PlaceSoon() if C_Timer and C_Timer.After then C_Timer.After(0, function() if Place then Place() end end) end end
+Place = function()
+  if not (frame and frame:IsShown()) or frame.moving or inRow then return end
+  local b = RightmostPanel()
+  if b and leftBeside == b.panel then QuestLogAfter() return end -- (moved by hand beside this one: left there)
+  leftBeside = nil
+  if b then
+    beside = b.panel
+    if not besideHooked[b.panel] and b.panel.HookScript then
+      besideHooked[b.panel] = true
+      b.panel:HookScript("OnHide", PlaceSoon) -- (closed by any path, the panel manager's or a plain Hide)
+    end
+    local scale = frame:GetScale()
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", (b.right + BESIDE_GAP) / scale, (b.top - UIParent:GetHeight()) / scale)
+  else
+    beside = nil
+    PlaceHome()
+  end
+  QuestLogAfter()
+end
+ns.BankViewPlace = function() if Place then Place() end end -- (for the tests)
+ns.BankViewBeside = function() return beside end
+-- (a window of the game opened or closed through its panel manager: placed at once, the manager done)
+for _, name in ipairs({ "ShowUIPanel", "HideUIPanel", "UpdateUIPanelPositions" }) do
+  if type(_G[name]) == "function" then
+    hooksecurefunc(name, function() if frame and frame:IsShown() then Place() end end)
+  end
+end
+-- Dropped by hand: that place kept as its own (in the screen's units); beside a window, left there while it stays open
+local function Dropped()
+  frame.moving = nil
+  local left, top = frame:GetLeft(), frame:GetTop()
+  if inRow or not (left and top) then return end
+  Call(frame, "SetUserPlaced", false) -- (Clara keeps its place, not the game's layout file)
+  local sc = ScreenOf(frame)
+  if ns.sv then ns.sv.bankViewPos = { math.floor(left * sc + 0.5), math.floor(top * sc - UIParent:GetHeight() + 0.5) } end
+  if beside then leftBeside = beside end
+  PlaceHome()
+  QuestLogAfter()
+end
+
 local function Build()
   frame = CreateFrame("Frame", "ClaraBankFrame", UIParent, "PortraitFrameTemplate")
   frame:SetSize(WIDTH, BASE_HEIGHT)
@@ -700,9 +838,17 @@ local function Build()
   frame:SetMovable(true)
   Call(frame, "SetClampedToScreen", true)
   Call(frame, "RegisterForDrag", "LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+  frame:SetScript("OnDragStart", function(self) self.moving = true self:StartMoving() end)
+  frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() Dropped() end)
   frame:Hide()
+  -- (with ClassicUI: one of its row's windows, Era's bank's panel number: beside its quest log, closing none)
+  local cui = ns.QolRuns and ns:QolRuns("classicui") and ns.ClassicUIPrivate
+  if cui and cui.RegisterClassicWindow then
+    inRow = true
+    pcall(cui.RegisterClassicWindow, frame, 6)
+    -- (its room in the row: its width and its page tabs past its right edge, as ClassicUI's side-tab windows)
+    if cui.SetSlotWidth then pcall(cui.SetSlotWidth, frame, WIDTH + TAB_ROOM) end
+  end
   if UISpecialFrames then table.insert(UISpecialFrames, "ClaraBankFrame") end
   if frame.SetPortraitToAsset then pcall(frame.SetPortraitToAsset, frame, "Interface/ICONS/INV_SideTab_Bank_c60") end
   -- (the game's bank: its tiled background, its inset border, its edge shadows, its divider)
@@ -777,13 +923,16 @@ local function Build()
 
   seenText = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   seenText:SetPoint("BOTTOM", 0, 10)
-  frame:SetScript("OnShow", function()
+  frame:HookScript("OnShow", function()
     if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_BACKPACK_OPEN) end
+    leftBeside = nil
+    Place()
     Refresh()
   end)
-  frame:SetScript("OnHide", function()
+  frame:HookScript("OnHide", function()
     Glow(nil)
     if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_BACKPACK_CLOSE) end
+    if not inRow and C_Timer and C_Timer.After then C_Timer.After(0, QuestLogAfter) end -- (the quest log back home)
   end)
   ns.BankViewFrame, ns.BankViewButtons, ns.BankViewSearch = frame, buttons, search -- (for the tests)
   ns.BankViewTabs, ns.BankViewBags, ns.BankViewSeen, ns.BankViewDropdown = pageTabs, bagButtons, seenText, dropdown

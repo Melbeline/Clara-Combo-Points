@@ -204,6 +204,16 @@ local function Build()
   Check("SP_SURNAME_PER_CHAR", ns.SurnamePerChar, ns.SetSurnamePerChar, "surnamePerChar", function() return ns.SurnameOffered() end)
   -- The PvP timer by the portrait's faction icon with its seconds (GameFixes.lua)
   Check("SP_PVP_SECONDS", ns.PvpSeconds, ns.SetPvpSeconds, "pvpSeconds")
+  -- The rage about to be spent marked on the portrait's rage bar (PortraitRage.lua); warriors and druids only
+  local function Rage() local _, class = UnitClass("player"); return class == "WARRIOR" or class == "DRUID" end
+  Check("SP_PORTRAIT_RAGE", ns.PortraitRage, ns.SetPortraitRage, "portraitRage", Rage)
+  -- On the game's action bars, a spell that needs a form, stance or stealth takes it first (ActionForms.lua); the
+  -- classes with a stance bar or stealth
+  local function Forms()
+    local _, class = UnitClass("player")
+    return class == "WARRIOR" or class == "DRUID" or class == "ROGUE" or ((GetNumShapeshiftForms and GetNumShapeshiftForms()) or 0) > 0
+  end
+  Check("SP_FORM_FIRST_BARS", ns.FormFirstBars, ns.SetFormFirstBars, "formFirstBars", Forms)
   -- The player's windows open again after a loading screen (WindowPlaces.lua)
   Check("SP_KEEP_WINDOWS", ns.KeepWindows, ns.SetKeepWindows, "keepWindows")
   -- The threat percent over the game's target and focus frames (UnitBoxes.lua)
