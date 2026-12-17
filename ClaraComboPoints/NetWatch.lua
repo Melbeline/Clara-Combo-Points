@@ -51,6 +51,45 @@ local function Count(kind, prefix, channel, size)
 end
 N.Count = Count
 
+-- Another addon's message name (one Clara does not know): the folder of the addon that sends it, read once, at its
+-- first send, from the game's call stack (its first frame out of Clara's watch and out of the shared message libraries;
+-- through those alone: the library's folder, said so). /cl souris and /cl net name it, so that an addon that sends a
+-- lot can be told and kept or not.
+N.origin = {} -- message name -> "Folder" (or "Folder (via ChatThrottleLib)")
+local LIBS = { "ChatThrottleLib", "AceComm", "LibDeflate", "LibSerialize", "CallbackHandler", "LibStub" }
+local function Folder(line)
+  local path = line:match("[Ii]nterface[/\\][Aa]dd[Oo]ns[/\\]([^:%]%[]+)")
+  if not path then return nil end
+  path = path:gsub("\\", "/")
+  local top, rest = path:match("^([^/]+)/?(.*)$")
+  return top, rest or ""
+end
+function N.Origin(prefix, stack)
+  if not Plain(prefix) or MODULES[prefix] or N.origin[prefix] ~= nil then return N.origin[prefix] end
+  if stack == nil then
+    if type(debugstack) ~= "function" then N.origin[prefix] = false return false end
+    local ok, s = pcall(debugstack, 2, 20, 0)
+    stack = ok and type(s) == "string" and not issecret(s) and s or ""
+  end
+  local via
+  for line in stack:gmatch("[^\n]+") do
+    local top, rest = Folder(line)
+    if top and not (top == ADDON and rest:find("^NetWatch")) then
+      local lib
+      for _, name in ipairs(LIBS) do if rest:find(name, 1, true) or top:find(name, 1, true) then lib = name break end end
+      if not lib then
+        -- (one of Clara's own modules: named by its folder in Clara)
+        local module = top == ADDON and rest:match("^Modules/([^/]+)/") or nil
+        N.origin[prefix] = module and (top .. "/" .. module) or top
+        return N.origin[prefix]
+      end
+      via = via or (top .. " (via " .. lib .. ")")
+    end
+  end
+  N.origin[prefix] = via or false
+  return N.origin[prefix]
+end
+
 local function Size(...)
   local n = 0
   for i = 1, select("#", ...) do
@@ -66,11 +105,13 @@ local function Watch()
   if C and C.SendAddonMessage then
     hooksecurefunc(C, "SendAddonMessage", function(prefix, text, channel)
       Count("addon", prefix, channel, Size(prefix, text))
+      if Plain(prefix) and N.origin[prefix] == nil and not MODULES[prefix] then N.Origin(prefix) end
     end)
   end
   if C and C.SendAddonMessageLogged then
     hooksecurefunc(C, "SendAddonMessageLogged", function(prefix, text, channel)
       Count("addon", prefix, channel, Size(prefix, text))
+      if Plain(prefix) and N.origin[prefix] == nil and not MODULES[prefix] then N.Origin(prefix) end
     end)
   end
   if C and C.SendChatMessage then
@@ -103,7 +144,8 @@ end
 
 local function Name(rec)
   if rec.kind == "chat" then return "chat lines (" .. rec.channel .. ")" end
-  return (MODULES[rec.prefix] or rec.prefix) .. " [" .. rec.channel .. "]"
+  local from = not MODULES[rec.prefix] and N.origin[rec.prefix]
+  return (MODULES[rec.prefix] or rec.prefix) .. " [" .. rec.channel .. "]" .. (from and (" (addon: " .. from .. ")") or "")
 end
 
 -- A disconnection: what went out in the minute before, kept

@@ -8,6 +8,9 @@
 -- after every addon's own (Questie's too): a member whose progress is already written there, or whom the game lists
 -- itself, is not written again. Members without Clara send nothing: only Questie (theirs and yours) or the game can
 -- show them. In a dungeon the game hides a creature's tooltip from addons: items and objects still work there.
+-- Nothing sent for a group without another Clara player: joining (or a login, a reload in a group) sends only a one
+-- line "H"; the whole log goes once a member with Clara is heard (its "H" or its own log), then what changes, a few
+-- kills of a fight in one message (3 seconds apart then, 1 out of combat). No other Clara player: nothing more.
 -- /cl quetes: what was heard from each member.
 
 local ADDON, ns = ...
@@ -38,6 +41,7 @@ local KIND = Enum and Enum.TooltipDataType or {}
 local G = {
   members = {},   -- [GUID, else key lower-case] = { name = whole name, key, guid, quests = { [questID] = { title, done, objs = { { have, need, kind, name } } } }, heard }
   sent = {},      -- [questID] = the record last sent
+  peers = {},     -- [member id] = true: the members heard (they have Clara): only then is anything but "H" sent
   queue = {},     -- messages waiting
   lastResult = nil,
 }
@@ -213,8 +217,14 @@ local function Send(messages)
 end
 
 -- What changed in the log since last sent (all of it with full: "F" first, the others then forget the old)
+function G.HasPeer() return next(G.peers) ~= nil end
+
 function G.Update(full)
   if not InGroup() then
+    wipe(G.sent)
+    return
+  end
+  if not G.HasPeer() then -- (no other Clara player in the group: nothing sent; all of it once one is heard)
     wipe(G.sent)
     return
   end
@@ -239,6 +249,7 @@ function G.Update(full)
     for _, id in ipairs(gone) do records[#records + 1] = "X^" .. id end
   end
   G.sent = now
+  if full then G.fullAt = GetTime() end
   if records[1] then Send(Pack(records, room)) end
 end
 
@@ -248,7 +259,8 @@ local function Soon(full, delay)
   if full then pending.full = true end
   if pending.timer then return end
   pending.timer = true
-  C_Timer.After(delay or 1, function()
+  if not delay then delay = InCombatLockdown and InCombatLockdown() and 3 or 1 end -- (a fight's kills: one message)
+  C_Timer.After(delay, function()
     pending.timer = nil
     local f = pending.full
     pending.full = nil
@@ -287,11 +299,16 @@ function G.Heard(text, channel, from)
   local body, key, guid = Id.Untag(from, text, channel) -- (its sender: a member, by its whole name and GUID)
   if not body or Id.IsMe(guid or key) then return end
   text = body
+  local mid = MemberId(key, guid)
+  local new = not G.peers[mid]
+  G.peers[mid] = true
   if text == "H" then -- (a member just joined or reloaded: our whole log to them)
     Soon(true, 0.5 + math.random() * 1.5)
     return
   end
-  local mid = MemberId(key, guid)
+  -- (a Clara player heard for the first time: ours to them; not again when ours went to the group a moment ago: it
+  -- heard it, as all the group did)
+  if new and GetTime() - (G.fullAt or -99) > 5 then Soon(true, 0.5 + math.random() * 1.5) end
   local member = G.members[mid]
   if not member then
     member = { quests = {} }
@@ -306,6 +323,7 @@ end
 local function Prune()
   if not InGroup() then
     wipe(G.members)
+    wipe(G.peers)
     return
   end
   local here = {}
@@ -316,6 +334,7 @@ local function Prune()
     if key then here[key:lower()] = true end
   end
   for mid in pairs(G.members) do if not here[mid] then G.members[mid] = nil end end
+  for mid in pairs(G.peers) do if not here[mid] then G.peers[mid] = nil end end
 end
 
 ---------------------------------------------------------------------------
@@ -549,8 +568,8 @@ events:SetScript("OnEvent", function(_, event, ...)
       wasInGroup = true
       C_Timer.After(fresh and 3 or 1, function()
         if InGroup() then
-          Send({ "H" })
-          Soon(true, 0.5)
+          Send({ "H" }) -- (only this: the log goes once a member with Clara answers)
+          if G.HasPeer() then Soon(true, 0.5) end
         end
       end)
     elseif not now then

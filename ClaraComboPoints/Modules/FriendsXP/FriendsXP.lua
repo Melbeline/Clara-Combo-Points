@@ -8,6 +8,8 @@
 -- shows it always). The lines are the tooltip's own (it widens to them): no name runs past its edge. Members without
 -- Clara send nothing: not shown. Shared with every Clara player of the group, whoever's account (with the auction
 -- house prices, the exceptions to Clara's rule that data goes only to the player's own accounts).
+-- Nothing sent for a group without another Clara player: joining sends only a one line "H"; ours goes once a member
+-- with Clara is heard (its "H" or its own), then as it changes.
 
 local ADDON, ns = ...
 local L = ns.L
@@ -38,7 +40,7 @@ local function Secret(...)
   return false
 end
 
-local F = { members = {} } -- [GUID, else key lower-case] = { name = whole name, key, guid, class, level, xp, max, rested, heard }
+local F = { members = {}, peers = {} } -- members: [GUID, else key lower-case] = { name = whole name, key, guid, class, level, xp, max, rested, heard }; peers: the members heard (they have Clara)
 ns.FriendsXP = F
 
 ---------------------------------------------------------------------------
@@ -66,6 +68,7 @@ end
 local function Prune()
   if not InGroup() then
     wipe(F.members)
+    wipe(F.peers)
     return
   end
   local here = {}
@@ -76,6 +79,7 @@ local function Prune()
     if key then here[key:lower()] = true end
   end
   for key in pairs(F.members) do if not here[key] then F.members[key] = nil end end
+  for key in pairs(F.peers) do if not here[key] then F.peers[key] = nil end end
 end
 
 ---------------------------------------------------------------------------
@@ -112,6 +116,7 @@ end
 local function SendNow(force)
   local m = Mine()
   if not m or not InGroup() then return end
+  if not next(F.peers) then lastText = nil return end -- (no other Clara player in the group: nothing sent)
   local text = Record(m)
   if text == lastText and not force then return end
   if Post(text) then
@@ -139,10 +144,14 @@ function F.Heard(text, channel, from)
   if channel ~= "PARTY" and channel ~= "RAID" and channel ~= "INSTANCE_CHAT" then return end
   local body, key, guid = Id.Untag(from, text, channel) -- (its sender: a member, by its whole name and GUID)
   if not body or Id.IsMe(guid or key) then return end
+  local mid = MemberId(key, guid)
+  local new = not F.peers[mid]
+  F.peers[mid] = true
   if body == "H" then Soon(true) return end -- (a member just joined or reloaded: ours to them)
+  if new then Soon(true) end -- (a Clara player heard for the first time: ours to them)
   local level, xp, max, rested, class = body:match("^X%^(%d+)%^(%d+)%^(%d+)%^(%d+)%^(%u*)$")
   if not level then return end
-  F.members[MemberId(key, guid)] = { name = Id.Name(key), key = key, guid = guid, class = class ~= "" and class or nil, level = tonumber(level),
+  F.members[mid] = { name = Id.Name(key), key = key, guid = guid, class = class ~= "" and class or nil, level = tonumber(level),
     xp = tonumber(xp), max = tonumber(max), rested = tonumber(rested), heard = GetTime() }
 end
 
@@ -342,8 +351,8 @@ events:SetScript("OnEvent", function(_, event, ...)
       wasInGroup = true
       C_Timer.After(fresh and 3 or 1, function()
         if InGroup() then
-          Post("H")
-          Soon(true)
+          Post("H") -- (only this: ours goes once a member with Clara answers)
+          if next(F.peers) then Soon(true) end
         end
       end)
     elseif not now then
