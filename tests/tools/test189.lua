@@ -1,7 +1,8 @@
 -- Dual spec and the spell ranks (SpellRanks.lua): a rank learned in one spec reached only its bars. Back in the other,
--- each spell of its bars that was its highest rank when that spec was last played takes the highest rank known now
--- (4 to 7 after three ranks learned meanwhile); a lower rank put there on purpose stays. A spec never seen before: a
--- spell there in one rank only is taken up, one in several ranks left. In a fight: once it is over. /spellrank: every
+-- each spell of its bars that was its highest rank when that spec was last played takes the highest rank known now,
+-- only when it is the rank just below it (6 to 7); two ranks or more below (4 when 7 is known): left, as a lower rank
+-- put there on purpose. A spec never seen before: a spell there in one rank only, just below the highest, is taken up;
+-- one further below, or in several ranks, left. In a fight: once it is over. /spellrank (asked by the player): every
 -- spell of the bars to its highest rank.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
@@ -48,7 +49,18 @@ spec = 2
 actions = { [1] = 7322, [2] = 116, [3] = 143, [4] = 7322 }
 M.Fire("ACTIVE_TALENT_GROUP_CHANGED", 2, 1)
 Run()
-check(actions[1] == 8408 and actions[4] == 8408, "Frostbolt 4 (its highest then): rank 7 now, both buttons")
+check(actions[1] == 7322 and actions[4] == 7322, "Frostbolt 4, three ranks below the highest now (7): left as it is")
+out("== spec 2 last played with Frostbolt 6 its highest; rank 7 learned in spec 1: taken up")
+ClaraComboPointsDB.rankMax["Player-1-00000001"][1] = { Frostbolt = 7 }
+ClaraComboPointsDB.rankMax["Player-1-00000001"][2] = { Frostbolt = 6, Fireball = 2 }
+spec = 1
+M.Fire("ACTIVE_TALENT_GROUP_CHANGED", 1, 2)
+Run()
+spec = 2
+actions = { [1] = 8407, [2] = 116, [3] = 143, [4] = 8407 }
+M.Fire("ACTIVE_TALENT_GROUP_CHANGED", 2, 1)
+Run()
+check(actions[1] == 8408 and actions[4] == 8408, "Frostbolt 6 (its highest then, just below 7): rank 7 now, both buttons")
 check(actions[2] == 116, "Frostbolt 1 (a downrank put there on purpose): left")
 check(actions[3] == 143 and M.cursorSpell == nil, "Fireball 2 (already the highest): untouched, the cursor empty")
 check(ClaraComboPointsDB.rankMax["Player-1-00000001"][2].Frostbolt == 7, "spec 2's highest ranks remembered: Frostbolt 7")
@@ -60,8 +72,15 @@ actions = { [1] = 837, [5] = 133, [6] = 143 }
 S.knownSpells[143] = true
 M.Fire("ACTIVE_TALENT_GROUP_CHANGED", 1, 2)
 Run()
-check(actions[1] == 8408, "Frostbolt 3, the only rank there: rank 7")
+check(actions[1] == 837, "Frostbolt 3, the only rank there but four below the highest: left")
 check(actions[5] == 133 and actions[6] == 143, "Fireball in ranks 1 and 2 (a downrank kept): left")
+ClaraComboPointsDB.rankMax["Player-1-00000001"][1] = nil
+spec = 2; M.Fire("ACTIVE_TALENT_GROUP_CHANGED", 2, 1); Run()
+spec = 1
+actions = { [1] = 8407 }
+M.Fire("ACTIVE_TALENT_GROUP_CHANGED", 1, 2)
+Run()
+check(actions[1] == 8408, "Frostbolt 6, the only rank there, just below the highest: rank 7")
 
 out("== in a fight: once it is over")
 ClaraComboPointsDB.rankMax["Player-1-00000001"][2] = { Frostbolt = 7 }
