@@ -56,7 +56,9 @@ local QUEST_BORDER = TEXTURE_ITEM_QUEST_BORDER or "Interface\\ContainerFrame\\UI
 local CHAR_ICONS = { "Interface/ICONS/INV_SideTab_Bank_c60", "Interface/ICONS/ACHIEVEMENT_GUILDPERK_MOBILEBANKING",
   "Interface/ICONS/TRADE_ARCHAEOLOGY_CHESTOFTINYGLASSANIMALS", "Interface/ICONS/Ability_Racial_PackHobgoblin" }
 local ACCOUNT_ICON = "Interface/ICONS/UI_Warbands"
--- (the Bags tab's and its backpack's icon, its keyring's: the game's bag bar, MainMenuBarBagButtons.xml)
+-- (the Bags tab's icon: the game's classic backpack, the player's pick; its backpack's and its keyring's: the game's bag
+-- bar, MainMenuBarBagButtons.xml)
+local TAB_ICON = "Interface/Icons/INV_Misc_Bag_08"
 local BAGS_ICON = "Interface/Icons/ui-hud-actionbar-bag"
 local KEYRING_ICON = "Interface/ICONS/ui-hud-actionbar-keyring"
 local BAGS_TABS = 5 -- (a character's bags never seen: its backpack and four bag slots, empty)
@@ -423,7 +425,7 @@ local function LayTabs(view)
       n = n + 1
       local tab = PageTab(n)
       tab.bank, tab.page, tab.pages = bank, page, pages
-      tab.Icon:SetTexture(bank == "account" and ACCOUNT_ICON or bank == "bags" and BAGS_ICON or CHAR_ICONS[min(page, #CHAR_ICONS)])
+      tab.Icon:SetTexture(bank == "account" and ACCOUNT_ICON or bank == "bags" and TAB_ICON or CHAR_ICONS[min(page, #CHAR_ICONS)])
       tab:ClearAllPoints()
       if last then tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -2) else tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, -60) end
       local on = state.bank == bank and state.page == page
