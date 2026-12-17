@@ -8,9 +8,11 @@ local addonName, ns = ...
 --
 -- The game's own place for it: the reputation bar's, laid out by the game with the experience bar and the action bars
 -- above them (none of the game's code called, nothing of its written: its bar's fill hidden under Clara's, drawn on
--- its own bar, its text written by a hook after the game's). No reputation shown on the bar: Clara shows one (the
--- first of the list) for that place, and shows none again when the skill is unticked. A reputation picked to be shown
--- (its own box in the reputations' pane): the skill is unticked, as two reputations cannot be shown at once.
+-- its own bar, its text written by a hook after the game's). The reputation shown then only holds that place: it is
+-- no longer followed (its "Show as Experience Bar" box unticked in the reputations' pane); none shown, Clara shows one
+-- (the first of the list) for that place, and again if it is taken off while the skill shows. The skill unticked: no
+-- reputation shown any more. A reputation picked to be shown (its own box in the reputations' pane, the one holding
+-- the place too): the skill is unticked, that reputation shown, as only one can be shown at once.
 -- Kept for each character (its GUID). With ClassicUI: its own bar art kept over the skill's fill.
 ---------------------------------------------------------------------------
 
@@ -21,6 +23,7 @@ local GREEN = "|cff19ff19"
 local hooked = setmetatable({}, { __mode = "k" }) -- the game's reputation bars hooked
 local fills = setmetatable({}, { __mode = "k" })  -- each one's skill fill (Clara's own texture on its bar)
 local hid = setmetatable({}, { __mode = "k" })    -- the ones drawn over now (nothing written in the game's tables)
+local zeroed = setmetatable({}, { __mode = "k" }) -- the game's fills Clara made clear (each one, the game may change it)
 local box -- the box in the Skills pane
 local last = "nothing yet"
 
@@ -101,6 +104,10 @@ local function Draw(bar)
   local gameFill = GameFill(bar)
   if not info then
     if fill then fill:Hide() end
+    -- (every fill of the game's Clara made clear shown again, the bar's own now too: the game may have changed it while
+    -- the skill showed, a reputation's green bar left clear else)
+    for tex in pairs(zeroed) do if tex.SetAlpha then tex:SetAlpha(1) end end
+    wipe(zeroed)
     if hid[bar] then
       hid[bar] = nil
       if gameFill and gameFill.SetAlpha then gameFill:SetAlpha(1) end
@@ -132,7 +139,7 @@ local function Draw(bar)
   else
     fill:Hide()
   end
-  if gameFill and gameFill.SetAlpha then gameFill:SetAlpha(0) end
+  if gameFill and gameFill.SetAlpha then gameFill:SetAlpha(0); zeroed[gameFill] = true end
   hid[bar] = true
   local text = bar.OverlayFrame and bar.OverlayFrame.Text
   if text and text.SetText then text:SetText(SkillText(info)) end
@@ -201,15 +208,64 @@ function ns:SetSkillBar(id)
     end
     last = "shown: skill " .. id .. (rec.f and (" (reputation " .. rec.f .. " shown for its place)") or "")
   else
-    if rec and rec.f and WatchedID() == rec.f then Watch(0) end
+    -- (the reputation holding the place was no longer followed: none shown now)
+    if rec and rec.w and WatchedID() == rec.w then Watch(0) end
     all[me] = nil
     if not next(all) then ns.sv.skillBars = nil end
     last = "unticked"
   end
   DrawAll()
   if box and box.Sync then box:Sync() end
+  if ns.SkillBarSyncRepBox then ns.SkillBarSyncRepBox() end -- (the reputations' pane open: its box as it is now)
 end
 function ns:SkillBarID() local rec = Record() return rec and rec.id or nil end
+
+-- The skill let go, the reputation shown kept (a reputation picked to be shown in its place)
+local function Release(why)
+  local all = Store()
+  if all then all[Me()] = nil; if not next(all) then ns.sv.skillBars = nil end end
+  last = why
+  if box then box:Sync() end
+end
+
+-- The reputations' pane: the reputation holding the skill's place shown as not followed (its box unticked); its box
+-- ticked again: that reputation picked, the skill let go
+local function Holder()
+  local rec = Record()
+  return rec and rec.w and WatchedID() == rec.w and rec.w or nil
+end
+local function SelectedFaction()
+  if not (C_Reputation and C_Reputation.GetSelectedFaction and C_Reputation.GetFactionDataByIndex) then return nil end
+  local ok, index = pcall(C_Reputation.GetSelectedFaction)
+  if not ok or type(index) ~= "number" or index <= 0 then return nil end
+  local okD, data = pcall(C_Reputation.GetFactionDataByIndex, index)
+  return okD and type(data) == "table" and data.factionID or nil
+end
+local function RepBox()
+  local detail = ReputationFrame and ReputationFrame.ReputationDetailFrame
+  return detail, detail and detail.WatchFactionCheckbox
+end
+local function SyncRepBox()
+  local _, check = RepBox()
+  local holder = Holder()
+  if check and holder and SelectedFaction() == holder and check.GetChecked and check:GetChecked() then check:SetChecked(false) end
+end
+ns.SkillBarSyncRepBox = SyncRepBox
+local function HookRepPane()
+  local detail, check = RepBox()
+  if not (detail and check) or check.claraSkillHooked then return end
+  check.claraSkillHooked = true
+  if type(detail.Refresh) == "function" then hooksecurefunc(detail, "Refresh", SyncRepBox) end
+  check:HookScript("OnClick", function(self)
+    -- (after the game's own: ticked on the reputation holding the place, that one is shown now, the skill let go)
+    local holder = Holder()
+    if holder and self:GetChecked() and SelectedFaction() == holder then
+      Release("unticked: the reputation holding its place picked to be shown (" .. tostring(holder) .. ")")
+      DrawAll()
+    end
+  end)
+end
+ns.SkillBarHookRepPane = HookRepPane
 
 -- The skill picked in the Skills pane (the game's)
 local function Picked()
@@ -279,6 +335,7 @@ events:SetScript("OnEvent", function(self, event)
     self:RegisterEvent("PLAYER_LEVEL_UP")
     local skills = SkillsFrame
     if type(skills) == "table" then MakeBox(skills.SkillDetailFrame) end
+    HookRepPane()
     if SkillsFrame and SkillsFrame.HookScript then
       SkillsFrame:HookScript("OnShow", function() if box then box:Sync() end end)
     end
@@ -287,14 +344,20 @@ events:SetScript("OnEvent", function(self, event)
   if rec and event == "UPDATE_FACTION" then
     -- another reputation picked to be shown, or the one shown taken off: the skill unticked (one shown at once)
     local now = WatchedID()
-    if rec.w and now ~= rec.w then
-      local all = Store()
-      if all then all[Me()] = nil; if not next(all) then ns.sv.skillBars = nil end end
-      last = "unticked: the reputation shown changed (" .. tostring(rec.w) .. " -> " .. tostring(now) .. ")"
-      if box then box:Sync() end
-    elseif not rec.w and now then
+    if rec.w and now and now ~= rec.w then
+      -- (another reputation picked to be shown: it takes the place, the skill let go)
+      Release("unticked: another reputation picked to be shown (" .. tostring(rec.w) .. " -> " .. tostring(now) .. ")")
+    elseif not now then
+      -- (the reputation holding the place taken off: another one holds it, the skill kept)
+      local first = FirstFaction()
+      if first and Watch(first) then
+        rec.w, rec.f = first, first
+        last = "kept: the reputation holding its place taken off, " .. first .. " holds it now"
+      end
+    elseif not rec.w then
       rec.w = now
     end
+    SyncRepBox()
   elseif rec and event == "PLAYER_ENTERING_WORLD" and not Skill(rec.id) then
     last = "kept, the skill not known now (" .. tostring(rec.id) .. ")"
   end
