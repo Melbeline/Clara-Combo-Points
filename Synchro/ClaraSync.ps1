@@ -3,8 +3,8 @@
 # Le script surveille le fichier de sauvegarde de Clara de chaque compte :
 #   <WoW Forever>\WTF\Account\<compte>\SavedVariables\ClaraComboPoints.lua
 # Quand WoW en écrit un (déconnexion, /reload, fermeture), il met dans le fichier de chaque AUTRE de tes
-# comptes (ICKSTU, WANJ, 101896528#... : $OwnFolders plus bas ; un autre compte n'a que les prix) une copie des listes de courrier, du stock, de l'or des personnages, des prix de l'hôtel des ventes et des messages gardés
-# de celui-ci (ClaraMailDB, ClaraCraftDB, ClaraSyncDB, ClaraMoneyDB, ClaraPricesDB, ClaraSavedChatDB), sous le nom ClaraSyncIncoming. Clara la fusionne à la connexion suivante de ce compte
+# comptes (ICKSTU, WANJ, 101896528#... : $OwnFolders plus bas ; un autre compte n'a que les prix) une copie des listes de courrier, du stock, de l'or des personnages, des prix de l'hôtel des ventes, des messages gardés et des métiers sauvegardés
+# de celui-ci (ClaraMailDB, ClaraCraftDB, ClaraSyncDB, ClaraMoneyDB, ClaraPricesDB, ClaraSavedChatDB, ClaraSavedProfsDB), sous le nom ClaraSyncIncoming. Clara la fusionne à la connexion suivante de ce compte
 # (l'entrée la plus récente gagne) puis l'efface. Rien d'autre n'est touché : les réglages de la barre
 # et des modules restent propres à chaque compte, et les fichiers des autres addons ne sont jamais ouverts.
 #
@@ -24,7 +24,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $FileName = 'ClaraComboPoints.lua'
-$Shared = @('ClaraMailDB', 'ClaraCraftDB', 'ClaraSyncDB', 'ClaraMoneyDB', 'ClaraPricesDB', 'ClaraSavedChatDB')
+$Shared = @('ClaraMailDB', 'ClaraCraftDB', 'ClaraSyncDB', 'ClaraMoneyDB', 'ClaraPricesDB', 'ClaraSavedChatDB', 'ClaraSavedProfsDB')
 # Tes comptes, les seuls qui s'échangent tout : ICKSTU, WANJ et les dossiers de ton Battle.net (101896528#1, #2...).
 # Tout autre dossier (le compte d'un ami sur lequel tu te connectes sur cet ordinateur, même si le launcher l'appelle
 # WoW1 lui aussi) ne reçoit et ne donne que les prix de l'hôtel des ventes : rien d'autre de tes comptes, jamais, et

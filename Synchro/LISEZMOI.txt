@@ -4,7 +4,7 @@ Clara Combo Points - synchro entre tes comptes WoW
 À quoi ça sert
 --------------
 Tes comptes WoW (ICKSTU, WANJ, 101896528#1, #2, #3...) gardent chacun leur propre fichier de
-sauvegarde de Clara. Ce dossier les tient à jour entre eux pour cinq choses seulement :
+sauvegarde de Clara. Ce dossier les tient à jour entre eux pour sept choses seulement :
   - les listes du courrier (destinataires, catégories, objets) ;
   - le stock (qui a quoi dans ses sacs, sa banque, son courrier), les recettes connues, et ce
     qui a été envoyé à qui.
@@ -17,6 +17,9 @@ sauvegarde de Clara. Ce dossier les tient à jour entre eux pour cinq choses seu
   - la liste d'amis de Clara (les personnages ajoutés avec « Ajouter perso ») : un personnage ajouté,
     renommé ou retiré sur un compte l'est sur les autres ; si deux comptes ne sont pas d'accord, le
     changement le plus récent gagne. Le personnage que tu joues n'apparaît jamais dans sa propre liste.
+  - les messages gardés (clic droit sur un nom dans le chat, Garder le message) et leurs suppressions.
+  - les métiers sauvegardés (les recettes d'un joueur gardées depuis son lien de métier) et leurs
+    suppressions.
 
 Après une mise à jour de Clara qui ajoute une donnée partagée (comme l'or ou les prix), relance Installer.bat une fois :
 il remplace l'ancienne copie du script. (La liste d'amis n'en a pas besoin : elle voyage dans un

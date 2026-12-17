@@ -26,6 +26,7 @@ local L = ns.L
 local M, C, Gd, Pr = ns.Mail, ns.Craft, ns.Money, ns.Prices
 local AF = ns.AltFriends
 local SCm = ns.SavedChat -- (the saved chat messages: Modules/SavedChat, loaded before)
+local SPm = ns.SavedProfs -- (the saved professions: Modules/SavedProfs, loaded before)
 local Id = ns.Id
 if not (M or C or Gd or Pr) then return end
 
@@ -117,11 +118,13 @@ S.Canon = Canon
 --   n: an account's name (gold)       g: a character's gold, level and class (and its profession cooldowns)
 --   f: a character of the friends list (added or renamed: its name; removed: when)
 --   m: a saved chat message (kept: its author, text, time and channel; deleted: when)
--- d is { mail = ClaraMailDB, craft = ClaraCraftDB, money = ClaraMoneyDB, chat = ClaraSavedChatDB } (this account's, or
+--   x: a saved profession (kept: its crafter, rank and recipes; deleted: when)
+-- d is { mail = ClaraMailDB, craft = ClaraCraftDB, money = ClaraMoneyDB, chat = ClaraSavedChatDB, profs =
+-- ClaraSavedProfsDB } (this account's, or
 -- another's from its file)
 ---------------------------------------------------------------------------
 local K = {}
-local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v", "f", "m" } -- (categories before the characters in them)
+local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v", "f", "m", "x" } -- (categories before the characters in them)
 
 local function Union(a, b)
   for k in pairs(a or {}) do b[k] = true end
@@ -403,8 +406,30 @@ if SCm and SCm.Put then
   }
 end
 
+if SPm and SPm.Put then
+  K.x = { buckets = 2,
+    keys = function(d, out)
+      if not d.profs then return end -- (a file without saved professions)
+      for key in pairs(d.profs.rec) do out[key] = true end
+      for key in pairs(d.profs.gone) do out[key] = true end
+    end,
+    stamp = function(d, key)
+      if not d.profs then return 0 end
+      local r = d.profs.rec[key]
+      if type(r) == "table" then return tonumber(r.at) or 0 end
+      return tonumber(d.profs.gone[key]) or 0
+    end,
+    get = function(d, key)
+      local r = d.profs and d.profs.rec[key]
+      return type(r) == "table" and { n = r.n, l = r.l, p = r.p, r = r.r, x = r.x, ic = r.ic, on = r.on, o = r.o, c = r.c,
+        s = r.s } or nil
+    end,
+    put = function(key, rec, at) SPm.Put(key, rec, at) end,
+  }
+end
+
 local function Dbs() return { mail = M and M.db, craft = C and C.db, money = Gd and Gd.db, prices = Pr and Pr.db, friends = Friends(),
-  chat = SCm and SCm.db } end
+  chat = SCm and SCm.db, profs = SPm and SPm.db } end
 
 local function Keys(kind, d)
   local out = {}
@@ -971,6 +996,7 @@ local function TakeIncoming()
         prices = Pr and Pr.Clean(nil), -- (taken after, a few at a time: MergePrices)
         friends = FriendsFrom(Clean(src.ClaraSyncDB).friends),
         chat = SCm and SCm.Clean(src.ClaraSavedChatDB),
+        profs = SPm and SPm.Clean(src.ClaraSavedProfsDB),
       } }
     end
   end
@@ -1214,6 +1240,7 @@ local function Start()
   end
   if Pr then Pr.Touched = Touched end
   if SCm then SCm.Touched = Touched end
+  if SPm then SPm.Touched = Touched end
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end
   for _, e in ipairs({ "CHAT_MSG_ADDON", "CHAT_MSG_SYSTEM", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT" }) do
     events:RegisterEvent(e)
