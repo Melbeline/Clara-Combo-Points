@@ -279,6 +279,30 @@ M.Fire("ITEM_DATA_LOAD_RESULT", 2996, true)
 while M.timers and #M.timers > 0 do M.RunTimer() end
 check(d.slots[1].Name:GetText():find("Bolt of Linen Cloth", 1, true) ~= nil and not SP.waitItem[2996], "then its name, by itself: " .. d.slots[1].Name:GetText())
 C_Item.GetItemNameByID = rawName
+out("== a recipe's data the client never gives: asked once, the page not drawn again and again")
+local asked = 0
+local rawReq, rawDesc = C_Spell.RequestLoadSpellData, C_Spell.GetSpellDescription
+C_Spell.RequestLoadSpellData = function(id) if id == state.recipe then asked = asked + 1 end end
+C_Spell.GetSpellDescription = function() return nil end -- (the selected recipe's description: never given)
+for _ = 1, 5 do
+  M.Fire("SPELL_DATA_LOAD_RESULT", state.recipe, false)
+  while M.timers and #M.timers > 0 do M.RunTimer() end
+end
+check(asked <= 1, "asked for once only: " .. asked)
+local before = SP.redraws
+M.Fire("SPELL_DATA_LOAD_RESULT", state.recipe, false)
+while M.timers and #M.timers > 0 do M.RunTimer() end
+check(SP.redraws == before, "its failure again: the page not drawn again (" .. tostring(before) .. " -> " .. tostring(SP.redraws) .. ")")
+C_Spell.RequestLoadSpellData, C_Spell.GetSpellDescription = rawReq, rawDesc
+out("== a row under the mouse kept shown while the page is drawn again (its click not lost)")
+local kept
+for _, row in ipairs(ui.rows) do if row:IsShown() and row.data and not row.data.head then kept = row break end end
+local hidden = 0
+local rawHide = kept.Hide
+kept.Hide = function(self, ...) hidden = hidden + 1 return rawHide(self, ...) end
+SP.Refresh()
+check(hidden == 0 and kept:IsShown(), "not hidden: " .. hidden)
+kept.Hide = rawHide
 out("== the filter: only the recipes none of the player's characters knows")
 state.onlyNew = true
 rows = SP.Rows(SP.Selected())
