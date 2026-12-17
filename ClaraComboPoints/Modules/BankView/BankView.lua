@@ -380,7 +380,7 @@ local function Glow(tab)
 end
 ns.BankViewGlow = Glow -- (for the tests)
 
-local Refresh
+local Refresh, SlotButton
 
 -- The page tabs on the right: this character's bank's pages, then the account bank's (the game's: one for each page,
 -- one even for a bank of a single page)
@@ -434,7 +434,7 @@ local function LayTabs(view)
     end
   end
   Add("char", Pages(state.bank == "char" and view or (CharView(Who()) or EmptyView())))
-  Add("bags", Pages(state.bank == "bags" and view or (CharBags(Who()) or EmptyBags())))
+  Add("bags", 1) -- (all the bags on one page)
   if C.db.accountView then Add("account", Pages(C.db.accountView)) end
   for i = n + 1, #pageTabs do pageTabs[i]:Hide() end
 end
@@ -485,12 +485,26 @@ Refresh = function()
   local seen = CurrentView()
   local view = seen or (state.bank == "bags" and EmptyBags() or EmptyView())
   local total = Total(view)
-  local pages = Pages(view)
+  -- (the bags: all on one page, no higher than a page of the bank (11 rows): wider, a column more as needed)
+  local bagsTab = state.bank == "bags"
+  local columns, perPage = COLUMNS, PER_PAGE
+  if bagsTab then
+    columns = max(COLUMNS, ceil(total / (PER_PAGE / COLUMNS)))
+    perPage = max(total, 1)
+  end
+  local pages = bagsTab and 1 or Pages(view)
   if state.page > pages then state.page = pages end
-  local from = (state.page - 1) * PER_PAGE
-  local shownSlots = max(0, min(PER_PAGE, total - from))
-  local rows = ceil(shownSlots / COLUMNS)
+  local from = (state.page - 1) * perPage
+  local shownSlots = max(0, min(perPage, total - from))
+  local rows = ceil(shownSlots / columns)
   frame:SetHeight(BASE_HEIGHT + max(0, rows - BASE_ROWS) * ROW_HEIGHT)
+  local width = WIDTH + (columns - COLUMNS) * (SLOT + GAP_X)
+  if frame:GetWidth() ~= width then
+    frame:SetWidth(width)
+    -- (with ClassicUI, one of its row's windows: its room in the row as wide)
+    local cui = frame.claraRowCui
+    if cui and cui.SetSlotWidth then pcall(cui.SetSlotWidth, frame, width + TAB_ROOM) end
+  end
   local text = SearchText()
   -- (each slot's tab: the bank's own first, then each bag's in turn)
   local tabOf, at = {}, 0
@@ -499,9 +513,13 @@ Refresh = function()
     at = at + n
   end
   local account = state.bank == "account"
-  for i = 1, PER_PAGE do
+  for i = 1, max(perPage, #buttons) do
     local b = buttons[i]
-    if i <= shownSlots then
+    if not b and i <= shownSlots then b = SlotButton(i); buttons[i] = b end
+    if b and i <= shownSlots then
+      local col, row = (i - 1) % columns, floor((i - 1) / columns)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", frame, "TOPLEFT", FIRST_X + col * (SLOT + GAP_X), FIRST_Y - row * (SLOT + GAP_Y))
       -- (the account bank's slots: its own background, as the game's)
       if b.account ~= account and b.Background then
         b.account = account
@@ -517,12 +535,12 @@ Refresh = function()
       end
       b:Show()
       SetSlot(b, view.s[from + i], text, tabOf[from + i])
-    else
+    elseif b then
       b.link, b.tab = nil, nil
       b:Hide()
     end
   end
-  local bags = state.bank == "bags"
+  local bags = bagsTab
   LayBags(not account and view or nil, bags)
   for _, b in ipairs(bagButtons) do if account then b:Hide() end end
   bagText:SetShown(not account)
@@ -593,7 +611,7 @@ local function ItemClick(link)
 end
 
 -- One slot, as the game's (CamelotBankItemButtonTemplate): its background, its frame, its quest mark, its blue light
-local function SlotButton(i)
+SlotButton = function(i)
   local b = ItemButton(frame)
   local col, row = (i - 1) % COLUMNS, floor((i - 1) / COLUMNS)
   b:SetPoint("TOPLEFT", frame, "TOPLEFT", FIRST_X + col * (SLOT + GAP_X), FIRST_Y - row * (SLOT + GAP_Y))
@@ -907,6 +925,7 @@ local function Build()
   if cui and cui.RegisterClassicWindow then
     inRow = true
     pcall(cui.RegisterClassicWindow, frame, 6)
+    frame.claraRowCui = cui
     -- (its room in the row: its width and its page tabs past its right edge, as ClassicUI's side-tab windows)
     if cui.SetSlotWidth then pcall(cui.SetSlotWidth, frame, WIDTH + TAB_ROOM) end
   end
