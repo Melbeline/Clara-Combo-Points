@@ -1,13 +1,11 @@
--- Clara Combo Points - poisons put on in one click (rogues only).
---   * In the bags (the game's bag windows, each bag or all of them in one): a left click on a poison puts it on the main
---     hand, a right click on the off hand, any poison and any rank (the game's own way: "/use" the poison, then "/use 16"
---     or "/use 17", from a secure button laid over the bag's slot). Out of combat: the game allows no secure button to
---     be laid, moved or taken away in a fight; they are taken away as a fight starts (the bags then as the game's) and
---     laid again once it is over. Dragged, the poison moves as usual; Shift and the other modified clicks: the game's.
+-- Clara Combo Points - poisons for rogues.
 --   * In the professions window, on a Poisons recipe: two buttons with the poison's icon at the foot of the recipe, the
 --     main hand's and the off hand's; dragged to an action bar, each becomes a macro of the character's ("/use" the
 --     poison, "/use 16" or "/use 17") that puts that poison on that hand. Out of combat (the game makes no macro in one).
+--     A Poisons recipe: the item it makes is a poison (every rank, Forever's own by its name), or its profession is
+--     Poisons (C_TradeSkillUI.GetProfessionInfoByRecipeID: the skill line 40).
 --   * The auto-confirm box for poisons (EnchantConfirm.lua): ticked by default.
+-- (The bags keep the game's own clicks: a right click readies the poison, a left click picks it up.)
 
 local ADDON, ns = ...
 local L = ns.L
@@ -48,98 +46,7 @@ function ns.IsPoisonItem(id)
   return classID == 0 and subClassID ~= 1 and subClassID ~= 2 and subClassID ~= 3
 end
 
----------------------------------------------------------------------------
--- The bags: a secure button over each poison's slot
----------------------------------------------------------------------------
-local overlays = {}   -- each bag slot button: its button
-local queued          -- (laid again once the fight is over)
-
 local function Macro(item, slot) return ("/use item:%d\n/use %d"):format(item, slot) end
-
-local function Overlay(button)
-  local o = overlays[button]
-  if o then return o end
-  o = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
-  o:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  o:RegisterForDrag("LeftButton")
-  -- (a plain click: the macro; a modified one: none, the game's own way below)
-  o:SetAttribute("type1", "macro")
-  o:SetAttribute("type2", "macro")
-  o:SetScript("PostClick", function(self, mouse)
-    if not IsModifiedClick() then return end
-    local link = C_Container.GetContainerItemLink(self.bag, self.slot)
-    if link and HandleModifiedItemClick then HandleModifiedItemClick(link) end
-  end)
-  o:SetScript("OnDragStart", function(self) C_Container.PickupContainerItem(self.bag, self.slot) end)
-  o:SetScript("OnReceiveDrag", function(self) C_Container.PickupContainerItem(self.bag, self.slot) end)
-  o:SetScript("OnEnter", function(self)
-    local b = self.button
-    if b and b:GetScript("OnEnter") then pcall(b:GetScript("OnEnter"), b) end
-    if GameTooltip:IsOwned(b) or GameTooltip:IsShown() then
-      GameTooltip:AddLine(L.POISON_BAG_TIP, 0.25, 1, 0.25, true)
-      GameTooltip:Show()
-    end
-  end)
-  o:SetScript("OnLeave", function(self)
-    local b = self.button
-    if b and b:GetScript("OnLeave") then pcall(b:GetScript("OnLeave"), b) end
-    GameTooltip:Hide()
-  end)
-  o.button = button
-  overlays[button] = o
-  -- (the slot hidden, its bag closed: its button too)
-  button:HookScript("OnHide", function() if not InCombatLockdown() then o:Hide() end end)
-  return o
-end
-
-local function BagButtons()
-  local list = {}
-  local frames = {}
-  for i = 1, NUM_CONTAINER_FRAMES or 13 do frames[#frames + 1] = _G["ContainerFrame" .. i] end
-  frames[#frames + 1] = _G.ContainerFrameCombinedBags
-  for _, f in ipairs(frames) do
-    if type(f) == "table" and f.IsShown and f:IsShown() and f.EnumerateValidItems then
-      for _, b in f:EnumerateValidItems() do list[#list + 1] = b end
-    end
-  end
-  return list
-end
-
-local function Lay()
-  if not IsRogue() then return end
-  if InCombatLockdown() then queued = true return end
-  queued = nil
-  local used = {}
-  for _, b in ipairs(BagButtons()) do
-    local bag, slot = b.GetBagID and b:GetBagID(), b:GetID()
-    local info = bag and C_Container.GetContainerItemInfo(bag, slot)
-    local id = info and info.itemID
-    if b:IsVisible() and id and not issecret(id) and ns.IsPoisonItem(id) then
-      local o = Overlay(b)
-      o.bag, o.slot, o.item = bag, slot, id
-      o:SetAttribute("macrotext1", Macro(id, MAIN))
-      o:SetAttribute("macrotext2", Macro(id, OFF))
-      o:ClearAllPoints()
-      o:SetAllPoints(b)
-      o:SetFrameStrata(b:GetFrameStrata())
-      o:SetFrameLevel(b:GetFrameLevel() + 5)
-      o:Show()
-      used[o] = true
-    end
-  end
-  for _, o in pairs(overlays) do if not used[o] then o:Hide() end end
-end
-ns.PoisonsLay = Lay
-ns.PoisonOverlays = overlays -- (for the tests)
-
--- (a fight starts: taken away while the game still allows it, the bags the game's own during the fight; let go of
--- their slots too, so that no secure button holds a bag window still in the fight)
-local function Lift()
-  for _, o in pairs(overlays) do
-    o:Hide()
-    o:ClearAllPoints()
-  end
-end
 
 ---------------------------------------------------------------------------
 -- The professions window: two buttons on a Poisons recipe, each dragged to a bar a macro of the character's
@@ -181,18 +88,26 @@ local function RecipeItem(form)
   local info = form and form.GetRecipeInfo and form:GetRecipeInfo()
   local recipe = info and info.recipeID
   if not recipe then return nil end
-  local line
-  if C_TradeSkillUI.GetTradeSkillLineForRecipe then
-    local ok, l = pcall(C_TradeSkillUI.GetTradeSkillLineForRecipe, recipe)
-    line = ok and l or nil
+  -- (the item it makes: its output's, else its schematic's)
+  local item
+  if C_TradeSkillUI.GetRecipeOutputItemData then
+    local ok, out = pcall(C_TradeSkillUI.GetRecipeOutputItemData, recipe)
+    item = ok and type(out) == "table" and out.itemID or nil
   end
-  if not line then
-    local base = C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo()
-    line = base and (base.parentProfessionID or base.professionID)
+  if not item and C_TradeSkillUI.GetRecipeSchematic then
+    local ok, sch = pcall(C_TradeSkillUI.GetRecipeSchematic, recipe, false)
+    item = ok and type(sch) == "table" and sch.outputItemID or nil
   end
-  if line ~= POISONS_LINE then return nil end
-  local out = C_TradeSkillUI.GetRecipeOutputItemData and C_TradeSkillUI.GetRecipeOutputItemData(recipe)
-  return out and out.itemID
+  if type(item) ~= "number" or issecret(item) then return nil end
+  if ns.IsPoisonItem(item) then return item end
+  -- (its profession Poisons: the game's own answer for the recipe)
+  if C_TradeSkillUI.GetProfessionInfoByRecipeID then
+    local ok, info = pcall(C_TradeSkillUI.GetProfessionInfoByRecipeID, recipe)
+    if ok and type(info) == "table" and (info.parentProfessionID == POISONS_LINE or info.professionID == POISONS_LINE) then
+      return item
+    end
+  end
+  return nil
 end
 
 local function HandButton(form, slot)
@@ -258,38 +173,11 @@ if EventUtil and EventUtil.ContinueOnAddOnLoaded then
   EventUtil.ContinueOnAddOnLoaded("Blizzard_Professions", SetupProfessions)
 end
 
----------------------------------------------------------------------------
--- Events
----------------------------------------------------------------------------
-local events = CreateFrame("Frame")
-events:RegisterEvent("PLAYER_LOGIN")
-events:SetScript("OnEvent", function(self, event)
-  if event == "PLAYER_LOGIN" then
-    if not IsRogue() then return end
-    for _, e in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do self:RegisterEvent(e) end
-    local frames = {}
-    for i = 1, NUM_CONTAINER_FRAMES or 13 do frames[#frames + 1] = _G["ContainerFrame" .. i] end
-    frames[#frames + 1] = _G.ContainerFrameCombinedBags
-    for _, f in ipairs(frames) do
-      if type(f) == "table" and type(f.HookScript) == "function" then
-        for _, method in ipairs({ "UpdateItems", "UpdateItemLayout" }) do
-          if type(f[method]) == "function" then hooksecurefunc(f, method, Lay) end
-        end
-        f:HookScript("OnShow", Lay)
-        -- (a bag closed: the buttons over its slots away with it)
-        f:HookScript("OnHide", function()
-          if InCombatLockdown() then return end
-          for b, o in pairs(overlays) do if not b:IsVisible() then o:Hide() end end
-        end)
-      end
-    end
-    Lay()
-  elseif event == "PLAYER_REGEN_DISABLED" then
-    Lift()
-    queued = true
-  elseif event == "PLAYER_REGEN_ENABLED" then
-    if queued then Lay() end
-  else
-    Lay()
-  end
-end)
+-- What the poisons' buttons saw last, for /cl souris
+function ns:PoisonsReport()
+  local b = handButtons[MAIN]
+  local form = ProfessionsFrame and ProfessionsFrame.CraftingPage and ProfessionsFrame.CraftingPage.SchematicForm
+  local info = form and form.GetRecipeInfo and form:GetRecipeInfo()
+  return ("poisons: a rogue %s, the recipe %s, its poison %s, the buttons %s"):format(tostring(IsRogue()),
+    tostring(info and info.recipeID), tostring(b and b.item), b and (b:IsShown() and "shown" or "hidden") or "not made")
+end

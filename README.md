@@ -17,7 +17,7 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Mana et rage à consommer** : le coût du sort en incantation marqué sur la barre de mana ; la rage que vont prendre Frappe héroïque, Enchaînement, Mutiler, Heurtoir et Régénération frénétique.
 - **Apparence** : trois styles (plat, Classique, Infobulle), taille, opacité, couleurs, police, tout réglé par classe.
 - **Nouveau sort appris** : un clic sur son nom dans le chat le prend sur le curseur ; tout sort sur le curseur ouvre les lignes d'icônes pour l'y poser.
-- **Poisons en un clic (voleur)** : dans les sacs, clic gauche sur un poison = main droite, clic droit = main gauche ; dans la fenêtre des poisons, deux icônes à glisser sur les barres (une macro par main) et la case Auto-confirm.
+- **Poisons (voleur)** : dans la fenêtre des poisons, deux icônes à glisser sur les barres (une macro par main) et la case Auto-confirm.
 - **Onglets des métiers sur les barres** : les onglets de droite de la fenêtre des métiers se glissent sur les barres d'action.
 - **Nouvelle recette apprise** : un double clic sur son nom dans la ligne « You have learned how to create a new item: … » l'ouvre dans la fenêtre de son métier, quel que soit le métier.
 - **Panneau des sorts des classes** : tous les buffs et debuffs de chaque classe, à glisser sur la barre.
@@ -276,11 +276,10 @@ Quand tu apprends un sort, la ligne du chat « You have learned a new ability: [
 Plus généralement, **tout sort sur le curseur** (pris dans le grimoire, dans le chat ou sur une barre d'action) ouvre les lignes d'icônes de l'addon, même verrouillées et options fermées ; elles se referment dès qu'il est posé — sur une barre d'action, tout de suite ; sur l'addon, 5 secondes après, pour pouvoir le reprendre et le déplacer s'il est mal placé (chaque nouveau déplacement redonne 5 secondes). Rien à régler.
 
 
-### Poisons en un clic (voleur)
+### Poisons (voleur)
 
-Pour les voleurs seulement, tous les poisons et tous leurs rangs :
-- **Dans les sacs** (les fenêtres de sacs du jeu, séparées ou en une seule) : **clic gauche** sur un poison le met sur la **main droite**, **clic droit** sur la **main gauche** (la méthode du jeu : « /use » le poison puis « /use 16 » ou « /use 17 », par un bouton sécurisé posé sur la case). Glisser le poison le déplace comme d'habitude, Maj + clic le met dans le chat. **En combat**, le jeu interdit ces boutons : ils sont retirés au début du combat (les sacs redeviennent ceux du jeu, clic droit puis clic sur l'arme) et reviennent à la fin.
-- **Dans la fenêtre des poisons**, sur une recette de poison : deux icônes du poison en bas de la fiche, **Main droite** et **Main gauche**. **Glisse-en une sur une barre d'action** : une macro du personnage est créée (« /use » ce poison, puis « /use 16 » ou « /use 17 ») et posée, elle met ce poison sur cette main. Pas en combat (le jeu ne crée pas de macro en combat).
+Pour les voleurs seulement, tous les poisons et tous leurs rangs. Les sacs gardent les clics du jeu (clic droit : préparer le poison, clic gauche : le prendre).
+- **Dans la fenêtre des poisons**, sur une recette de poison (l'objet créé est un poison, ou le jeu dit que la recette est du métier Poisons) : deux icônes du poison en bas de la fiche, **Main droite** et **Main gauche**. **Glisse-en une sur une barre d'action** : une macro du personnage est créée (« /use » ce poison, puis « /use 16 » ou « /use 17 ») et posée, elle met ce poison sur cette main. Pas en combat (le jeu ne crée pas de macro en combat).
 - **Auto-confirm**, à gauche du bouton Créer sur une recette de poison, **cochée par défaut** (sa propre case, différente de celle des enchantements) : un poison mis sur une arme remplace le poison ou l'amélioration déjà dessus sans te demander confirmation.
 
 ### Onglets des métiers sur les barres
