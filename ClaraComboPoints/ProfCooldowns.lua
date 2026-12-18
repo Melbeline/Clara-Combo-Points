@@ -195,8 +195,10 @@ end
 -- The professions window open: its recipes' own cooldowns (the sure ones), transmutes found by their name
 function P.ScanRecipes()
   local T = C_TradeSkillUI
-  if not (T and T.GetAllRecipeIDs and T.GetRecipeInfo and T.GetRecipeCooldown) then return end
-  local ok, ids = pcall(T.GetAllRecipeIDs)
+  -- (the window's recipes: WoW Forever has no GetAllRecipeIDs; its own window reads GetFilteredRecipeIDs)
+  local list = T and (T.GetAllRecipeIDs or T.GetFilteredRecipeIDs)
+  if not (list and T.GetRecipeInfo and T.GetRecipeCooldown) then return end
+  local ok, ids = pcall(list)
   if not ok or type(ids) ~= "table" then return end
   local prefix = TransmutePrefix()
   for _, id in ipairs(ids) do
