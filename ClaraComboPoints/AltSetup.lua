@@ -547,6 +547,43 @@ local function ApplyLayout(want)
   return true
 end
 
+---------------------------------------------------------------------------
+-- The reload the game's action bars need after the game's settings were changed from Clara's code (a profile put on,
+-- Leatrix Plus's Edit Mode layout): asked in a dialog box of its own (WoW Forever reloads only on a click or a key),
+-- with one button, Reload: no "Later", Escape leaves it, no other question of Clara's replaces it (ns:Ask has its
+-- own box). Shown again after each fight and each loading screen while the reload is not done: without it, in a
+-- fight the game cannot lay its bars out again and the main bar, those above it and the XP bar vanish.
+---------------------------------------------------------------------------
+local BARS_RELOAD = "CLARACOMBOPOINTS_BARS_RELOAD"
+local barsReloadText -- the question waiting for its reload (nil: none)
+local barsWatch = CreateFrame("Frame")
+
+local function ShowBarsReload()
+  if not barsReloadText or not (StaticPopupDialogs and StaticPopup_Show) then return end
+  -- (again after each fight and loading screen, until it is done)
+  barsWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
+  barsWatch:RegisterEvent("PLAYER_ENTERING_WORLD")
+  if InCombatLockdown and InCombatLockdown() then return end
+  StaticPopupDialogs[BARS_RELOAD] = StaticPopupDialogs[BARS_RELOAD] or {
+    text = "%s", button1 = L.RELOAD_UI, timeout = 0, whileDead = true, hideOnEscape = false, showAlert = true,
+    OnAccept = function()
+      barsReloadText = nil
+      barsWatch:UnregisterAllEvents()
+      if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
+    end,
+  }
+  StaticPopup_Show(BARS_RELOAD, barsReloadText)
+end
+barsWatch:SetScript("OnEvent", function()
+  if C_Timer and C_Timer.After then C_Timer.After(0, ShowBarsReload) else ShowBarsReload() end
+end)
+
+function ns:AskBarsReload(text)
+  barsReloadText = text
+  ShowBarsReload()
+end
+function ns:BarsReloadDue() return barsReloadText end -- (/cl souris, the tests)
+
 local pending -- a profile to put on this character once out of combat and Edit Mode ready
 local waiter = CreateFrame("Frame")
 local reloadDue -- a profile put on this session, the reload it asked for not done yet
@@ -582,9 +619,7 @@ local function Finish(name, asked)
       waiter.reload = Reload
       return
     end
-    ns:Ask(L.ALTS_FINISH_ASK:format(name), true, { L.RELOAD_UI, function()
-      if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
-    end }, { L.ALTS_RELOAD_LATER })
+    ns:AskBarsReload(L.ALTS_FINISH_ASK:format(name))
   end
   if C_Timer and C_Timer.After then C_Timer.After(2, Reload) else Reload() end
   ns.AltReload = Reload -- (for the tests)
