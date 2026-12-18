@@ -125,6 +125,22 @@ if s1.hand == 17 then s1, s2 = s2, s1 end
 check(s1.item == 3776 and s1.hand == 16 and s2.hand == 17, "each icon its hand")
 check(s1.handText:GetText() == "MH" and s2.handText:GetText() == "OH", "MH, OH on them (" .. tostring(s1.handText:GetText()) .. ")")
 check(ns:SpellName("item:3776:17") == "Crippling Poison II", "its name the poison's")
+out("== clicked on Clara's rows: the poison straight on its hand (a plain consumable for the game, as in Forever)")
+ns:AddIcon("below", 1, "item:3776")
+ns:SetIconsLocked(true)
+ns.chatDrop = nil
+M.Frame(0.1)
+ns:LayoutIcons(); ns:UpdateVisibility()
+ns:SyncClickers()
+local byEntry = {}
+for _, b in ipairs(ns:ClickButtons()) do if b:IsShown() and b.spell then byEntry[b.spell] = b end end
+local bm, bo, bp = byEntry["item:3776:16"], byEntry["item:3776:17"], byEntry["item:3776"]
+check(bm and bm:GetAttribute("type1") == "macro" and bm:GetAttribute("macrotext") == "/use item:3776\n/use 16"
+  and bm:GetAttribute("macrotext2") == "/use item:3776\n/use 16", "the main hand's icon: either click on the main hand")
+check(bo and bo:GetAttribute("macrotext") == "/use item:3776\n/use 17" and bo:GetAttribute("macrotext2") == "/use item:3776\n/use 17",
+  "the off hand's: on the off hand")
+check(bp and bp:GetAttribute("macrotext") == "/use item:3776\n/use 16" and bp:GetAttribute("macrotext2") == "/use item:3776\n/use 17",
+  "the poison from the bags: left main hand, right off hand")
 macros[9] = { name = "Mine", icon = 1, body = "/use item:3776" }
 check(ns.PoisonMacroItem(9) == nil, "a macro of the player's own: not a poison's")
 macros[9] = nil

@@ -53,7 +53,7 @@ ns:AddIcon("above", 1, "item:99001")
 S.bags[99001] = 4
 M.Frame(0.1)
 local poison, venom = row("above", 1).slots[1], row("above", 1).slots[2]
-check(poison.item == 6947 and not poison.imbue, "Instant Poison: not known to enchant weapons yet")
+check(poison.item == 6947 and poison.imbue == "item:6947", "Instant Poison: a poison, known at once to go on a weapon (Poisons.lua)")
 check(venom.item == 99001 and not venom.imbue, "the same for a venom of Forever")
 M.now = 100
 M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 99002)
