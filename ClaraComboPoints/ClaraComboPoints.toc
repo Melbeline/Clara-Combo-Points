@@ -81,6 +81,7 @@ Clicks.lua
 ActionForms.lua
 LearnedSpells.lua
 LearnedRecipes.lua
+Poisons.lua
 Moan.lua
 Look.lua
 Options.lua
