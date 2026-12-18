@@ -49,8 +49,9 @@ local function HeldSpell()
   local kind, a, _, spellID = GetCursorInfo()
   if kind == "spell" then return spellID or true end
   -- a poison's macro for a hand (Poisons.lua): the rows open for the poison
-  local item = kind == "macro" and ns.PoisonMacroItem and ns.PoisonMacroItem(a)
-  if item then return ns:ItemEntry(item) or ("item:" .. item) end
+  local item, hand = nil, nil
+  if kind == "macro" and ns.PoisonMacroItem then item, hand = ns.PoisonMacroItem(a) end
+  if item then return ("item:" .. item) .. (hand and (":" .. hand) or "") end
 end
 
 -- The rows open for the spell held (Core: ns:EditingIcons()), then close again.
