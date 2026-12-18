@@ -1,7 +1,8 @@
 -- Poisons (Poisons.lua, rogues only): the bags left to the game's own clicks; in the professions window, on a Poisons
 -- recipe (its item a poison, or its profession Poisons as Forever tells it), two buttons
 -- with its icon that make a macro of the character's for each hand when dragged (none in a fight); the auto-confirm for
--- poisons ticked by default, on its own; the window's profession tabs dragged: the profession's spell, the saved
+-- poisons ticked by default, on its own, bottom left of the recipe; the hand buttons held: Clara's rows open, the poison
+-- dropped there; the window's profession tabs dragged: the profession's spell, the saved
 -- professions' tab a macro.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
@@ -17,6 +18,7 @@ C_Item = C_Item or {}
 C_Item.GetItemNameByID = function(id) return names[id] end
 C_Item.GetItemIconByID = function(id) return 1000 + id end
 C_Item.GetItemInfoInstant = function(id) local c = classes[id] or { 0, 0 } return id, nil, nil, nil, nil, c[1], c[2] end
+C_Item.GetItemSpell = function(id) if id == 3776 then return "Crippling Poison II", 3409 end end
 -- the bags: a bag window with four slots (a poison, a poison of Forever's own, an elixir, cloth)
 local bagItems = { [1] = 3776, [2] = 99001, [3] = 3825, [4] = 2589 }
 C_Container = C_Container or {}
@@ -60,7 +62,12 @@ local macros, picks = {}, {}
 function GetMacroIndexByName(name) for i, m in ipairs(macros) do if m.name == name then return i end end return 0 end
 function CreateMacro(name, icon, body, perChar) macros[#macros + 1] = { name = name, icon = icon, body = body, char = perChar } return #macros end
 function EditMacro(i, name, icon, body) macros[i] = { name = name, icon = icon, body = body, char = true } end
-function PickupMacro(i) picks[#picks + 1] = i end
+function GetMacroInfo(i) local m = macros[i] if m then return m.name, m.icon, m.body end end
+-- a macro on the cursor (M.cursorMacro), as the game's GetCursorInfo gives it
+local baseCursor, baseClear = GetCursorInfo, ClearCursor
+function GetCursorInfo() if M.cursorMacro then return "macro", M.cursorMacro end return baseCursor() end
+function ClearCursor() local had = M.cursorMacro ~= nil; M.cursorMacro = nil; baseClear(); if had then M.Fire("CURSOR_CHANGED") end end
+function PickupMacro(i) picks[#picks + 1] = i; M.cursorMacro = i; M.Fire("CURSOR_CHANGED") end
 local said = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, t) said[#said + 1] = t end }
 local replaced = {}
@@ -93,6 +100,22 @@ local m = macros[1]
 check(m and m.name == "Crippling II MH" and m.char == true and m.icon == 4776, "dragged: a macro of the character's: " .. tostring(m and m.name))
 check(m and m.body == "#showtooltip item:3776\n/use item:3776\n/use 16", "it puts the poison on the main hand")
 check(picks[1] == 1, "on the cursor, to drop on a bar")
+out("== held: Clara's rows open (edit mode), dropped on one: the poison there (left click main hand, right click off hand)")
+check(ns.db.iconsLocked ~= false and ns:EditingIcons(), "the rows open for it, locked")
+ns:LayoutIcons()
+local rowsOf = {}
+for _, f in ipairs(M.frames) do if f.hit and f.side then rowsOf[f.side .. f.k] = f end end
+local row = rowsOf.below1
+check(row and row:IsShown() and row.hit:IsShown(), "Bas 1 shown, its drop area")
+ns.db.rows.below[1] = {}
+row.hit._scripts.OnReceiveDrag(row.hit)
+check(ns.db.rows.below[1][1] == "item:3776", "dropped: the poison on Bas 1 (" .. tostring(ns.db.rows.below[1][1]) .. ")")
+check(M.cursorMacro == nil, "the cursor emptied")
+macros[9] = { name = "Mine", icon = 1, body = "/use item:3776" }
+check(ns.PoisonMacroItem(9) == nil, "a macro of the player's own: not a poison's")
+macros[9] = nil
+ns.db.rows.below[1] = {}
+ns:LayoutIcons()
 oh:GetScript("OnDragStart")(oh)
 check(macros[2] and macros[2].name == "Crippling II OH" and macros[2].body:find("/use 17", 1, true), "the off hand's")
 mh:GetScript("OnDragStart")(mh)
@@ -122,6 +145,8 @@ local box = _G.ClaraEnchantConfirmBox
 if box then
   page:ValidateControls()
   check(box:IsShown() and box.poison and box:GetChecked(), "the box on the Poisons recipe, ticked")
+  local pt, rel, rpt = box:GetPoint(1)
+  check(pt == "BOTTOMLEFT" and rel == form and rpt == "BOTTOMLEFT", "bottom left of the recipe, on the Track Recipe row")
   box:SetChecked(false); box:GetScript("OnClick")(box)
   check(not ns:PoisonConfirm() and not ns:EnchantConfirm(), "unticked: the poisons' setting only")
 end
