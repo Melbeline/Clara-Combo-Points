@@ -89,7 +89,8 @@ T.IsNPCCrafting = function() return false end
 T.GetChildProfessionInfo = function() return { professionID = 2540, parentProfessionID = win.line, professionName = "Classic Tailoring",
   parentProfessionName = "Tailoring", skillLevel = win.rank, maxSkillLevel = win.max } end
 T.GetBaseProfessionInfo = T.GetChildProfessionInfo
-T.GetAllRecipeIDs = function() local ids = {} for i, r in ipairs(win.recipes) do ids[i] = r.id end return ids end
+T.GetAllRecipeIDs = nil -- (WoW Forever has none: its window reads GetFilteredRecipeIDs)
+T.GetFilteredRecipeIDs = function() local ids = {} for i, r in ipairs(win.recipes) do ids[i] = r.id end return ids end
 local function Find(id) for _, r in ipairs(win.recipes) do if r.id == id then return r end end end
 local names = { [3914] = "Brown Linen Pants", [3915] = "Heavy Woolen Gloves", [3916] = "Never Learned Cloak" }
 T.GetRecipeInfo = function(id) local r = Find(id) return { recipeID = id, name = names[id], icon = 1000 + id, learned = r and r.learned or false,

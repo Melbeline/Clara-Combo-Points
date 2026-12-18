@@ -44,7 +44,8 @@ C_Container = C_Container or {}
 C_Container.GetItemCooldown = function(id) if id == 15846 then return saltCd[1], saltCd[2], 1 end return 0, 0, 1 end
 local recipes, recipeCd = {}, {}
 C_TradeSkillUI = C_TradeSkillUI or {}
-C_TradeSkillUI.GetAllRecipeIDs = function() return recipes end
+C_TradeSkillUI.GetAllRecipeIDs = nil -- (WoW Forever has none: its window reads GetFilteredRecipeIDs)
+C_TradeSkillUI.GetFilteredRecipeIDs = function() return recipes end
 C_TradeSkillUI.GetRecipeInfo = function(id) return { name = names[id], learned = true } end
 C_TradeSkillUI.GetRecipeCooldown = function(id) return recipeCd[id] end
 local entered

@@ -26,7 +26,8 @@ C_Spell.GetSpellCooldown = function(id) local c = spellCd[id] or { 0, 0 } return
 S.knownSpells = { [18560] = true }
 C_Item.GetItemCount = function() return 0 end
 C_TradeSkillUI = C_TradeSkillUI or {}
-C_TradeSkillUI.GetAllRecipeIDs = function() return {} end
+C_TradeSkillUI.GetAllRecipeIDs = nil -- (WoW Forever has none: its window reads GetFilteredRecipeIDs)
+C_TradeSkillUI.GetFilteredRecipeIDs = function() return {} end
 local recipeLeft = 5 * 3600
 C_TradeSkillUI.GetRecipeCooldown = function(id) if id == 18560 then return recipeLeft end end
 ProfessionMicroButton = { HookScript = function() end, EvaluateTooltipVisibility = function() end }
