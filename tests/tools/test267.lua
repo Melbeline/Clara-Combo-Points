@@ -109,8 +109,22 @@ local row = rowsOf.below1
 check(row and row:IsShown() and row.hit:IsShown(), "Bas 1 shown, its drop area")
 ns.db.rows.below[1] = {}
 row.hit._scripts.OnReceiveDrag(row.hit)
-check(ns.db.rows.below[1][1] == "item:3776", "dropped: the poison on Bas 1 (" .. tostring(ns.db.rows.below[1][1]) .. ")")
+check(ns.db.rows.below[1][1] == "item:3776:16", "dropped: the main hand's poison on Bas 1 (" .. tostring(ns.db.rows.below[1][1]) .. ")")
 check(M.cursorMacro == nil, "the cursor emptied")
+oh:GetScript("OnDragStart")(oh)
+check(ns:EditingIcons(), "the off hand's held: the rows open")
+ns:LayoutIcons()
+row.hit._scripts.OnReceiveDrag(row.hit)
+local r = ns.db.rows.below[1]
+check(#r == 2 and (r[1] == "item:3776:17" or r[2] == "item:3776:17"), "the off hand's too, next to it, not refused as the same")
+local again = ns:AddIcon("below", 1, "item:3776:16")
+check(not again, "the main hand's twice: refused")
+ns:LayoutIcons()
+local s1, s2 = row.slots[1], row.slots[2]
+if s1.hand == 17 then s1, s2 = s2, s1 end
+check(s1.item == 3776 and s1.hand == 16 and s2.hand == 17, "each icon its hand")
+check(s1.handText:GetText() == "MH" and s2.handText:GetText() == "OH", "MH, OH on them (" .. tostring(s1.handText:GetText()) .. ")")
+check(ns:SpellName("item:3776:17") == "Crippling Poison II", "its name the poison's")
 macros[9] = { name = "Mine", icon = 1, body = "/use item:3776" }
 check(ns.PoisonMacroItem(9) == nil, "a macro of the player's own: not a poison's")
 macros[9] = nil
@@ -119,10 +133,11 @@ ns:LayoutIcons()
 oh:GetScript("OnDragStart")(oh)
 check(macros[2] and macros[2].name == "Crippling II OH" and macros[2].body:find("/use 17", 1, true), "the off hand's")
 mh:GetScript("OnDragStart")(mh)
-check(#macros == 2 and picks[3] == 1, "dragged again: the same macro")
+check(#macros == 2 and picks[#picks] == 1, "dragged again: the same macro")
+local n = #picks
 S.inCombat = true
 oh:GetScript("OnDragStart")(oh)
-check(#picks == 3 and said[#said] and said[#said]:find("combat", 1, true), "in a fight: none, said")
+check(#picks == n and said[#said] and said[#said]:find("combat", 1, true), "in a fight: none, said")
 S.inCombat = false
 recipe = 3914
 ns.PoisonsUpdateHands()
