@@ -1715,6 +1715,9 @@ local function CursorSpell()
   local kind, a, _, spellID = GetCursorInfo()
   if kind == "spell" and type(spellID) == "number" and spellID > 0 then return spellID end
   if kind == "item" and type(a) == "number" then return ns:ItemEntry(a) end
+  -- a poison's macro for a hand (Poisons.lua): the poison itself (left click main hand, right click off hand)
+  local item = kind == "macro" and ns.PoisonMacroItem and ns.PoisonMacroItem(a)
+  if item then return ns:ItemEntry(item) end
 end
 
 local function Cursor(frame)

@@ -272,8 +272,8 @@ Plus généralement, **tout sort sur le curseur** (pris dans le grimoire, dans l
 ### Poisons (voleur)
 
 Pour les voleurs seulement, tous les poisons et tous leurs rangs. Les sacs gardent les clics du jeu (clic droit : préparer le poison, clic gauche : le prendre).
-- **Dans la fenêtre des poisons**, sur une recette de poison (l'objet créé est un poison, ou le jeu dit que la recette est du métier Poisons) : deux icônes du poison en bas de la fiche, **Main droite** et **Main gauche**. **Glisse-en une sur une barre d'action** : une macro du personnage est créée (« /use » ce poison, puis « /use 16 » ou « /use 17 ») et posée, elle met ce poison sur cette main. Pas en combat (le jeu ne crée pas de macro en combat).
-- **Auto-confirm**, à gauche du bouton Créer sur une recette de poison, **cochée par défaut** (sa propre case, différente de celle des enchantements) : un poison mis sur une arme remplace le poison ou l'amélioration déjà dessus sans te demander confirmation.
+- **Dans la fenêtre des poisons**, sur une recette de poison (l'objet créé est un poison, ou le jeu dit que la recette est du métier Poisons) : deux icônes du poison en bas de la fiche, **Main droite** et **Main gauche**. **Glisse-en une sur une barre d'action** : une macro du personnage est créée (« /use » ce poison, puis « /use 16 » ou « /use 17 ») et posée, elle met ce poison sur cette main. Pas en combat (le jeu ne crée pas de macro en combat). **Sur les barres de Clara** : dès que tu prends une de ces icônes, les rangées d'icônes de Clara s'ouvrent comme en mode édition ; lâchée sur une rangée, le poison y est ajouté (clic gauche : main droite, clic droit : main gauche).
+- **Auto-confirm**, en bas à gauche de la fiche d'une recette de poison (sur la ligne de « Suivre la recette »), **cochée par défaut** (sa propre case, différente de celle des enchantements) : un poison mis sur une arme remplace le poison ou l'amélioration déjà dessus sans te demander confirmation.
 
 ### Onglets des métiers sur les barres
 

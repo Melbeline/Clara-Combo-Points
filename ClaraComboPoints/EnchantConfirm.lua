@@ -144,9 +144,17 @@ local function Update()
   if ns.PoisonsUpdateHands then pcall(ns.PoisonsUpdateHands) end
   local all = page.CreateAllButton
   local left = (all and all:IsShown()) and all or page.CreateButton
-  box:ClearAllPoints()
-  box:SetPoint("RIGHT", left, "LEFT", -4, 0)
   box.poison = IsPoison(page)
+  box:ClearAllPoints()
+  local form = page.SchematicForm
+  if box.poison and form then
+    -- a Poisons recipe: bottom left of the recipe, on the Track Recipe row (its name, then the box)
+    local text = box.Text or box.text
+    local w = text and text:GetStringWidth() or 60
+    box:SetPoint("BOTTOMLEFT", form, "BOTTOMLEFT", 20 + w + 2, 8)
+  else
+    box:SetPoint("RIGHT", left, "LEFT", -4, 0)
+  end
   box:SetChecked(box.poison and ns:PoisonConfirm() or (not box.poison and ns:EnchantConfirm()))
   box:SetShown(page.CreateButton:IsShown() and (box.poison or IsEnchant(page)))
 end
