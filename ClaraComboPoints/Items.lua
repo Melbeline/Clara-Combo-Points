@@ -127,6 +127,8 @@ end
 ---------------------------------------------------------------------------
 function ns:IsWeaponItem(id)
   if self.sv and self.sv.enchantItems and self.sv.enchantItems[id] then return true end
+  -- a poison (Poisons.lua): Forever files them as plain consumables, not as weapon enhancements
+  if self.IsPoisonItem and self.IsPoisonItem(id) then return true end
   if GetItemInfoInstant then
     local ok, _, _, _, _, _, class, subclass = pcall(GetItemInfoInstant, id)
     if ok and (class == ENHANCEMENT or (class == CONSUMABLE and subclass == CONSUMABLE_ENHANCEMENT)) then return true end
