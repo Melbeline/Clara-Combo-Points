@@ -1,6 +1,5 @@
--- Poisons put on in one click (Poisons.lua, rogues only): in the bags, a secure button over each poison (left click: the
--- main hand, right click: the off hand, "/use" it then "/use 16" or "/use 17"), none on other items, none for another
--- class, taken away as a fight starts and laid again after; in the professions window, on a Poisons recipe, two buttons
+-- Poisons (Poisons.lua, rogues only): the bags left to the game's own clicks; in the professions window, on a Poisons
+-- recipe (its item a poison, or its profession Poisons as Forever tells it), two buttons
 -- with its icon that make a macro of the character's for each hand when dragged (none in a fight); the auto-confirm for
 -- poisons ticked by default, on its own; the window's profession tabs dragged: the profession's spell, the saved
 -- professions' tab a macro.
@@ -52,8 +51,10 @@ function form:Init() end
 function form:GetTransaction() return { IsRecipeType = function() return false end } end
 function page:ValidateControls() end
 C_TradeSkillUI = C_TradeSkillUI or {}
-C_TradeSkillUI.GetTradeSkillLineForRecipe = function(id) return id == 3420 and 40 or 197 end
-C_TradeSkillUI.GetRecipeOutputItemData = function(id) return { itemID = id == 3420 and 3776 or 2589 } end
+-- (Forever has no GetTradeSkillLineForRecipe: a recipe known by the item it makes, or GetProfessionInfoByRecipeID)
+C_TradeSkillUI.GetTradeSkillLineForRecipe = nil
+C_TradeSkillUI.GetRecipeOutputItemData = function(id) return { itemID = id == 3420 and 3776 or id == 5555 and 5530 or 2589 } end
+C_TradeSkillUI.GetProfessionInfoByRecipeID = function(id) return { professionID = (id == 3420 or id == 5555) and 40 or 197 } end
 -- macros
 local macros, picks = {}, {}
 function GetMacroIndexByName(name) for i, m in ipairs(macros) do if m.name == name then return i end end return 0 end
@@ -72,40 +73,14 @@ local ns = {}
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN"); M.Fire("PLAYER_ENTERING_WORLD", true, false)
 M.Settle()
-if not ns.PoisonsLay then out("(not in this version)"); out(""); out("0 failure(s)"); return end
+if not ns.PoisonMacro then out("(not in this version)"); out(""); out("0 failure(s)"); return end
 
 out("== which items are poisons")
 check(ns.IsPoisonItem(3776) and ns.IsPoisonItem(99001), "the game's (every rank) and Forever's own")
 check(not ns.IsPoisonItem(3825) and not ns.IsPoisonItem(2589), "an elixir against poison, cloth: not")
 
-out("== the bags: a secure button over each poison")
-ContainerFrame1:Show()
-ns.PoisonsLay()
-local o1, o2, o3 = ns.PoisonOverlays[slots[1]], ns.PoisonOverlays[slots[2]], ns.PoisonOverlays[slots[3]]
-check(o1 and o1:IsShown() and o1._secure, "over Crippling Poison II, secure")
-check(o1 and o1:GetAttribute("type1") == "macro" and o1:GetAttribute("macrotext1") == "/use item:3776\n/use 16", "left click: on the main hand")
-check(o1 and o1:GetAttribute("macrotext2") == "/use item:3776\n/use 17", "right click: on the off hand")
-check(o2 and o2:IsShown() and o2:GetAttribute("macrotext1") == "/use item:99001\n/use 16", "Forever's own poison too")
-check(not (o3 and o3:IsShown()) and not ns.PoisonOverlays[slots[4]], "none over the elixir and the cloth")
-local l1, t1 = o1:GetLeft(), o1:GetTop()
-check(l1 == slots[1]:GetLeft() and t1 == slots[1]:GetTop(), "laid over its slot")
-o1:GetScript("OnDragStart")(o1)
-check(picked[1] == "0:1", "dragged: the poison itself picked up")
-out("== a fight: taken away as it starts, laid again after")
-M.Fire("PLAYER_REGEN_DISABLED")
-check(not o1:IsShown() and not o2:IsShown(), "taken away as the fight starts")
-S.inCombat = true
-bagItems[3] = 3776
-M.Fire("BAG_UPDATE_DELAYED")
-check(not (ns.PoisonOverlays[slots[3]] and ns.PoisonOverlays[slots[3]]:IsShown()), "in the fight: nothing laid")
-S.inCombat = false
-M.Fire("PLAYER_REGEN_ENABLED")
-check(o1:IsShown() and ns.PoisonOverlays[slots[3]] and ns.PoisonOverlays[slots[3]]:IsShown(), "after it: laid again, the new one too")
-out("== the bag closed: away")
-ContainerFrame1:Hide()
-check(not o1:IsShown(), "away with it")
-ContainerFrame1:Show(); ns.PoisonsLay()
-
+out("== the bags: the game's own clicks, nothing of Clara's over them")
+check(ns.PoisonOverlays == nil and ns.PoisonsLay == nil, "no button over the bags")
 out("== the professions window: a Poisons recipe's two buttons")
 M.Fire("ADDON_LOADED", "Blizzard_Professions")
 if ns.EnchantConfirmSetup then ns.EnchantConfirmSetup() end
@@ -129,6 +104,11 @@ S.inCombat = false
 recipe = 3914
 ns.PoisonsUpdateHands()
 check(not mh:IsShown() and not oh:IsShown(), "another profession's recipe: away")
+out("== a Poisons recipe whose item is not known as a poison: its profession tells")
+names[5530] = "Blinding Powder"; classes[5530] = { 7, 0 }
+recipe = 5555
+ns.PoisonsUpdateHands()
+check(mh:IsShown() and mh.item == 5530, "shown: the Poisons profession's")
 recipe = 3420
 ns.PoisonsUpdateHands()
 
@@ -168,13 +148,11 @@ if SP and SP.DragTabs then
   check(type(ClaraComboPoints_SavedProfessions) == "function", "its function")
 end
 
-out("== another class: nothing in the bags")
-for _, o in pairs(ns.PoisonOverlays) do o:Hide() end
+out("== another class: no buttons")
 S.class = "MAGE"
-ns.PoisonsLay()
-local any = false
-for _, o in pairs(ns.PoisonOverlays) do any = any or o:IsShown() end
-check(not any, "a mage: none")
+ns.PoisonsUpdateHands()
+check(not mh:IsShown(), "a mage: none")
+check(ns:PoisonsReport():find("poisons:", 1, true), "its /cl souris line")
 for _, e in ipairs(M.luaErrors or {}) do out("  error: " .. tostring(e):sub(1, 200)) end
 check(#(M.luaErrors or {}) == 0, "no error")
 check(#(M.blockedAll or {}) == 0, "nothing refused (" .. tostring(M.blockedAll and M.blockedAll[1]) .. ")")
