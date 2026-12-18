@@ -338,7 +338,7 @@ local function Read(bar)
       -- used on a weapon: the main hand (left click), or the off hand (right click); a poison for one hand:
       -- both clicks on it. As the professions window's macros do it ("/use" the item, then "/use 16" or
       -- "/use 17"): the game's "item" action and its target-slot leave the poison waiting for a weapon in Forever.
-      if ns:IsWeaponItem(slot.item) then
+      if slot.hand or ns:IsWeaponItem(slot.item) then
         w.weapon = true
         w.hand = slot.hand
         w.macro = ("/use item:%d\n/use %d"):format(slot.item, slot.hand or 16)
