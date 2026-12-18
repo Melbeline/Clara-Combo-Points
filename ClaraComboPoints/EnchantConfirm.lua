@@ -152,6 +152,7 @@ local function Update()
     local text = box.Text or box.text
     local w = text and text:GetStringWidth() or 60
     box:SetPoint("BOTTOMLEFT", form, "BOTTOMLEFT", 20 + w + 2, 8)
+    box:SetFrameLevel(form:GetFrameLevel() + 20) -- (above the recipe's background, drawn over it otherwise)
   else
     box:SetPoint("RIGHT", left, "LEFT", -4, 0)
   end

@@ -229,6 +229,9 @@ local function NewSlot(row)
   end
   slot.checked:Hide()
   slot.count = slot.over:CreateFontString(nil, "OVERLAY")
+  -- a poison for one hand: MH or OH, top left
+  slot.handText = slot.over:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+  slot.handText:SetPoint("TOPLEFT", 2, -2)
   ns:EditableSlot(slot) -- (editing on the HUD, below)
   return slot
 end
@@ -347,7 +350,10 @@ function ns:LayoutIcons()
           slot.side, slot.k, slot.index = side, k, i
           slot:EnableMouse(editable)
           slot.exact = type(spells[i]) == "table" and spells[i].exact and type(spell) == "number" and self:RankIDs(spell) or nil
-          slot.item = self:ItemOf(spell)
+          slot.item, slot.hand = self:ItemOf(spell), self:ItemHand(spell)
+          if slot.handText then
+            slot.handText:SetText(slot.hand == 16 and L.POISON_MH_SHORT or slot.hand == 17 and L.POISON_OH_SHORT or "")
+          end
           if slot.item then
             -- an item: the buff it gives has the name of the spell it casts, on you
             slot.name, slot.itemSpell = self:ItemSpell(slot.item)
@@ -886,7 +892,7 @@ function ns:UpdateIcons()
         local aura, unit, otherRank, enchant
         if slot.imbue then
           enchants = enchants or self:WeaponEnchants()
-          enchant = self:MatchEnchant(slot.imbue, slot.spellIcon, enchants)
+          enchant = self:MatchEnchant(slot.imbue, slot.spellIcon, enchants, slot.hand)
         end
         if slot.name and not enchant then aura, unit, otherRank = FindAura(slot) end
         SetSlot(slot, look, aura, unit, enchant)
@@ -1384,6 +1390,8 @@ function ns:ParseSpell(text)
   local item = text:match("item:(%d+)")
   if item then
     local entry = self:ItemEntry(item)
+    local hand = text:match("^item:%d+:(1[67])$") -- (a poison for one hand)
+    if entry and hand then return entry .. ":" .. hand end
     if entry then return entry end
     return nil, L.UNKNOWN_ID:format(text)
   end
@@ -1406,6 +1414,7 @@ local function Same(a, b)
   local sa, sb = ns:EntrySpell(a), ns:EntrySpell(b)
   if sa == sb then return Exact(a) == Exact(b) end
   if Exact(a) or Exact(b) then return false end
+  if ns:ItemHand(sa) ~= ns:ItemHand(sb) then return false end -- (a poison for each hand: two icons)
   local na, nb = ns:SpellName(sa), ns:SpellName(sb)
   return na ~= nil and nb ~= nil and Fold(na) == Fold(nb)
 end
@@ -1716,8 +1725,10 @@ local function CursorSpell()
   if kind == "spell" and type(spellID) == "number" and spellID > 0 then return spellID end
   if kind == "item" and type(a) == "number" then return ns:ItemEntry(a) end
   -- a poison's macro for a hand (Poisons.lua): the poison itself (left click main hand, right click off hand)
-  local item = kind == "macro" and ns.PoisonMacroItem and ns.PoisonMacroItem(a)
-  if item then return ns:ItemEntry(item) end
+  local item, hand = nil, nil
+  if kind == "macro" and ns.PoisonMacroItem then item, hand = ns.PoisonMacroItem(a) end
+  local entry = item and ns:ItemEntry(item)
+  if entry then return hand and (entry .. ":" .. hand) or entry end
 end
 
 local function Cursor(frame)
