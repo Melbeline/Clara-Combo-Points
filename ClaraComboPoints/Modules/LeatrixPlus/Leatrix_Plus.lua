@@ -2937,11 +2937,10 @@
 								local last = type(sv) == "table" and sv.leaLayoutReload
 								if type(sv) == "table" and not (type(last) == "table" and last.who == me and now - (tonumber(last.at) or 0) < 300) then
 									sv.leaLayoutReload = { who = me, at = now }
+									-- (asked in Clara's own reload box: WoW Forever reloads only on a click or a key, a reload
+									-- from a timer is blocked)
 									LeaPlusLC:Print(ClaraNS.L.LEA_LAYOUT_RELOAD)
-									C_Timer.After(2, function()
-										if InCombatLockdown() then LeaPlusLC:Print(ClaraNS.L.LEA_LAYOUT_RELOAD_LATER) return end
-										if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
-									end)
+									if ClaraNS.AskBarsReload then ClaraNS:AskBarsReload(ClaraNS.L.LEA_LAYOUT_RELOAD) end
 								end
 							end
 							return true
