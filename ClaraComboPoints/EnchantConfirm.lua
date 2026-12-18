@@ -7,6 +7,8 @@
 -- answer (an armor kit from the bags left on the item it was used on, the question gone): the game's window is shown
 -- again for the player to answer, and for the rest of the session that question is left to the player. Its state in
 -- /cl souris (the "enchant replace" line).
+-- A poison (rogues, Poisons.lua): the same box on a Poisons recipe, a setting of its own, ticked by default: a poison put
+-- on a weapon over the poison or the enhancement on it is answered Yes too (the game's "replace" question for it).
 
 local ADDON, ns = ...
 local L = ns.L
@@ -23,6 +25,17 @@ function ns:SetEnchantConfirm(on)
   if not self.sv then return end
   self.sv.enchantConfirm = on and true or nil
   if ns.EnchantConfirmUpdate then ns.EnchantConfirmUpdate() end
+end
+function ns:PoisonConfirm() return not (self.sv and self.sv.poisonConfirm == false) end
+function ns:SetPoisonConfirm(on)
+  if not self.sv then return end
+  if on then self.sv.poisonConfirm = nil else self.sv.poisonConfirm = false end
+  if ns.EnchantConfirmUpdate then ns.EnchantConfirmUpdate() end
+end
+-- The question about a poison put on: the poisons' box; any other: the enchants'
+local function Wanted(which, replacement)
+  if which == "REPLACE_ENCHANT" and ns.IsPoisonName and ns.IsPoisonName(replacement) then return ns:PoisonConfirm() end
+  return ns:EnchantConfirm()
 end
 
 local WAIT = 1.5 -- (seconds for the enchant's cast to show once answered)
@@ -63,7 +76,7 @@ end)
 
 local function Answer(which, existing, replacement)
   local name = YES[which]
-  if not (name and ns:EnchantConfirm()) then return end
+  if not (name and Wanted(which, replacement)) then return end
   if left[which] then
     last = "left to you: Clara's answer was not taken earlier this session"
     return
@@ -98,8 +111,9 @@ function ns:EnchantConfirmReport()
   local off = {}
   for which in pairs(left) do off[#off + 1] = which end
   table.sort(off)
-  return ("enchant replace: auto-confirm box %s, left to you this session: %s, last: %s"):format(
-    ns:EnchantConfirm() and "ticked" or "unticked", #off > 0 and table.concat(off, ", ") or "none", last)
+  return ("enchant replace: auto-confirm box %s (poisons: %s), left to you this session: %s, last: %s"):format(
+    ns:EnchantConfirm() and "ticked" or "unticked", ns:PoisonConfirm() and "ticked" or "unticked",
+    #off > 0 and table.concat(off, ", ") or "none", last)
 end
 
 ---------------------------------------------------------------------------
@@ -118,15 +132,23 @@ local function IsEnchant(page)
   return CREATE_PROFESSION_ENCHANT ~= nil and text == CREATE_PROFESSION_ENCHANT
 end
 
+-- A Poisons recipe (rogues): the box is the poisons' then
+local function IsPoison(page)
+  if not (ns.PoisonHandButtons and ns.PoisonHandButtons[16]) then return false end
+  return ns.PoisonHandButtons[16].item ~= nil
+end
+
 local function Update()
   local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
   if not (box and page) then return end
+  if ns.PoisonsUpdateHands then pcall(ns.PoisonsUpdateHands) end
   local all = page.CreateAllButton
   local left = (all and all:IsShown()) and all or page.CreateButton
   box:ClearAllPoints()
   box:SetPoint("RIGHT", left, "LEFT", -4, 0)
-  box:SetChecked(ns:EnchantConfirm())
-  box:SetShown(page.CreateButton:IsShown() and IsEnchant(page))
+  box.poison = IsPoison(page)
+  box:SetChecked(box.poison and ns:PoisonConfirm() or (not box.poison and ns:EnchantConfirm()))
+  box:SetShown(page.CreateButton:IsShown() and (box.poison or IsEnchant(page)))
 end
 ns.EnchantConfirmUpdate = Update
 
@@ -145,12 +167,13 @@ local function Setup()
   box:SetHitRectInsets(text and -((text:GetStringWidth() or 60) + 2) or 0, 0, 0, 0)
   box:SetScript("OnClick", function(self)
     if PlaySound and SOUNDKIT then PlaySound(self:GetChecked() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF) end
-    ns:SetEnchantConfirm(self:GetChecked() and true or false)
+    if self.poison then ns:SetPoisonConfirm(self:GetChecked() and true or false)
+    else ns:SetEnchantConfirm(self:GetChecked() and true or false) end
   end)
   box:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(L.ENCHANT_CONFIRM, 1, 1, 1)
-    GameTooltip:AddLine(L.ENCHANT_CONFIRM_TIP, nil, nil, nil, true)
+    GameTooltip:AddLine(self.poison and L.POISON_CONFIRM_TIP or L.ENCHANT_CONFIRM_TIP, nil, nil, nil, true)
     GameTooltip:Show()
   end)
   box:SetScript("OnLeave", function() GameTooltip:Hide() end)
