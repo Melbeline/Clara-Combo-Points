@@ -1471,6 +1471,54 @@ local function PlaceTab()
 end
 SP.PlaceTab = PlaceTab
 
+-- The window's profession tabs dragged to an action bar: the profession's own spell (as from the spellbook); the saved
+-- professions' tab: a macro of the character's that opens it
+function ClaraComboPoints_SavedProfessions()
+  local frame = ProfessionsFrame
+  if not (frame and frame:IsShown()) then
+    if ToggleProfessionsBook then ToggleProfessionsBook() end
+    frame = ProfessionsFrame
+  end
+  if frame and SP.Setup then SP.Setup() end
+  if C_Timer and C_Timer.After then C_Timer.After(0, function() if SP.ShowPage then SP.ShowPage() end end) end
+end
+function SP.TabMacro()
+  if InCombatLockdown() or not (CreateMacro and PickupMacro and GetMacroIndexByName) then return false end
+  local name = L.SPROF_MACRO
+  local body = "/run ClaraComboPoints_SavedProfessions()"
+  local icon = "INV_Misc_Profession_Book_Enchanting"
+  local index = GetMacroIndexByName(name)
+  if index and index > 0 then
+    if EditMacro then EditMacro(index, name, icon, body) end
+  else
+    local ok, made = pcall(CreateMacro, name, icon, body, true)
+    if not ok or not made or made == 0 then return false end
+    index = made
+  end
+  PickupMacro(index)
+  return true
+end
+local function DragTabs(frame)
+  for _, t in ipairs(frame and frame.rightProfessionTabs or {}) do
+    if not t.claraDrag and t.RegisterForDrag then
+      t.claraDrag = true
+      t:RegisterForDrag("LeftButton")
+      t:HookScript("OnDragStart", function(self)
+        local index = self.spellOffsetIndex and self.spellOffsetIndex + 1
+        local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+        if not (index and bank and C_SpellBook) then return end
+        if C_SpellBook.PickupSpellBookItem then
+          pcall(C_SpellBook.PickupSpellBookItem, index, bank)
+        else
+          local info = C_SpellBook.GetSpellBookItemInfo and C_SpellBook.GetSpellBookItemInfo(index, bank)
+          if info and info.spellID and C_Spell and C_Spell.PickupSpell then C_Spell.PickupSpell(info.spellID) end
+        end
+      end)
+    end
+  end
+end
+SP.DragTabs = DragTabs
+
 -- What the window shows: its profession and whose (the game refreshing its tabs over the same one leaves the page
 -- open; another profession, or another player's, opened: the page steps aside)
 local function WindowSig()
@@ -1632,7 +1680,12 @@ local function Setup()
   end
   Build(frame)
   PlaceTab()
-  if frame.RefreshRightTabs then hooksecurefunc(frame, "RefreshRightTabs", PlaceTab) end
+  DragTabs(frame)
+  if frame.RefreshRightTabs then hooksecurefunc(frame, "RefreshRightTabs", function() PlaceTab() DragTabs(frame) end) end
+  if t.RegisterForDrag then
+    t:RegisterForDrag("LeftButton")
+    t:SetScript("OnDragStart", function() SP.TabMacro() end)
+  end
   if frame.RightTabSelected then
     hooksecurefunc(frame, "RightTabSelected", function(_, which)
       if which == tab or not (ui.page and ui.page:IsShown()) then return end
