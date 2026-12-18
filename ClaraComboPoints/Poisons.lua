@@ -83,15 +83,15 @@ function ns.PoisonMacro(item, slot)
   return true
 end
 
--- The poison item of a macro Clara made for a hand (its index), else nil: on the cursor, it goes on
--- the HUD's rows as the poison itself (Tracker.lua, LearnedSpells.lua; left click main hand, right click off hand)
+-- The poison item of a macro Clara made for a hand (its index) and the hand (16, 17), else nil: on the cursor, it
+-- goes on the HUD's rows as that poison for that hand (Tracker.lua, LearnedSpells.lua: "item:ID:16" or "item:ID:17")
 function ns.PoisonMacroItem(index)
   if type(index) ~= "number" or issecret(index) or not GetMacroInfo then return nil end
   local ok, _, _, body = pcall(GetMacroInfo, index)
   if not ok or type(body) ~= "string" or issecret(body) then return nil end
   local item, again, slot = body:match("^#showtooltip item:(%d+)\n/use item:(%d+)\n/use (%d+)%s*$")
   if not item or item ~= again or (slot ~= "16" and slot ~= "17") then return nil end
-  return tonumber(item)
+  return tonumber(item), tonumber(slot)
 end
 
 local handButtons = {}

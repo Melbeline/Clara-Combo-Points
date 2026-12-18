@@ -283,6 +283,8 @@ local function Tooltip(self)
     if not (GameTooltip.SetItemByID and pcall(GameTooltip.SetItemByID, GameTooltip, self.item)) then
       GameTooltip:SetText(ns:ItemName(self.item) or tostring(self.spell))
     end
+    local hand = ns:ItemHand(self.spell) -- (a poison for one hand)
+    if hand then GameTooltip:AddLine(hand == 16 and ns.L.POISON_MH or ns.L.POISON_OH, 0.4, 0.8, 1) end
     GameTooltip:Show()
     return
   end
@@ -333,9 +335,15 @@ local function Read(bar)
     local w = { spell = spell, id = id, l = l * s, b = b * s, w = w * s, h = h * s }
     if slot.item then
       w.item = slot.item
-      -- used on a weapon: the main hand, or the off hand (the game's own "item" action and its
-      -- target-slot: no macro, so never a macro run from another one, which the game forbids)
-      if ns:IsWeaponItem(slot.item) then w.weapon = true end
+      -- used on a weapon: the main hand (left click), or the off hand (right click); a poison for one hand:
+      -- both clicks on it. As the professions window's macros do it ("/use" the item, then "/use 16" or
+      -- "/use 17"): the game's "item" action and its target-slot leave the poison waiting for a weapon in Forever.
+      if ns:IsWeaponItem(slot.item) then
+        w.weapon = true
+        w.hand = slot.hand
+        w.macro = ("/use item:%d\n/use %d"):format(slot.item, slot.hand or 16)
+        w.macro2 = ("/use item:%d\n/use %d"):format(slot.item, slot.hand or 17)
+      end
     else
       w.macro, w.macro2 = FormMacro(spell, id, bar)
     end
@@ -347,8 +355,8 @@ end
 local function Key(list)
   local parts = {}
   for _, w in ipairs(list) do
-    parts[#parts + 1] = ("%s:%s:%s:%s:%.1f:%.1f:%.1f:%.1f"):format(tostring(w.spell), w.macro or "", w.macro2 or "",
-      w.weapon and "w" or "", w.l, w.b, w.w, w.h)
+    parts[#parts + 1] = ("%s:%s:%s:%s:%s:%.1f:%.1f:%.1f:%.1f"):format(tostring(w.spell), w.macro or "", w.macro2 or "",
+      w.weapon and "w" or "", w.hand or "", w.l, w.b, w.w, w.h)
   end
   return table.concat(parts, "|")
 end
@@ -368,15 +376,15 @@ local function Place(n, list, driver)
     local b = Button(layer, i)
     b:SetAttribute("macrotext2", w.macro2)
     b:SetAttribute("item", nil)
-    b:SetAttribute("target-slot1", w.weapon and 16 or nil)
-    b:SetAttribute("target-slot2", w.weapon and 17 or nil)
+    b:SetAttribute("target-slot1", nil)
+    b:SetAttribute("target-slot2", nil)
     if w.macro then
       b:SetAttribute("type1", "macro")
       b:SetAttribute("macrotext", w.macro)
       b:SetAttribute("spell", nil)
     elseif w.item then
       b:SetAttribute("type1", "item")
-      b:SetAttribute("item", w.spell)
+      b:SetAttribute("item", "item:" .. w.item) -- (the item itself, a hand's entry too)
       b:SetAttribute("spell", nil)
       b:SetAttribute("macrotext", nil)
     else
@@ -385,7 +393,7 @@ local function Place(n, list, driver)
       b:SetAttribute("macrotext", nil)
     end
     -- the right click: its own macro (a spell's second form), else the same as the left one (its
-    -- attributes: macrotext2, else macrotext...; a weapon's item: target-slot2, the off hand)
+    -- attributes: macrotext2, else macrotext...; a weapon's item: its macro for the off hand)
     b:SetAttribute("type2", w.macro2 and "macro" or b:GetAttribute("type1"))
     b.spell, b.spellID, b.item = w.spell, w.id, w.item
     b:ClearAllPoints()

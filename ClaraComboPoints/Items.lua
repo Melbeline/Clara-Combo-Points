@@ -25,8 +25,15 @@ local function Plain(v)
 end
 
 -- The item ID of a row entry's "item:ID", else nil.
+-- (a poison put on one hand only: "item:ID:16" main hand, "item:ID:17" off hand)
 function ns:ItemOf(spell)
-  return type(spell) == "string" and tonumber(spell:match("^item:(%d+)$")) or nil
+  if type(spell) ~= "string" then return nil end
+  return tonumber(spell:match("^item:(%d+)$") or spell:match("^item:(%d+):1[67]$"))
+end
+
+-- The hand of a row entry's "item:ID:16" or "item:ID:17" (its inventory slot), else nil.
+function ns:ItemHand(spell)
+  return type(spell) == "string" and tonumber(spell:match("^item:%d+:(1[67])$")) or nil
 end
 
 -- "item:ID" for an item the game knows that has a use (a potion, a poison, a hearthstone...),
