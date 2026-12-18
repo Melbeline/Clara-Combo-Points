@@ -1031,6 +1031,10 @@ function ns:MouseReport()
     local ok, line = pcall(ns.EnchantConfirmReport, ns)
     if ok and line then out[#out + 1] = line end
   end
+  if ns.PoisonsReport then
+    local ok, line = pcall(ns.PoisonsReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
   if ns.WindowPlacesReport then
     local ok, line = pcall(ns.WindowPlacesReport, ns)
     if ok and line then out[#out + 1] = line end
