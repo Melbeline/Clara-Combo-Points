@@ -219,6 +219,17 @@ M.blocked = {}
 M.RunTimer()
 check(reloads == 0 and #M.blocked == 0 and M.popup and M.popup.text:find('"Default" was put on this character', 1, true),
   "then asked in the game's dialog box (a reload from a timer is blocked: it needs a click or a key)")
+check(M.popup and M.popup.buttons[2] == nil and not M.popup.info.hideOnEscape, "one button, Reload: no Later, Escape leaves it")
+check(M.popup and M.popup.which ~= "CLARACOMBOPOINTS_ASK", "a box of its own: another question of Clara's does not replace it")
+-- (closed anyway, unanswered: shown again after the next fight, and the next loading screen)
+M.popup = nil
+M.Fire("PLAYER_REGEN_ENABLED")
+for _ = 1, 20 do if M.popup or not (M.timers and #M.timers > 0) then break end M.RunTimer() end
+check(M.popup and M.popup.text:find('"Default" was put on this character', 1, true), "not reloaded: asked again once a fight ends")
+M.popup = nil
+M.Fire("PLAYER_ENTERING_WORLD", false, false)
+for _ = 1, 20 do if M.popup or not (M.timers and #M.timers > 0) then break end M.RunTimer() end
+check(M.popup ~= nil and ns:BarsReloadDue() ~= nil, "and after a loading screen")
 M.PopupClick(1)
 check(reloads == 1 and #M.blocked == 0, "reload: reloaded (the click)")
 Fresh("Player-2", 1)
@@ -274,8 +285,8 @@ M.PopupClick(1); M.RunTimer()
 check(CV.lockActionBars.value == "1" and alts.done["Player-7"] and Said("reload the interface to finish"), "applied, said")
 M.RunTimer()
 check(M.popup and M.popup.text:find("put on this character", 1, true), "then asked to reload")
-M.PopupClick(2)
-check(reloads == 0 and M.popup == nil, "later: not reloaded")
+M.popup = nil -- (no Later any more: closed unanswered, by another addon)
+check(reloads == 0, "not answered: not reloaded")
 
 -- a profile put on this session and its reload not done yet (the game's own reload starts a new session; here it does
 -- not): a new profile asks to reload first, and is saved once reloaded; not now: nothing saved
