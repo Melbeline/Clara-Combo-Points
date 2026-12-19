@@ -4,7 +4,9 @@
 --   bounds, measured on the frames shown; Edit Mode keeps it on the screen, so meanwhile it stands
 --   at the screen's top. With the interface hidden (Alt-Z) no frame of it is shown: its size stays
 --   wrong, and the raid frames come back at the top of the screen. It is sized again from its
---   frames once they are shown (the interface back, out of combat), if its size is still wrong.
+--   frames once they are shown (the interface back, out of combat), if its size is still wrong: as
+--   the interface comes back, as the container is shown again (DynamicCam hides it with the interface,
+--   and shows it later), and again a moment later while none of its frames is drawn yet.
 --   The game's icon in the taskbar does not flash (EnableBlinkApplicationIcon 0), unless the box in
 --   the game's options (Esc > Options > AddOns > Clara Combo Points) is unticked.
 -- And some of the game's own options set once, as Clara's defaults (then the player's own): Sticky
@@ -38,11 +40,17 @@ local function WrongSize()
   return w > PLACEHOLDER or h > PLACEHOLDER or w < 0 or h < 0
 end
 
+local tries = 0 -- (its frames not drawn yet: measured again a little later, a few times)
+local TRIES = 10
+
+local Soon
 local function Settle()
   waiting = false
   settler:UnregisterEvent("PLAYER_REGEN_ENABLED")
-  if not (container:IsShown() and WrongSize()) then return end
-  if not UIParent:IsVisible() then
+  if not WrongSize() then tries = 0 return end
+  -- (not drawn now: the interface hidden, or the container hidden by another addon, DynamicCam's hidden interface:
+  -- once it is shown again)
+  if not (UIParent:IsVisible() and container:IsVisible()) then
     waiting = true
     return
   end
@@ -51,17 +59,25 @@ local function Settle()
     return
   end
   container:RefreshSize()
+  -- (none of its frames drawn yet, the size still wrong: again a moment later)
+  if WrongSize() and tries < TRIES then
+    tries = tries + 1
+    C_Timer.After(0.2, Settle)
+  else
+    tries = 0
+  end
 end
 settler:SetScript("OnEvent", Settle)
 
 -- after the game's own sizing (the next frame)
-local function Soon()
+Soon = function()
   C_Timer.After(0, Settle)
 end
 
 if container and container.LayoutFrames and container.RefreshSize then
   hooksecurefunc(container, "LayoutFrames", Soon)
   UIParent:HookScript("OnShow", function() if waiting or container:IsShown() then Soon() end end)
+  container:HookScript("OnShow", function() if waiting or WrongSize() then Soon() end end)
 end
 ns.SettleRaidFrames = container and Settle -- (for the tests)
 
