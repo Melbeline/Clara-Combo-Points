@@ -10,10 +10,12 @@ local function check(c, m) out((c and "  ok   " or "  FAIL ") .. m); if not c th
 local CV = { EnableBlinkApplicationIcon = "1" }
 C_CVar = { GetCVar = function(n) return CV[n] end, SetCVar = function(n, v) CV[n] = tostring(v) end }
 local c = CompactRaidFrameContainer -- (the game's: its own functions there, ApplyToFrames... that other modules call)
-local refreshes, stuck = 0, false
+local refreshes, stuck, notDrawn = 0, false, 0
 function c:RefreshSize()
   refreshes = refreshes + 1
-  if UIParent:IsVisible() then self:SetSize(300, 200) else self:SetSize(-100000, -100000) end
+  -- (GetBounds: only the frames drawn, IsVisible; notDrawn: passes before they are)
+  if self:IsVisible() and notDrawn <= 0 then self:SetSize(300, 200) else self:SetSize(-100000, -100000) end
+  notDrawn = notDrawn - 1
 end
 function c:LayoutFrames()
   self:SetSize(3000, 3000)
@@ -46,6 +48,22 @@ c:LayoutFrames(); Run()
 check(Size() ~= "300x200" and refreshes == 1, "interface hidden: the game's pass gets it wrong (" .. Size() .. ")")
 UIParent:Show(); Run()
 check(Size() == "300x200" and refreshes == 2, "interface shown again: sized from its frames (" .. Size() .. ")")
+
+-- Alt-Z with DynamicCam: the container hidden with the interface, shown again by it a moment after the interface
+UIParent:Hide(); c:Hide()
+c:LayoutFrames(); Run()
+UIParent:Show(); Run()
+check(Size() ~= "300x200", "interface back, the container still hidden: wrong yet (" .. Size() .. ")")
+c:Show(); Run()
+check(Size() == "300x200", "the container shown again: sized from its frames (" .. Size() .. ")")
+
+-- its frames drawn a little after the interface is back: measured again a moment later
+UIParent:Hide()
+c:LayoutFrames(); Run()
+notDrawn = 2
+UIParent:Show(); Run()
+check(Size() == "300x200", "its frames not drawn at once: sized once they are (" .. Size() .. ")")
+notDrawn = 0
 
 -- the game's pass not coming (its own flag stuck): sized after each layout anyway
 stuck = true
