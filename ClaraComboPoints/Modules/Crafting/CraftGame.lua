@@ -269,7 +269,18 @@ function C.Relist()
 end
 
 -- The search box: ours reads the text; the game's own filter on names is left empty so that a recipe
--- found by a reagent is in the list (the game's level search, "~30" or "10-20", stays the game's)
+-- found by a reagent is in the list (the game's level search, "~30" or "10-20", stays the game's).
+-- With ForeverRecipes, the game's filter on names is kept: that addon makes the list again from the
+-- game's (its categories, its recipes not learned yet, matched by its own name search) and relies on
+-- the game's filter for the learned ones; emptied, nothing was filtered any more (a search by a
+-- reagent then finds nothing more than the names).
+local function ForeverRecipes()
+  local loaded = C_AddOns and C_AddOns.IsAddOnLoaded
+  local ok, yes = pcall(loaded or function() return false end, "ForeverRecipes")
+  return ok and yes and true or false
+end
+C.KeepsGameNameFilter = ForeverRecipes -- (the tests, the report)
+
 local function OnSearch(box)
   local text = box:GetText() or ""
   if not C.Option("search") or text:match("^~%d") or text:match("^%d+%s*%-*%s*%d*$") then
@@ -280,7 +291,7 @@ local function OnSearch(box)
   query = text
   local api = C_TradeSkillUI
   local cleared = false
-  if text ~= "" and api.GetRecipeItemNameFilter and (api.GetRecipeItemNameFilter() or "") ~= "" then
+  if text ~= "" and not ForeverRecipes() and api.GetRecipeItemNameFilter and (api.GetRecipeItemNameFilter() or "") ~= "" then
     api.SetRecipeItemNameFilter(nil)
     cleared = true
   end
@@ -369,8 +380,9 @@ function ns:CraftListReport()
   local out = {}
   local text = list.SearchBox and list.SearchBox:GetText() or ""
   local filter = C_TradeSkillUI and C_TradeSkillUI.GetRecipeItemNameFilter and C_TradeSkillUI.GetRecipeItemNameFilter() or "?"
-  out[#out + 1] = ('professions list (%s): search "%s", Clara\'s "%s" (by reagent %s), the game\'s name filter "%s", Clara\'s filter %s'):format(
-    frame:IsShown() and "shown" or "hidden", tostring(text), query, tostring(C.Option("search")), tostring(filter), tostring(C.FilterOn()))
+  out[#out + 1] = ('professions list (%s): search "%s", Clara\'s "%s" (by reagent %s), the game\'s name filter "%s"%s, Clara\'s filter %s'):format(
+    frame:IsShown() and "shown" or "hidden", tostring(text), query, tostring(C.Option("search")), tostring(filter),
+    ForeverRecipes() and " (kept: ForeverRecipes)" or "", tostring(C.FilterOn()))
   local recent = 0
   for _, b in ipairs(watch.builds) do if now - b.at < 10 then recent = recent + 1 end end
   local function Within(t) local n = 0 for _, at in ipairs(t or {}) do if now - at < 10 then n = n + 1 end end return n end
