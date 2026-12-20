@@ -78,7 +78,18 @@ function ns:DressDialog(frame, opts)
       fill:SetPoint("BOTTOMRIGHT", -8, 8)
     end
     local edge
-    if cui and cui.OwnBackdropFrame and cui.Backdrop and cui.DialogEdge then
+    -- a layout of the game's asked for (opts.layout: "ButtonFrameTemplateNoPortrait", the game's metal edge, as the
+    -- quest log's), whatever the look: the edge only, the fill kept
+    if opts.layout and NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
+      pcall(function()
+        edge = CreateFrame("Frame", nil, frame, "NineSlicePanelTemplate")
+        edge:SetAllPoints()
+        NineSliceUtil.ApplyLayoutByName(edge, opts.layout)
+      end)
+    end
+    if edge then
+      -- (made above)
+    elseif cui and cui.OwnBackdropFrame and cui.Backdrop and cui.DialogEdge then
       pcall(function()
         edge = cui.OwnBackdropFrame(frame)
         edge:SetAllPoints()

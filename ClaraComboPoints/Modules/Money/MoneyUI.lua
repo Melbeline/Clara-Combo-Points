@@ -6,6 +6,8 @@
 --   account (By level puts the levels back).
 --   Each account's box hides its column, leaving a thin strip: a click on the strip shows it again.
 --   Right-click an account's name to rename it; a character, to forget it (one deleted or no longer played).
+--   The slider at the top left: the least gold a character needs to be listed (none: all; the character played
+--   always listed; Reorder shows them all). The totals stay every character's.
 local ADDON, ns = ...
 local G = ns.Money
 if not G then return end
@@ -17,6 +19,29 @@ local frame
 local cols = {}
 local reorder = false
 local drag -- { col, key, index, order }
+-- the slider's steps, in copper: none, 10 s, 50 s, 1 g, 5 g, 10 g, 50 g, 100 g, 500 g
+local MIN_STEPS = { 0, 1000, 5000, 10000, 50000, 100000, 500000, 1000000, 5000000 }
+
+local function MinGold()
+  local v = G.db and tonumber(G.db.minGold) or 0
+  return v > 0 and v or 0
+end
+local function MinStep()
+  local v, best = MinGold(), 1
+  for i, c in ipairs(MIN_STEPS) do if c <= v then best = i end end
+  return best
+end
+-- the characters of an account listed: all while reordering, else those with that much gold and the one played
+local function Listed(id, me)
+  local keys, min = G.List(id), MinGold()
+  if reorder or min <= 0 then return keys end
+  local out = {}
+  for _, key in ipairs(keys) do
+    local rec = G.db.chars[key]
+    if key == me or (rec and (tonumber(rec.m) or 0) >= min) then out[#out + 1] = key end
+  end
+  return out
+end
 
 local function Coins(copper)
   copper = copper or 0
@@ -285,12 +310,35 @@ local function Build()
   frame:Hide()
   tinsert(UISpecialFrames, "ClaraMoneyFrame")
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  frame.title:SetPoint("TOP", 0, -14)
+  frame.title:SetPoint("TOP", 0, -5) -- (in the metal edge's title bar)
   frame.title:SetText(L.MONEY_TITLE)
   frame.total = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  frame.total:SetPoint("TOP", frame.title, "BOTTOM", 0, -6)
+  frame.total:SetPoint("TOP", frame.title, "BOTTOM", 0, -10)
   local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", -2, -2)
+  close:SetPoint("TOPRIGHT", 1, 0) -- (the game's place on its metal edge)
+  -- the least gold listed: a slider at the top left, its value under it
+  local slider = CreateFrame("Slider", nil, frame, "UISliderTemplate")
+  slider:SetSize(110, 17)
+  slider:SetPoint("TOPLEFT", PAD, -26)
+  slider:SetOrientation("HORIZONTAL")
+  slider:SetMinMaxValues(1, #MIN_STEPS)
+  slider:SetValueStep(1)
+  if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+  slider.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  slider.text:SetPoint("TOP", slider, "BOTTOM", 0, -1)
+  slider:SetScript("OnValueChanged", function(self, v)
+    if self.silent then return end
+    local step = math.max(1, math.min(#MIN_STEPS, math.floor(v + 0.5)))
+    G.db.minGold = MIN_STEPS[step] > 0 and MIN_STEPS[step] or nil
+    Refresh()
+  end)
+  slider:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L.MONEY_MIN_TIP, 1, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  frame.minSlider = slider
   frame.reorder = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.reorder:SetSize(120, 22)
   frame.reorder:SetPoint("BOTTOMLEFT", PAD, 14)
@@ -314,7 +362,8 @@ local function Build()
   end)
   frame:SetScript("OnUpdate", function() if drag then PlaceDrag() end end)
   frame:SetScript("OnHide", function() if drag then EndDrag() end reorder = false end)
-  ns:DressDialog(frame, { fill = true, close = close, buttons = { frame.reorder, frame.byLevel } })
+  ns:DressDialog(frame, { fill = true, close = close, buttons = { frame.reorder, frame.byLevel },
+    layout = "ButtonFrameTemplateNoPortrait" })
 end
 
 function Refresh()
@@ -341,7 +390,7 @@ function Refresh()
       col.check:SetChecked(true)
       col.drop:SetShown(id ~= G.db.me)
       col.title.text:SetText(label)
-      col.keys = G.List(id)
+      col.keys = Listed(id, me)
       col.offset = math.max(0, math.min(col.offset, #col.keys - MAX_ROWS))
       local shown = math.min(#col.keys, MAX_ROWS)
       col.body:SetHeight(math.max(1, shown) * ROW_H)
@@ -366,8 +415,13 @@ function Refresh()
     end
   end
   frame.total:SetText(L.MONEY_TOTAL:format(Coins(G.Total())))
+  local slider = frame.minSlider
+  slider.silent = true
+  slider:SetValue(MinStep())
+  slider.silent = nil
+  slider.text:SetText(MinGold() > 0 and L.MONEY_MIN:format(Coins(MinGold())) or L.MONEY_MIN_ALL)
   frame.reorder:SetText(reorder and L.MONEY_REORDER_DONE or L.MONEY_REORDER)
-  frame:SetSize(math.max(x - GAP + PAD, 280), TOP_H + HEAD_H + 2 + math.max(1, rows) * ROW_H + 22 + FOOT_H)
+  frame:SetSize(math.max(x - GAP + PAD, 400), TOP_H + HEAD_H + 2 + math.max(1, rows) * ROW_H + 22 + FOOT_H)
 end
 G.Refresh = Refresh
 G.Changed = function() if frame and frame:IsShown() and not drag then Refresh() end end
