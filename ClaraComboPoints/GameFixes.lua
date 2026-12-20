@@ -1805,9 +1805,58 @@ end
 local blockedEvents = CreateFrame("Frame")
 blockedEvents:RegisterEvent("ADDON_ACTION_BLOCKED")
 blockedEvents:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+-- The game's bars refused a call (the action bars, the XP bar, their layout): which of their values were written by an
+-- addon's code (issecurevariable: the addon that tainted it), noted for the report, and a line in the chat once a
+-- session (the bars may vanish until the fight ends: /cl souris then, and a reload)
+do
+local BAR_FRAMES = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight",
+  "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7", "StatusTrackingBarManager", "MainStatusTrackingBarContainer",
+  "SecondaryStatusTrackingBarContainer", "PetActionBar", "StanceBar", "PossessActionBar", "EditModeManagerFrame",
+  "UIParentBottomManagedFrameContainer", "UIParentRightManagedFrameContainer" }
+local BAR_CALL = { "ActionBar", "MultiBar", "StatusTracking", "SetPointBase", "ManageFramePositions", "ManagedFrame",
+  "EditMode", "PetActionBar", "StanceBar", "MainMenuBar" }
+local TAINT_MAX = 8
+local barWarned = false
+
+local function TaintedBarValues()
+  local found = {}
+  if type(issecurevariable) ~= "function" then return found end
+  for _, name in ipairs(BAR_FRAMES) do
+    local frame = _G[name]
+    if type(frame) == "table" then
+      local n = 0
+      for key in pairs(frame) do
+        n = n + 1
+        if n > 400 or #found >= TAINT_MAX then break end
+        if type(key) == "string" then
+          local ok, secure, by = pcall(issecurevariable, frame, key)
+          if ok and secure == false then found[#found + 1] = name .. "." .. key .. " (" .. tostring(by or "?") .. ")" end
+        end
+      end
+    end
+    if #found >= TAINT_MAX then break end
+  end
+  return found
+end
+ns.TaintedBarValues = TaintedBarValues -- (the tests)
+
+local function IsBarCall(func)
+  if type(func) ~= "string" then return false end
+  for _, word in ipairs(BAR_CALL) do if func:find(word, 1, true) then return true end end
+  return false
+end
+
 blockedEvents:SetScript("OnEvent", function(_, event, addon, func)
   FightNote(("%s: %s %s"):format(event == "ADDON_ACTION_FORBIDDEN" and "forbidden" or "blocked", tostring(addon), tostring(func)))
+  if not IsBarCall(func) then return end
+  local tainted = TaintedBarValues()
+  FightNote("  the bars' values written by an addon: " .. (#tainted > 0 and table.concat(tainted, ", ") or "none found"))
+  if not barWarned and DEFAULT_CHAT_FRAME and ns.L and ns.L.BARS_BLOCKED then
+    barWarned = true
+    DEFAULT_CHAT_FRAME:AddMessage(ns.L.BARS_BLOCKED:format(tostring(func), tostring(addon)), 1, 0.5, 0)
+  end
 end)
+end
 
 -- The explicitly protected frames inside a window (its own, or ours hung in it), up to three
 local function ProtectedInside(frame)
