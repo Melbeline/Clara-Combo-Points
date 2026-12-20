@@ -22,6 +22,9 @@ elle est très longue : y chercher un passage précis plutôt que tout lire.
 - Le dépôt est **public** : aucune donnée personnelle de l'utilisateur, aucun identifiant de modèle dans ce qui est
   poussé.
 - Une idée de l'utilisateur marquée « on en discute d'abord » ne s'écrit qu'après son accord.
+- Après chaque push des tâches en cours, la **dernière ligne** de la réponse est le lien de téléchargement de
+  l'édition sans ClassicUI :
+  https://github.com/Melbeline/Clara-Combo-Points/archive/refs/heads/Clara-Combo-Points-sans-ClassicUI.zip
 
 ## Données partagées entre comptes
 
