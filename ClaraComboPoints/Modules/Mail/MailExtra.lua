@@ -357,6 +357,13 @@ local function Manual()
   Notice(L.MAIL_EXTRA_CLICK:format(Parts()))
 end
 
+-- The game's own question on screen: "This character might be someone you don't know. Really send ... these
+-- items?" (its secure dialog, for a character not in the friends list; its accept button locked 3 seconds)
+local function GameAsks()
+  local dialog = rawget(_G, "SecureTransferDialog")
+  return type(dialog) == "table" and dialog.IsShown and dialog:IsShown() and true or false
+end
+
 local function Send()
   if not (chain and SendMailFrame:IsShown()) then return end
   Label()
@@ -367,12 +374,15 @@ local function Send()
   if SetSendMailMoney then SetSendMailMoney(0) end
   if SendMailMailButton then SendMailMailButton:Disable() end
   SendMail(chain.to, SendMailSubjectEditBox:GetText(), "")
-  C_Timer.After(WAIT, function()
-    if chain and chain.waiting == token then
-      chain.armed, chain.waiting = nil, nil
-      Manual()
-    end
-  end)
+  -- no answer: the game wants a click; while its question is on screen, the player's answer is awaited (the next
+  -- mails then go on by themselves once it is accepted)
+  local function Waited()
+    if not (chain and chain.waiting == token) then return end
+    if GameAsks() then return C_Timer.After(1, Waited) end
+    chain.armed, chain.waiting = nil, nil
+    Manual()
+  end
+  C_Timer.After(WAIT, Waited)
 end
 
 -- the next mail: the character, the subject numbered, up to 12 of the extra slots
@@ -471,6 +481,7 @@ end)
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "BAG_UPDATE_DELAYED",
   "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do events:RegisterEvent(e) end
+pcall(events.RegisterEvent, events, "SECURE_TRANSFER_CANCEL") -- (the game's question answered Cancel)
 events:SetScript("OnEvent", function(_, event, who, what)
   if event == "MAIL_SHOW" then
     Hook()
@@ -492,8 +503,10 @@ events:SetScript("OnEvent", function(_, event, who, what)
       end
     end
     Label()
-  elseif event == "MAIL_FAILED" then
+  elseif event == "MAIL_FAILED" or event == "SECURE_TRANSFER_CANCEL" then
+    -- (not sent, or the game's question answered Cancel: Send lit for the player, the rest kept)
     if chain then chain.armed, chain.sending, chain.waiting = nil, nil, nil end
+    if event == "SECURE_TRANSFER_CANCEL" and chain and SendMailMailButton then SendMailMailButton:Enable() end
     Label()
   elseif event == "BAG_UPDATE_DELAYED" then
     if hooked and #queue > 0 and SendMailFrame:IsShown() then
