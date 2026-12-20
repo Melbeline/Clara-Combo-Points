@@ -307,6 +307,18 @@ list.ScrollBox:SetDataProvider(p)
 check(Listed(p) == "1,2,3,5", "the game's level search (~30): left to the game")
 list.SearchBox:SetText("")
 list.SearchBox:GetScript("OnTextChanged")(list.SearchBox)
+out("== with ForeverRecipes: the game's filter on names kept (it makes the list again from the game's, its learned recipes by that filter)")
+local isLoaded = C_AddOns.IsAddOnLoaded
+C_AddOns.IsAddOnLoaded = function(name) if name == "ForeverRecipes" then return true, true end return isLoaded(name) end
+nameFilter = "fiery"
+list.SearchBox:SetText("fiery")
+list.SearchBox:GetScript("OnTextChanged")(list.SearchBox)
+check(nameFilter == "fiery" and C.KeepsGameNameFilter(), "a search typed: the game's own filter on names kept")
+C_AddOns.IsAddOnLoaded = isLoaded
+nameFilter = ""
+list.SearchBox:SetText("")
+list.SearchBox:GetScript("OnTextChanged")(list.SearchBox)
+check(not C.KeepsGameNameFilter(), "without it: emptied, as before")
 local root = { items = {} }
 function root:CreateDivider() end
 function root:CreateTitle(t) self.title = t end
