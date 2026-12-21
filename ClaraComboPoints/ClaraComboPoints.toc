@@ -76,6 +76,7 @@ WindowPlaces.lua
 RecipeMemory.lua
 ProfCooldowns.lua
 LegacyTree.lua
+LegacyDots.lua
 Tracker.lua
 Clicks.lua
 ActionForms.lua

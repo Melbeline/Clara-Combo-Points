@@ -700,6 +700,15 @@ local function OwnAccount(id)
   return false
 end
 S.OwnAccount = OwnAccount
+-- Whether this WoW account is one of the player's own: the Windows script has brought another of the player's accounts'
+-- data here (it brings a friend's account playing on this computer the auction house prices only)
+function S.ThisAccountOwn()
+  if not (sdb and Gd and Gd.db and Gd.db.me) then return false end
+  for id in pairs(sdb.own) do
+    if id ~= Gd.db.me and not (Gd.Dropped and Gd.Dropped(id)) then return true end
+  end
+  return false
+end
 
 -- One of the player's characters, by its key ("First Surname-Realm") and its GUID: logged in on one of the player's
 -- accounts, or the gold tracker's on one of them (under that whole name with that GUID, or under its GUID alone:
