@@ -69,6 +69,7 @@ Box("interface.general", "SP_INTERACT_ICONS", "InteractIcons", "SetInteractIcons
 Box("interface.general", "SP_KEEP_WINDOWS", "KeepWindows", "SetKeepWindows")
 Box("interface.general", "SP_SPEC_SWAP", "SpecSwapClick", "SetSpecSwapClick")
 Box("interface.general", "SP_LEGACY_TREE", "LegacyTree", "SetLegacyTree")
+Box("interface.general", "SP_HIDE_BLUE_DOTS", "HideBlueDots", "SetHideBlueDots", nil, "current")
 Box("interface.general", "SP_SIT_KEY", "SitKey", "SetSitKey")
 Box("interface.general", "SP_PAGE_ARROWS", "PageArrowsRight", "SetPageArrowsRight", NoClassicUI)
 Header("interface.general", "TPH_CHARACTER", function() return ns.ModelsOffered and ns.ModelsOffered() or ns.SurnameOffered and ns.SurnameOffered() end)

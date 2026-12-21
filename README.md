@@ -112,6 +112,8 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Touche Interagir** : une icône sur ce qu'elle va prendre.
 - **Pistage** : rendu après la mort ; un clic droit sur son bouton de la minicarte l'arrête.
 - **Fenêtre Legacy** ouverte directement sur l'onglet Legacy Tree.
+- **Points bleus des Legacy Challenges** : un défi gagné et pas encore vu met son point bleu sur sa catégorie **et sur la catégorie parente** (repliée ou non), comme le point du bouton Legacy ; le jeu en oubliait parfois. Quand Blizzard l'aura corrigé, une fenêtre le dira et Clara arrêtera sa correction.
+- **Cacher les points bleus** (boutons de la barre du menu, Mode Édition dans le menu du jeu, catégories de la fenêtre Legacy) : une case dans Interface, décochée par défaut (l'édition Light n'a pas la synchronisation qui reconnaît tes comptes).
 - **Biome** : le biome où tu es (les objets à biome de WoW Forever), en image ronde sur le bord de la minicarte à côté du cercle jour et nuit, et sur la carte du monde après « Player: x, y ».
 
 ### Métiers
