@@ -125,6 +125,8 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Touche Interagir** : une icône sur ce qu'elle va prendre.
 - **Pistage** : rendu après la mort ; un clic droit sur son bouton de la minicarte l'arrête.
 - **Fenêtre Legacy** ouverte directement sur l'onglet Legacy Tree.
+- **Points bleus des Legacy Challenges** : un défi gagné et pas encore vu met son point bleu sur sa catégorie **et sur la catégorie parente** (repliée ou non), comme le point du bouton Legacy ; le jeu en oubliait parfois. Quand Blizzard l'aura corrigé, une fenêtre le dira et Clara arrêtera sa correction.
+- **Cacher les points bleus** (boutons de la barre du menu, Mode Édition dans le menu du jeu, catégories de la fenêtre Legacy) : une case dans Interface, **cochée par défaut sur tes propres comptes seulement**, décochée ailleurs (le compte d'un ami garde le comportement du jeu).
 - **Biome** : le biome où tu es (les objets à biome de WoW Forever), en image ronde sur le bord de la minicarte à côté du cercle jour et nuit, et sur la carte du monde après « Player: x, y ».
 - **Carte du jeu de base** : une option de ClassicUI coupe tout ce que ClassicUI et Clara font à la carte du monde.
 
