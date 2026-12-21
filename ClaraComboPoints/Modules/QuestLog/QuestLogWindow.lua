@@ -618,7 +618,8 @@ end
 -- character's, the communities', the macros'...), the log stands at its right, its top with theirs; none open
 -- any more, back at its own place. The world map left out (the log over it, as before). Moved by hand while beside
 -- one: left where it is put while that window stays open (and that place kept as its own). Clara's bank window (from
--- anywhere, Modules/BankView: itself beside the game's windows) counts as one of them: the log at its right.
+-- anywhere, Modules/BankView: itself beside the game's windows) counts as one of them: the log at its right; so does
+-- the mail being read (OpenMailFrame, beside the mailbox).
 local BESIDE_GAP, BESIDE_RISE = 24, 12 -- (its book's ring clear of the window; its top as high above theirs as at home)
 local beside, besideHooked, leftBeside = nil, setmetatable({}, { __mode = "k" }), nil
 local PANEL_AREAS = { "left", "doublewide", "center", "right" }
@@ -633,6 +634,9 @@ local function RightmostPanel()
     if ok then candidates[#candidates + 1] = p end
   end
   candidates[#candidates + 1] = _G.ClaraBankFrame
+  -- (the mail read, beside the mailbox: shown by the game's ShowUIPanel but not one of its panels, GetUIPanel never
+  -- gives it; the log at its right rather than over it)
+  candidates[#candidates + 1] = _G.OpenMailFrame
   for _, p in ipairs(candidates) do
     if type(p) == "table" and p ~= frame and p ~= WorldMapFrame and p.IsShown and p:IsShown() then
       local right, top = p:GetRight(), p:GetTop()
