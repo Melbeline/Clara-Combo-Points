@@ -75,6 +75,9 @@ branche `Clara-Combo-Points-sans-ClassicUI` telle qu'elle est sur GitHub (ses fi
 `Telechargement` (un seul commit, remplacé à chaque fois). Lien fixe :
 https://github.com/Melbeline/Clara-Combo-Points/raw/Telechargement/Clara-Combo-Points-sans-ClassicUI.zip
 
+Pour l'addon autonome ClassicFriendsList : `bash tools/publish_zip.sh <clone de ClassicFriendsList> main
+ClassicFriendsList.zip`, lien fixe https://github.com/Melbeline/ClassicFriendsList/raw/Telechargement/ClassicFriendsList.zip
+
 ## Rares de RareScanner (`tools/rs`)
 
 Pour mettre à jour la liste des rares de Clara depuis une nouvelle version de RareScanner pour WoW Forever (archive
