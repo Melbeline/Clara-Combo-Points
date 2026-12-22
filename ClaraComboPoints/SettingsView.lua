@@ -13,14 +13,17 @@ local L = ns.L
 local max, min, floor = math.max, math.min, math.floor
 
 -- The game's options panel (Blizzard_SettingsPanel.xml): its size; under its title, its two tabs and the search box
--- on their row; the list of the pages on the left, the page on the right, Close in the corner.
-local GAME_W, GAME_H = 920, 724
+-- on their row; the list of the pages on the left, the page on the right, Close in the corner. The list WIDER (90 more
+-- than the game's 199: the pages' names read whole), the window as much wider, the page as wide as the game's.
+local WIDER = 90
+local GAME_W, GAME_H = 920 + WIDER, 724
 local TAB_X, TAB_Y = 32, -27
-local LIST_X, LIST_TOP, LIST_W, LIST_BOTTOM = 18, -76, 199, 46
+local LIST_X, LIST_TOP, LIST_W, LIST_BOTTOM = 18, -76, 199 + WIDER, 46
 local PAGE_X, PAGE_RIGHT, PAGE_BOTTOM = LIST_X + LIST_W + 16, 22, 47
 local SEARCH_W, SEARCH_H = 350, 22
--- its list (Blizzard_CategoryList.xml): rows of 175 by 20, 2 apart, each level 10 further right
-local ROW_W, ROW_H, ROW_GAP, INDENT = 175, 20, 2, 10
+-- its list (Blizzard_CategoryList.xml): rows of 175 by 20 (here WIDER more), 2 apart, each level 10 further right (and as
+-- much narrower: inside the list)
+local ROW_W, ROW_H, ROW_GAP, INDENT = 175 + WIDER, 20, 2, 10
 local BAR_W = 16
 -- In Clara's window: the panel's tabs just under Clara's class tabs (their bottom 84 under the window's top), the
 -- panel's top 61 under the window's: the window that much taller than the panel.
@@ -331,12 +334,14 @@ function ns.BuildQolView(p, OnRefresh)
     local selected = e.category == current and not view.searching
     if selected then
       b.Label:SetFontObject("GameFontHighlight")
-      b.Texture:SetAtlas("Options_List_Active", true)
+      b.Texture:SetAtlas("Options_List_Active", false)
+      b.Texture:SetSize(b:GetWidth(), ROW_H) -- (the game's bar, as wide as the row)
       b.Texture:Show()
     else
       b.Label:SetFontObject(e.depth > 0 and "GameFontHighlight" or "GameFontNormal")
       if b.over then
-        b.Texture:SetAtlas("Options_List_Hover", true)
+        b.Texture:SetAtlas("Options_List_Hover", false)
+        b.Texture:SetSize(b:GetWidth(), ROW_H)
         b.Texture:Show()
       else
         b.Texture:Hide()
@@ -359,6 +364,7 @@ function ns.BuildQolView(p, OnRefresh)
       b.entry = e
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", rows, "TOPLEFT", e.depth * INDENT, -(i - 1) * (ROW_H + ROW_GAP))
+      b:SetWidth(ROW_W - e.depth * INDENT)
       b.Label:SetText(Shown(Name(e.category)))
       local hasSubs = #Subs(e.category) > 0
       b.Toggle:SetShown(hasSubs)
