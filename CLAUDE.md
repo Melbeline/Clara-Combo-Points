@@ -27,6 +27,9 @@ elle est très longue : y chercher un passage précis plutôt que tout lire.
   `Telechargement`, un seul commit remplacé à chaque fois ; les releases et GitHub Actions sont refusés à la session).
   La **dernière ligne** de la réponse est alors ce lien :
   https://github.com/Melbeline/Clara-Combo-Points/raw/Telechargement/Clara-Combo-Points-sans-ClassicUI.zip
+- De même pour l'addon autonome ClassicFriendsList, après chaque push sur sa branche `main` :
+  `bash tools/publish_zip.sh <clone de ClassicFriendsList> main ClassicFriendsList.zip`, puis son lien en dernière
+  ligne : https://github.com/Melbeline/ClassicFriendsList/raw/Telechargement/ClassicFriendsList.zip
 
 ## Données partagées entre comptes
 
