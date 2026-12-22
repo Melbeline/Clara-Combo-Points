@@ -22,7 +22,7 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Nouveau sort appris** : un clic sur son nom dans le chat le prend sur le curseur ; tout sort sur le curseur ouvre les lignes d'icônes pour l'y poser.
 - **Poisons (voleur)** : dans la fenêtre des poisons, deux icônes à glisser sur les barres (une macro par main) et la case Auto-confirm.
 - **Onglets des métiers sur les barres** : les onglets de droite de la fenêtre des métiers se glissent sur les barres d'action.
-- **Nouvelle recette apprise** : un double clic sur son nom dans la ligne « You have learned how to create a new item: … » l'ouvre dans la fenêtre de son métier, quel que soit le métier.
+- **Nouvelle recette apprise** : un double clic sur son nom dans la ligne « You have learned how to create a new item: … » l'ouvre dans la fenêtre de son métier, quel que soit le métier ; la fenêtre déjà ouverte sur ce métier, la recette y est sélectionnée et la liste défile jusqu'à elle.
 - **Panneau des sorts des classes** : tous les buffs et debuffs de chaque classe, à glisser sur la barre.
 - **Profils** par classe : enregistrer, charger, exporter, importer, et chargement tout seul par spécialisation.
 - **Réglages du jeu pour les alts** : un profil d'interface (barres d'action, options du jeu) appliqué une fois à chaque nouveau personnage.
