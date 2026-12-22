@@ -22,9 +22,11 @@ elle est très longue : y chercher un passage précis plutôt que tout lire.
 - Le dépôt est **public** : aucune donnée personnelle de l'utilisateur, aucun identifiant de modèle dans ce qui est
   poussé.
 - Une idée de l'utilisateur marquée « on en discute d'abord » ne s'écrit qu'après son accord.
-- Après chaque push des tâches en cours, la **dernière ligne** de la réponse est le lien de téléchargement de
-  l'édition sans ClassicUI :
-  https://github.com/Melbeline/Clara-Combo-Points/archive/refs/heads/Clara-Combo-Points-sans-ClassicUI.zip
+- Après chaque push de l'édition sans, publier son zip (fichiers à la racine, à extraire directement dans
+  `Interface\AddOns`) : depuis `tests/`, `bash tools/publish_zip.sh <dossier de l'édition sans>` (branche
+  `Telechargement`, un seul commit remplacé à chaque fois ; les releases et GitHub Actions sont refusés à la session).
+  La **dernière ligne** de la réponse est alors ce lien :
+  https://github.com/Melbeline/Clara-Combo-Points/raw/Telechargement/Clara-Combo-Points-sans-ClassicUI.zip
 
 ## Données partagées entre comptes
 
@@ -48,6 +50,7 @@ Un seul dépôt, `Melbeline/Clara-Combo-Points` :
 | `Clara-Combo-Points-Light` | édition légère : ni Sync, Prices, Leatrix Plus, DynamicCam, XToLevel, journal de quêtes, Sniper, LFG Forever, Luna, Reverse Engineering ni BankView |
 | `main` | toujours égale à Light (`git push origin HEAD:main` depuis Light) |
 | `claude/wow-forever-rogue-addon-eq4k8j` | l'environnement de test (`tests/`) |
+| `Telechargement` | le zip de l'édition sans, prêt à extraire (`tools/publish_zip.sh`) |
 
 - Ordre : sans → avec → Light → main, puis la branche des tests si des tests ont changé.
 - `Core.lua` et `Locales.lua` diffèrent d'une édition à l'autre : reporter les changements, ne pas copier le fichier.
