@@ -67,6 +67,14 @@ le gestionnaire d'erreurs du faux jeu est un problème aussi.
 Ces tests ne remplacent pas le jeu : ils prouvent que le code se charge et réagit comme prévu à ce
 qui est simulé, pas le rendu à l'écran ni le comportement face aux vraies données du jeu.
 
+## Zip à télécharger (`tools/publish_zip.sh`)
+
+Après chaque push de l'édition sans : `bash tools/publish_zip.sh <dossier de l'édition sans>` construit le zip de la
+branche `Clara-Combo-Points-sans-ClassicUI` telle qu'elle est sur GitHub (ses fichiers à la racine, le dossier
+`ClaraComboPoints` compris : on l'extrait directement dans `Interface\AddOns`) et le pousse seul sur la branche
+`Telechargement` (un seul commit, remplacé à chaque fois). Lien fixe :
+https://github.com/Melbeline/Clara-Combo-Points/raw/Telechargement/Clara-Combo-Points-sans-ClassicUI.zip
+
 ## Rares de RareScanner (`tools/rs`)
 
 Pour mettre à jour la liste des rares de Clara depuis une nouvelle version de RareScanner pour WoW Forever (archive
