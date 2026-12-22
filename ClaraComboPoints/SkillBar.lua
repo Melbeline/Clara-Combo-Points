@@ -321,6 +321,11 @@ local function MakeBox(detail)
   box:SetScript("OnLeave", function() GameTooltip:Hide() end)
   if type(detail.Refresh) == "function" then hooksecurefunc(detail, "Refresh", function() box:Sync() end) end
   detail:HookScript("OnShow", function() box:Sync() end)
+  -- another skill picked in the list: the game redraws its pane through its own event, its Refresh kept before the
+  -- hook above (the box would stay as it was for the skill before): the box synced on that event too
+  if EventRegistry and EventRegistry.RegisterCallback then
+    EventRegistry:RegisterCallback("SkillsFrame.NewSkillLineSelected", function() box:Sync() end, box)
+  end
   box:Sync()
 end
 ns.SkillBarBox = function() return box end
