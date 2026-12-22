@@ -62,6 +62,16 @@ check(math.abs(sbMid - tabMid) < 2, "the search box on the tabs' row (" .. sbMid
 check(view.close:IsVisible() and view.close:GetWidth() == 96, "Close in the corner")
 local cl, ct = view.container:GetLeft() - view:GetLeft(), view:GetTop() - view.container:GetTop()
 check(math.abs(cl - (233 + 90)) < .5 and math.abs(ct - 76) < .5, "the page right of the wider list (323, 76): " .. cl .. ", " .. ct)
+-- the inner frame (the game's image, in three slices): end to end, 90 wider, its line at the wider list's edge, as the
+-- game's stands at its list's (the image's line 199 from its left; the game's list 199 wide from 18, the image from 17)
+local inner = view.inner or {}
+local il = inner[1] and inner[1]:GetLeft() - view:GetLeft()
+local joined = #inner == 3 and math.abs(inner[2]:GetLeft() - inner[1]:GetRight()) < .5 and math.abs(inner[3]:GetLeft() - inner[2]:GetRight()) < .5
+local iw = joined and inner[3]:GetRight() - inner[1]:GetLeft()
+check(joined and math.abs(il - 17) < .5 and math.abs(iw - (886 + 90)) < .5, "the inner frame: 3 slices end to end, 976 wide from 17 (" .. tostring(il) .. ", " .. tostring(iw) .. ")")
+local lineX = joined and (inner[3]:GetLeft() - view:GetLeft()) + (199 - 150)
+check(lineX and math.abs(lineX - (17 + 199 + 90)) < .5, "its line at the list's edge, 90 further right than the game's (" .. tostring(lineX) .. ")")
+check(joined and math.abs((view:GetRight() - inner[3]:GetRight()) - 17) < .5, "its right edge 17 from the window's, as the game's")
 check(math.floor(view.container:GetWidth() + .5) == 665 and math.floor(view.container:GetHeight() + .5) == 601,
   "the page as large as the game's (665 x 601)")
 
