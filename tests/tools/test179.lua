@@ -18,7 +18,7 @@ check(a and b and c and d and a < b and c < d, "its code found")
 if not (a and b and c and d) then out(""); out(fails .. " failure(s)"); return end
 local chunk = "return function() " .. src:sub(a, b - 1)
   .. "\nlocal function CeaseProgress() if LeaPlusLC.FlightProgressBar then LeaPlusLC.FlightProgressBar:Stop() LeaPlusLC.FlightProgressBar = nil end end\n"
-  .. src:sub(c, d - 1) .. "\nreturn StartFlightBar, RestoreFlight, ForgetFlight end"
+  .. src:sub(c, d - 1) .. "\nreturn StartFlightBar, RestoreFlight, ForgetFlight, PauseFlight end"
 
 local now, server, onTaxi = 1000, 50000, true
 local timers = {}
@@ -53,7 +53,7 @@ env = setmetatable({
 }, { __index = _G })
 local fn = assert(loadstring(chunk, "@flight"))()
 setfenv(fn, env)
-local Start, Restore, Forget = fn()
+local Start, Restore, Forget, Pause = fn()
 env.Forget = Forget
 local function RunTimers(max)
   local n = 0
@@ -130,6 +130,25 @@ out("== the bar stopped by hand (right click, Close Bar): forgotten")
 Start(100, "Menethil")
 env.LeaPlusLC.FlightProgressBar:Stop()
 check(store() == nil, "forgotten")
+
+out("== logged out during a flight: the flight waits (its time counted up to the logout); a reload's few seconds count")
+onTaxi = true
+Start(200, "Darnassus")
+now, server = now + 50, server + 50 -- (50 s flown)
+Pause()
+check(store().flown == 50 and store().away == server, "at the logout: 50 s flown, kept")
+env.LeaPlusLC.FlightProgressBar = nil
+now, server = 10, server + 3600 -- (an hour later: the game restarted)
+Restore(0)
+check(math.abs(bars[#bars].duration - 150) < 0.01, "an hour away: 150 s left as at the logout (" .. tostring(bars[#bars].duration) .. ")")
+check(store().flown == nil and math.abs((server - store().wall) - 50) < 0.01, "the flight's start moved on by the time away")
+now, server = now + 20, server + 20
+Pause()
+env.LeaPlusLC.FlightProgressBar = nil
+now, server = now + 10, server + 10 -- (a reload: 10 s away, the flight going on)
+Restore(0)
+check(math.abs(bars[#bars].duration - (200 - 50 - 20 - 10)) < 0.01, "a reload: its 10 s counted (" .. tostring(bars[#bars].duration) .. ")")
+env.LeaPlusLC.FlightProgressBar:Stop()
 
 out("")
 out(fails .. " failure(s)")
