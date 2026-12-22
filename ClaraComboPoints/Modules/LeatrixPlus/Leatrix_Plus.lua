@@ -9500,11 +9500,13 @@
 			hooksecurefunc(C_SummonInfo, "ConfirmSummon", CeaseProgress)
 
 			-- A flight in progress at the login (a reload or a relog during it): its bar put back, the time left as the flight
-			-- goes on, gone at the landing (Clara Combo Points). Looked for once the world is there (each PLAYER_ENTERING_WORLD,
+			-- goes on, gone at the landing (Clara Combo Points). Logged out meanwhile, the flight waited: its time counted up to
+			-- the logout (a reload's few seconds counted, the flight going on during one). Looked for once the world is there (each PLAYER_ENTERING_WORLD,
 			-- and a second after the login), every half second for 15 s: the game shows the player on the taxi only once the
 			-- loading screen is over, which can take a while. The control given back at a loading is not a landing: landed
 			-- only off the taxi.
 			local restoring, restoreNote = false, "none"
+			local PAUSE_RELOAD = 30 -- (seconds away at most for a reload: the flight went on meanwhile)
 			local function RestoreFlight(tries)
 				local store, me = FlightStore()
 				local saved = store and store[me]
@@ -9523,6 +9525,14 @@
 				end
 				restoring = false
 				local elapsed = FlightElapsed(saved)
+				-- (logged out during the flight: the flight waits meanwhile, its time counted up to the logout; a reload's
+				-- few seconds, PAUSE_RELOAD at most, count: the flight goes on during one)
+				if type(saved.flown) == "number" and type(saved.away) == "number" then
+					local gap = GetServerTime() - saved.away
+					elapsed = saved.flown + ((gap >= 0 and gap <= PAUSE_RELOAD) and gap or 0)
+					saved.flown, saved.away = nil, nil
+					saved.up, saved.wall = GetTime() - elapsed, GetServerTime() - elapsed
+				end
 				local remaining = elapsed and saved.total - elapsed
 				if not remaining or remaining <= 0 then
 					restoreNote = "the flight's time already past: forgotten"
@@ -9546,11 +9556,22 @@
 				restoring = true
 				RestoreFlight(0)
 			end
+			-- Leaving during a flight (the logout, or a reload): how long it has flown, and when, kept for the next login
+			local function PauseFlight()
+				local store, me = FlightStore()
+				local saved = store and store[me]
+				if type(saved) ~= "table" or not LeaPlusLC.FlightProgressBar then return end
+				local elapsed = FlightElapsed(saved)
+				if elapsed then saved.flown, saved.away = elapsed, GetServerTime() end
+			end
 			LeaPlusLC.RestoreFlight = RestoreFlight -- (for the tests)
 			LeaPlusLC.LookForFlight = LookForFlight
 			local flightWorld = CreateFrame("Frame")
 			flightWorld:RegisterEvent("PLAYER_ENTERING_WORLD")
-			flightWorld:SetScript("OnEvent", LookForFlight)
+			flightWorld:RegisterEvent("PLAYER_LOGOUT")
+			flightWorld:SetScript("OnEvent", function(_, event)
+				if event == "PLAYER_LOGOUT" then PauseFlight() else LookForFlight() end
+			end)
 			C_Timer.After(1, LookForFlight)
 
 			-- For /cl souris: the flight kept, the taxi, the bar, what the login made of it
