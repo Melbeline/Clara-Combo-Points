@@ -71,6 +71,28 @@ hide, line = Line("You have learned a new ability: |cff71d5ff|Hspell:1784|h[Stea
 check(hide == false and line == nil, "a spell learned: untouched")
 hide, line = Line("You have learned how to create a new item: |cff71d5ff|Hspell:7426|h[Enchant Chest - Minor Absorption]|h|r.")
 check(line == nil, "a link already: untouched")
+out("== the professions window already open on its profession: the recipe picked there, the list scrolled to it")
+C_TradeSkillUI.GetRecipeInfo = function(id) if id == 6413 or id == 8888 then return { recipeID = id, name = "R" .. id } end end
+ProfessionsFrame = CreateFrame("Frame", "ProfessionsFrame", UIParent)
+local page = CreateFrame("Frame", nil, ProfessionsFrame)
+ProfessionsFrame.CraftingPage = page
+local list = CreateFrame("Frame", nil, page)
+page.RecipeList = list
+local picked, scrolled = {}, {}
+function list:SelectRecipe(info, scroll) if info.recipeID == 6413 then picked[#picked + 1] = { info.recipeID, scroll } return { recipeID = info.recipeID } end end
+list.ScrollBox = { ScrollToElementData = function(_, data) scrolled[#scrolled + 1] = data.recipeID end }
+ProfessionsFrame:Show(); page:Show()
+local before = #opened
+now = now + 10
+ns.LearnedRecipeClicked(link, "LeftButton"); now = now + 0.3; ns.LearnedRecipeClicked(link, "LeftButton")
+check(picked[1] and picked[1][1] == 6413 and picked[1][2] == true and scrolled[1] == 6413, "picked in the open window, scrolled to")
+check(#opened == before, "the game's OpenRecipe not needed")
+out("== open, the recipe not in its list (another profession, filtered out): the game's way")
+now = now + 10
+ns.LearnedRecipeClicked("addon:ClaraComboPoints:recipe:8888", "LeftButton"); now = now + 0.3
+ns.LearnedRecipeClicked("addon:ClaraComboPoints:recipe:8888", "LeftButton")
+check(opened[#opened] == 8888 and #opened == before + 1, "OpenRecipe asked")
+ProfessionsFrame:Hide()
 for _, e in ipairs(M.luaErrors or {}) do out("  error: " .. tostring(e):sub(1, 200)) end
 check(#(M.luaErrors or {}) == 0, "no error")
 out("")
