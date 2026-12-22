@@ -38,7 +38,7 @@ local view = p.qolView
 check(view and view:IsVisible(), "the Improvements tab shows its view")
 
 out("== the game's panel's size and place, Clara's header above it")
-check(math.floor(p:GetWidth() + .5) == 920 and math.floor(p:GetHeight() + .5) == 724 + 61, "the window: the game's panel's width, 61 more for Clara's header ("
+check(math.floor(p:GetWidth() + .5) == 920 + 90 and math.floor(p:GetHeight() + .5) == 724 + 61, "the window: the game's panel's width and 90 more (a wider list), 61 more for Clara's header ("
   .. p:GetWidth() .. " x " .. p:GetHeight() .. ")")
 local s = p:GetScale()
 local _, screenH = M.ScreenSize()
@@ -61,7 +61,7 @@ local sbMid, tabMid = (sb:GetTop() + sb:GetBottom()) / 2, (gt:GetTop() + gt:GetB
 check(math.abs(sbMid - tabMid) < 2, "the search box on the tabs' row (" .. sbMid - tabMid .. ")")
 check(view.close:IsVisible() and view.close:GetWidth() == 96, "Close in the corner")
 local cl, ct = view.container:GetLeft() - view:GetLeft(), view:GetTop() - view.container:GetTop()
-check(cl == 233 and ct == 76, "the page where the game puts it (233, 76)")
+check(math.abs(cl - (233 + 90)) < .5 and math.abs(ct - 76) < .5, "the page right of the wider list (323, 76): " .. cl .. ", " .. ct)
 check(math.floor(view.container:GetWidth() + .5) == 665 and math.floor(view.container:GetHeight() + .5) == 601,
   "the page as large as the game's (665 x 601)")
 
@@ -85,7 +85,7 @@ for i, e in ipairs(labels) do if e.depth == 1 then order[#order + 1] = e.name en
 check(order[1] == "Clara Combo Points" and order[2] == "Combat", "Clara's order: Clara Combo Points, Combat... (" .. table.concat(order, ", ") .. ")")
 -- the rows' look: the game's
 local b1 = view.buttons[1]
-check(b1:GetWidth() == 175 and b1:GetHeight() == 20, "a row: 175 by 20")
+check(b1:GetWidth() == 175 + 90 and b1:GetHeight() == 20, "a row: 265 by 20 (the game's 175, 90 more)")
 local _, _, _, x2, y2 = view.buttons[2]:GetPoint(1)
 check(x2 == 10 and y2 == -22, "the next one 22 lower, 10 further right one level down")
 check(b1.Toggle:IsShown() and b1.Label:GetText() == "Clara", "Clara: its name without its space, a toggle")
@@ -175,7 +175,7 @@ M.ShowSettingsPage(ns.coreCategory)
 check(ns.optionsHost ~= nil and p:IsShown(), "the window in the game's page")
 p.qolTab:Click()
 check(ns.optionsHost == nil and p:IsShown() and view:IsVisible(), "in its own window, on the Improvements tab")
-check(p:GetWidth() == 920, "at the game's panel's size")
+check(math.abs(p:GetWidth() - (920 + 90)) < .5, "at the game's panel's size, the list 90 wider: " .. p:GetWidth())
 p:Hide()
 
 out(fails == 0 and "ALL PASS" or ("FAILURES: " .. fails))
