@@ -204,10 +204,24 @@ function ns.BuildQolView(p, OnRefresh)
   view:Hide()
   view:SetFrameLevel(p:GetFrameLevel() + 2)
 
-  -- the lines round the list and the page (the game's panel's inner frame)
-  local inner = view:CreateTexture(nil, "OVERLAY", nil, 2)
-  inner:SetPoint("TOPLEFT", view, "TOPLEFT", 17, -64)
-  if inner.SetAtlas then inner:SetAtlas("Options_InnerFrame", true) end
+  -- the lines round the list and the page (the game's panel's inner frame, Options_InnerFrame: 886 by 618, the line
+  -- between the list and the page 199 from its left), in three slices so that the line stands at the wider list's
+  -- edge: its left (its shaded edge), a slice of the list's even part stretched WIDER more, the rest as it is
+  local INNER_FILE, INNER_X, INNER_Y, FILE_SIZE = 1318750, 1, 150, 1024 -- (its place in the game's file: wago.tools)
+  local INNER_W, INNER_H = 886, 618
+  local SLICES = { { 0, 100 }, { 100, 150, WIDER }, { 150, INNER_W } } -- (from, to, more: in the image's pixels)
+  local x = 17
+  view.inner = {}
+  for _, sl in ipairs(SLICES) do
+    local t = view:CreateTexture(nil, "OVERLAY", nil, 2)
+    t:SetTexture(INNER_FILE)
+    t:SetTexCoord((INNER_X + sl[1]) / FILE_SIZE, (INNER_X + sl[2]) / FILE_SIZE, INNER_Y / FILE_SIZE, (INNER_Y + INNER_H) / FILE_SIZE)
+    local w = sl[2] - sl[1] + (sl[3] or 0)
+    t:SetSize(w, INNER_H)
+    t:SetPoint("TOPLEFT", view, "TOPLEFT", x, -64)
+    x = x + w
+    view.inner[#view.inner + 1] = t
+  end
 
   -- Its two tabs: the game's options (its Game tab), this one (AddOns)
   local function TabButton(text, onClick)
