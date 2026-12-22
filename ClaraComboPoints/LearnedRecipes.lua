@@ -72,10 +72,29 @@ local function Filter(_, _, message, ...)
 end
 ns.LearnedRecipeFilter = Filter -- (for the tests)
 
--- Opened in its profession's window (the game's own way)
+-- The professions window open on the recipe's profession, the recipe in its list: picked there and the list scrolled to
+-- it (as the window's own rows pick one; the game's OpenRecipe left the open window as it was)
+local function PickInOpenWindow(id)
+  local frame = ProfessionsFrame
+  local page = frame and frame.IsShown and frame:IsShown() and frame.CraftingPage
+  local list = page and page.IsShown and page:IsShown() and page.RecipeList
+  local api = C_TradeSkillUI
+  if not (list and type(list.SelectRecipe) == "function" and api and api.GetRecipeInfo) then return false end
+  local okInfo, info = pcall(api.GetRecipeInfo, id)
+  if not (okInfo and type(info) == "table") then return false end
+  local ok, data = pcall(list.SelectRecipe, list, info, true)
+  if not (ok and data) then return false end -- (not in its list: another profession, or filtered out)
+  if list.ScrollBox and list.ScrollBox.ScrollToElementData then
+    pcall(list.ScrollBox.ScrollToElementData, list.ScrollBox, data, ScrollBoxConstants and ScrollBoxConstants.AlignCenter or nil)
+  end
+  return true
+end
+
+-- Opened in its profession's window: picked in the open window when it is there, else the game's own way
 local function Open(id)
   local api = C_TradeSkillUI
   if not (api and type(id) == "number") then return false end
+  if PickInOpenWindow(id) then return true end
   if api.OpenRecipe then return pcall(api.OpenRecipe, id) end
   return false
 end
