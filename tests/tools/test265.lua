@@ -156,6 +156,18 @@ M.Fire("UPDATE_FACTION")
 box:SetChecked(false); box:GetScript("OnClick")(box)
 M.Fire("UPDATE_FACTION")
 check(ns:SkillBarID() == nil and watched == nil, "none shown: " .. tostring(watched))
+out("== another skill picked in the list (the game's own event, its pane redrawn): the box as that skill is")
+selected = 2
+box:SetChecked(true); box:GetScript("OnClick")(box)
+check(ns:SkillBarID() == 3014 and box:GetChecked(), "Feral Combat ticked")
+selected = 3
+EventRegistry:TriggerEvent("SkillsFrame.NewSkillLineSelected")
+check(not box:GetChecked(), "Swords picked: its box unticked (Feral Combat still on the bar)")
+check(ns:SkillBarID() == 3014, "the bar's skill unchanged")
+selected = 2
+EventRegistry:TriggerEvent("SkillsFrame.NewSkillLineSelected")
+check(box:GetChecked(), "Feral Combat picked again: ticked")
+box:SetChecked(false); box:GetScript("OnClick")(box)
 for _, e in ipairs(M.luaErrors or {}) do out("  error: " .. tostring(e):sub(1, 200)) end
 check(#(M.luaErrors or {}) == 0, "no error")
 out("")
