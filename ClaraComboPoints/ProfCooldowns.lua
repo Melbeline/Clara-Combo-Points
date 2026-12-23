@@ -34,6 +34,14 @@ function ns:SetProfCooldowns(on)
   if on then self.sv.profCooldowns = nil else self.sv.profCooldowns = false end
 end
 
+-- Every character's cooldowns shown at once in the tooltip, Shift not needed (a box under the first, ticked by default);
+-- unticked: the character played only, Shift for the others (as before)
+function ns:ProfCooldownsAll() return not (self.sv and self.sv.profCdAll == false) end
+function ns:SetProfCooldownsAll(on)
+  if not self.sv then return end
+  if on then self.sv.profCdAll = nil else self.sv.profCdAll = false end
+end
+
 -- The ones the player unticked on Clara's page: kept, read and the same as ever, never in the tooltip
 local function Hidden(key)
   local h = ns.sv and ns.sv.profCooldownsHidden
@@ -444,7 +452,7 @@ function P.AddTo(tip)
   if not mine and #others == 0 then return end
   tip:AddLine(" ")
   tip:AddLine(L.PCD_TITLE, 1, 0.82, 0)
-  if not Shift() then
+  if not (Shift() or ns:ProfCooldownsAll()) then
     if mine then Rows(tip, mine) else tip:AddLine(L.PCD_NONE, 0.6, 0.6, 0.6) end
     if #others > 0 then tip:AddLine(L.PCD_SHIFT_HINT, 0.5, 0.5, 0.5) end
   else
