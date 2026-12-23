@@ -7,7 +7,8 @@
 --   Each account's box hides its column, leaving a thin strip: a click on the strip shows it again.
 --   Right-click an account's name to rename it; a character, to forget it (one deleted or no longer played).
 --   The slider along the top: the least gold a character needs to be listed, from none (all) to the most a character
---   has (that one alone); the character played always listed; Reorder shows them all. The search box at its right: a
+--   has (that one alone); the character played filtered as the others unless "Show own character" is ticked;
+--   Reorder shows them all. The search box at its right: a
 --   part of a name (every character with it), and/or an amount of gold (the slider's least, set so). The window keeps
 --   its size meanwhile (every character's rows, MAX_ROWS at most): a scroll bar at its right (and the wheel) scrolls
 --   the columns together. Under it, the same for the levels: a slider from 1 to 60 (the least level listed) and its
@@ -41,6 +42,9 @@ function ns:SetMoneyTotalBottom(on)
   if G.Refresh then G.Refresh() end -- (shown: laid out again)
 end
 
+-- The character played listed whatever the filters (the box "Show own character", unticked by default)
+local function ShowMe() return G.db ~= nil and G.db.showMe == true end
+
 local function MinLevel()
   local v = G.db and tonumber(G.db.minLevel) or 1
   return v > 1 and v or 1
@@ -73,9 +77,10 @@ local function Listed(id, me)
   local out = {}
   for _, key in ipairs(keys) do
     local rec = G.db.chars[key]
-    local rich = min <= 0 or key == me or (rec and (tonumber(rec.m) or 0) >= min)
+    local mine = ShowMe() and key == me
+    local rich = min <= 0 or mine or (rec and (tonumber(rec.m) or 0) >= min)
     local named = nameQuery == "" or (rec and Fold(G.FullName(rec)):find(nameQuery, 1, true) ~= nil)
-    local high = lowest <= 1 or key == me or (rec and (tonumber(rec.l) or 0) >= lowest)
+    local high = lowest <= 1 or mine or (rec and (tonumber(rec.l) or 0) >= lowest)
     local named2 = levelName == "" or (rec and Fold(G.FullName(rec)):find(levelName, 1, true) ~= nil)
     if rich and named and high and named2 then out[#out + 1] = key end
   end
@@ -503,6 +508,26 @@ local function Build()
     G.db.order = {}
     Refresh()
   end)
+  -- "Show own character": the character played listed whatever the filters (unticked: filtered as the others)
+  local me = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+  me:SetSize(22, 22)
+  me:SetPoint("LEFT", frame.update or frame.byLevel, "RIGHT", 10, 0)
+  me.label = me:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  me.label:SetPoint("LEFT", me, "RIGHT", 2, 0)
+  me.label:SetText(L.MONEY_SHOW_ME)
+  me:SetHitRectInsets(0, -((me.label:GetStringWidth() or 100) + 4), 0, 0)
+  me:SetScript("OnClick", function(self)
+    G.db.showMe = self:GetChecked() and true or nil
+    Refresh()
+  end)
+  me:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L.MONEY_SHOW_ME_TIP, 1, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  me:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  if ns.DressCheck then ns:DressCheck(me) end
+  frame.showMe = me
   frame:SetScript("OnUpdate", function() if drag then PlaceDrag() end end)
   frame:SetScript("OnHide", function() if drag then EndDrag() end reorder = false end)
   ns:DressDialog(frame, { fill = true, close = close, buttons = { frame.reorder, frame.byLevel },
@@ -615,8 +640,10 @@ function Refresh()
     x = x + BAR_W + GAP
   end
   frame.reorder:SetText(reorder and L.MONEY_REORDER_DONE or L.MONEY_REORDER)
+  frame.showMe:SetChecked(ShowMe())
   local buttons = frame.update and 3 or 2
-  local least = 2 * PAD + buttons * BUTTON_W + (buttons - 1) * 6 + (bottom and 16 + (frame.total:GetStringWidth() or 150) or 0)
+  local least = 2 * PAD + buttons * BUTTON_W + (buttons - 1) * 6 + 10 + 26 + (frame.showMe.label:GetStringWidth() or 110)
+    + (bottom and 16 + (frame.total:GetStringWidth() or 150) or 0)
   frame:SetSize(math.max(x - GAP + PAD, least, 2 * PAD + SEARCH_W + 160), TOP_H + HEAD_H + 2 + visible * ROW_H + 22 + FOOT_H)
 end
 G.Refresh = Refresh
