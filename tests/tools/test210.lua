@@ -110,6 +110,7 @@ check(Find(tip, "Lia Moon") ~= nil and Find(tip, "Mooncloth") ~= nil, "Lia Moon 
 M.shift = false
 
 out("== this character's all unticked: 'none on this character', the hint; everything unticked: no section")
+ns:SetProfCooldownsAll(false) -- (the hint: Shift asked for the others)
 P.SetShown(keys["Salt Shaker"], false); P.SetShown(keys["Transmute: Legionite"], false)
 tip = Tip(); P.AddTo(tip)
 check(Find(tip, ns.L.PCD_NONE) ~= nil and Find(tip, ns.L.PCD_SHIFT_HINT) ~= nil, "'none on this character' and the hint (Lia's)")
@@ -161,8 +162,19 @@ check(not P.Hidden("s17187"), "ticked again")
 out("== the option unticked: the list hidden at once, the boxes under it move up")
 main:SetChecked(false); main:GetScript("OnClick")(main)
 check(not ns:ProfCooldowns() and not page.profCooldownList:IsShown(), "the list hidden")
+check(page.profCooldownsAll and not page.profCooldownsAll:IsShown(), "its box for every character's hidden with it")
 main:SetChecked(true); main:GetScript("OnClick")(main)
 check(ns:ProfCooldowns() and page.profCooldownList:IsShown(), "ticked: shown again")
+out("== every character's at once: its box under the first")
+local allBox = page.profCooldownsAll
+check(allBox and allBox:IsShown() and (allBox.Text or allBox.text):GetText() == ns.L.SP_PROF_CD_ALL, "shown, its text")
+local _, ab = M.AbsRect(allBox)
+check(ab < mb, "under the first box")
+check(allBox:GetChecked() == false, "unticked here (this test unticked it)")
+allBox:SetChecked(true); allBox:GetScript("OnClick")(allBox)
+check(ns:ProfCooldownsAll() and ns.sv.profCdAll == nil, "ticked: back to the default")
+tip = Tip(); P.AddTo(tip)
+check(Find(tip, ns.L.PCD_SHIFT_HINT) == nil, "the tooltip: no Shift hint any more")
 
 out("")
 out(fails .. " failure(s)")

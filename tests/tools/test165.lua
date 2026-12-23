@@ -100,11 +100,22 @@ check(touched[#touched] == "g:Elle Woods-Forever", "a change: touched for the sy
 check(me.t.s99999 and me.t.s99999.g == 1 and math.abs(me.t.s99999.e - (now + 86300)) <= 1, "Legionite: found, a transmute")
 check(me.t.s2000 == nil, "a recipe without a cooldown of ours: not listed")
 
-out("== the tooltip, Shift not held: this character's, the hint")
+out("== by default: every character's at once, Shift not needed")
+local function Find(t, text) for i, l in ipairs(t.lines) do if l.l and tostring(l.l):find(text, 1, true) then return l, i end end end
+check(ns:ProfCooldownsAll() == true, "the box ticked by default")
 local tip = Tip()
 tip:SetOwner(ProfessionMicroButton)
 P.AddTo(tip)
-local function Find(t, text) for i, l in ipairs(t.lines) do if l.l and tostring(l.l):find(text, 1, true) then return l, i end end end
+check(Find(tip, "Frank") ~= nil and Find(tip, ns.L.PCD_SHIFT_HINT) == nil, "the other characters listed, Shift not held; no hint")
+local box = ns.settingsPage and ns.settingsPage.profCooldownsAll
+if box then check(box:GetChecked() == true, "its box on the page, ticked") end
+ns:SetProfCooldownsAll(false)
+check(ns.sv.profCdAll == false and ns:ProfCooldownsAll() == false, "unticked: kept")
+
+out("== the tooltip, unticked, Shift not held: this character's, the hint")
+tip = Tip()
+tip:SetOwner(ProfessionMicroButton)
+P.AddTo(tip)
 check(Find(tip, ns.L.PCD_TITLE) ~= nil, "its title")
 local salt = Find(tip, "Salt Shaker")
 check(salt and salt.r == ns.L.PCD_READY and salt.rc[2] == 1 and salt.rc[1] < 1, "Salt Shaker: Ready, green")

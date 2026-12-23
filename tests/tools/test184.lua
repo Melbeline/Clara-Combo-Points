@@ -74,6 +74,7 @@ check(P.ReadyAt(tomorrow) == "tomorrow 3:12 AM", "the game's clock in 12 hours: 
 M.cvars.timeMgrUseMilitaryTime = "1"
 
 out("== the Professions micro button's tooltip")
+ns:SetProfCooldownsAll(false) -- (this character's lines alone, as Shift not held: the colors tested)
 local tip = Tip()
 tip:SetOwner(ProfessionMicroButton)
 P.AddTo(tip)
