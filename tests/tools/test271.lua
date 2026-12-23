@@ -100,6 +100,8 @@ if ns.Sync then
   check(Shown() == "Amy-,Bob-,Lola Rose-", "Zed (3 c) and Kim (7 s) hidden, Lola Rose (played) kept (" .. Shown() .. ")")
   check(f:GetWidth() == w0 and f:GetHeight() == h0, "the window's size unchanged")
   check(G.Total("wanjwanj") == 5010300, "the totals: every character's still")
+  check(f.shownGold == 5010500 and f.total:GetText():find("Shown:", 1, true) ~= nil,
+    "the whole total, then the shown characters' gold (" .. tostring(f.shownGold) .. "): " .. tostring(f.total:GetText()))
   slider:SetValue(hi)
   check(Shown() == "Bob-,Lola Rose-", "the slider at its end: the richest alone (and the one played)")
   out("== Reorder: all shown")
@@ -110,6 +112,7 @@ if ns.Sync then
   reorderButton:Click()
   slider:SetValue(0)
   check(G.db.minGold == nil and Shown() == all and slider.text:GetText() == "All", "back to none: every character")
+  check(f.shownGold == nil and not f.total:GetText():find("Shown:", 1, true), "nothing hidden: the whole total alone (" .. tostring(f.total:GetText()) .. ")")
   out("== the search: a name's part, an amount, both")
   G.Search("ze")
   check(Shown() == "Zed-", "\"ze\": Zed alone (" .. Shown() .. ")")
