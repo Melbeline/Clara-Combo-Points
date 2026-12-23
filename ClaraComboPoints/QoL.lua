@@ -430,7 +430,7 @@ local THEME_PAGES = {
     { id = "interface.minimap", name = "TP_INTERFACE_MINIMAP", leatrix = true },
     { id = "interface.text", name = "TP_INTERFACE_TEXT", leatrix = true } },
   quests = { { id = "quests.auto", name = "TP_QUESTS_AUTO" } },
-  economy = { { id = "economy.items", name = "TP_ECONOMY_ITEMS" },
+  economy = { { id = "economy.items", name = "TP_ECONOMY_ITEMS" }, { id = "economy.gold", name = "TP_ECONOMY_GOLD" },
     { id = "economy.profcd", name = "TP_ECONOMY_PROFCD", canvas = "ProfCDPage" } },
 }
 ns.themePages = {} -- id -> { category, layout } (a canvas: { category, frame })

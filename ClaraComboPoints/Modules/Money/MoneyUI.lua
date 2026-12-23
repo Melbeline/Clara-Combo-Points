@@ -10,14 +10,16 @@
 --   has (that one alone); the character played always listed; Reorder shows them all. The search box at its right: a
 --   part of a name (every character with it), and/or an amount of gold (the slider's least, set so). The window keeps
 --   its size meanwhile (every character's rows, MAX_ROWS at most): a scroll bar at its right (and the wheel) scrolls
---   the columns together. The totals stay every character's (the whole one at the bottom right).
+--   the columns together. The totals stay every character's (the whole one under the title, or at the bottom right:
+--   a box on Clara's Economy page).
 local ADDON, ns = ...
 local G = ns.Money
 if not G then return end
 local L = ns.L
 
 local COL_W, STRIP_W, ROW_H, HEAD_H, MAX_ROWS = 250, 18, 18, 22, 24 -- (wide enough for first name and surname)
-local PAD, GAP, TOP_H, FOOT_H = 14, 8, 62, 52
+local PAD, GAP, FOOT_H = 14, 8, 52
+local TOP_H = 78 -- (the columns' top: under the title, the whole total and the slider; 62 with the total at the bottom)
 local SEARCH_W, BAR_W, BUTTON_W = 110, 12, 120
 local frame
 local cols = {}
@@ -26,6 +28,14 @@ local drag -- { col, key, index, order }
 local visible = MAX_ROWS -- each column's rows shown: every character's (the window's height), MAX_ROWS at most
 local scroll = 0          -- the rows scrolled past, in every column
 local nameQuery = ""      -- the search box's name part (this session)
+
+-- The whole total at the bottom right, beside the buttons (a box on Clara's Economy page), rather than under the title
+function ns:MoneyTotalBottom() return G.db ~= nil and G.db.totalBottom == true end
+function ns:SetMoneyTotalBottom(on)
+  if not G.db then return end
+  G.db.totalBottom = on and true or nil
+  if G.Refresh then G.Refresh() end -- (shown: laid out again)
+end
 
 local function MinGold()
   local v = G.db and tonumber(G.db.minGold) or 0
@@ -354,9 +364,7 @@ local function Build()
   frame.title = top:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   frame.title:SetPoint("TOP", 0, -5)
   frame.title:SetText(L.MONEY_TITLE)
-  frame.total = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  frame.total:SetPoint("BOTTOMRIGHT", -PAD - 2, 18)
-  frame.total:SetJustifyH("RIGHT")
+  frame.total = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight") -- (placed in Refresh: under the title or bottom right)
   frame:EnableMouseWheel(true)
   frame:SetScript("OnMouseWheel", function(_, delta) SetScroll(scroll - delta) end)
   local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
@@ -364,7 +372,6 @@ local function Build()
   -- the search box at the top right: a name's part and/or an amount of gold
   local search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
   search:SetSize(SEARCH_W, 20)
-  search:SetPoint("TOPRIGHT", -PAD - 2, -28)
   search:SetAutoFocus(false)
   search:HookScript("OnTextChanged", function(self) TakeSearch(self:GetText()) end)
   search:HookScript("OnEnter", function(self)
@@ -377,8 +384,6 @@ local function Build()
   -- the least gold listed: a slider along the top, from none to the most a character has; its value under its start
   local slider = CreateFrame("Slider", nil, frame, "UISliderTemplate")
   slider:SetHeight(17)
-  slider:SetPoint("TOPLEFT", PAD, -29)
-  slider:SetPoint("RIGHT", search, "LEFT", -12, 0)
   slider:SetOrientation("HORIZONTAL")
   slider:SetMinMaxValues(0, 1)
   slider:SetValueStep(1)
@@ -480,6 +485,23 @@ function Refresh()
   local ids = G.Accounts()
   local me = G.Me()
   local x, most = PAD, 0
+  -- the whole total under the title (the slider's row under it), or at the bottom right beside the buttons
+  local bottom = ns:MoneyTotalBottom()
+  TOP_H = bottom and 62 or 78
+  local rowY = bottom and -28 or -44
+  frame.total:ClearAllPoints()
+  if bottom then
+    frame.total:SetPoint("BOTTOMRIGHT", -PAD - 2, 18)
+    frame.total:SetJustifyH("RIGHT")
+  else
+    frame.total:SetPoint("TOP", 0, -24)
+    frame.total:SetJustifyH("CENTER")
+  end
+  frame.search:ClearAllPoints()
+  frame.search:SetPoint("TOPRIGHT", -PAD - 2, rowY)
+  frame.minSlider:ClearAllPoints()
+  frame.minSlider:SetPoint("TOPLEFT", PAD, rowY - 1)
+  frame.minSlider:SetPoint("RIGHT", frame.search, "LEFT", -12, 0)
   for _, col in pairs(cols) do col.box:Hide(); col.strip:Hide() end
   -- (the window's height: every character's rows in the longest column shown, the slider and the search aside)
   visible = 1
@@ -555,7 +577,7 @@ function Refresh()
   end
   frame.reorder:SetText(reorder and L.MONEY_REORDER_DONE or L.MONEY_REORDER)
   local buttons = frame.update and 3 or 2
-  local least = 2 * PAD + buttons * BUTTON_W + (buttons - 1) * 6 + 16 + (frame.total:GetStringWidth() or 150)
+  local least = 2 * PAD + buttons * BUTTON_W + (buttons - 1) * 6 + (bottom and 16 + (frame.total:GetStringWidth() or 150) or 0)
   frame:SetSize(math.max(x - GAP + PAD, least, 2 * PAD + SEARCH_W + 160), TOP_H + HEAD_H + 2 + visible * ROW_H + 22 + FOOT_H)
 end
 G.Refresh = Refresh
