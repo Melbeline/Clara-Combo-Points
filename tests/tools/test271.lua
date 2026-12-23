@@ -1,6 +1,8 @@
--- The gold window (Modules/Money/MoneyUI.lua): a slider at the top left, the least gold a character needs to be
--- listed (All by default; steps from 10 silver to 500 gold); the character played always listed; Reorder shows them
--- all; the totals stay every character's. Kept for the account.
+-- The gold window (Modules/Money/MoneyUI.lua): a slider along the top, the least gold a character needs to be listed
+-- (All by default, up to the most a character has: that one alone); the character played always listed; Reorder shows
+-- them all; the totals stay every character's (the whole one at the bottom right). The search box at its right: a
+-- name's part and/or an amount of gold (the slider follows). The window keeps its size meanwhile; a scroll bar (and
+-- the wheel) scrolls the columns together when there are more characters than rows.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -55,32 +57,80 @@ check(slider and slider:IsShown() and slider.text:GetText() == "All", "at the to
 for _, fr in ipairs(M.frames) do if fr._parent == f and fr._scripts and fr._scripts.OnShow and not fr.GetText then fr._scripts.OnShow(fr) end end
 check(f.claraEdge and f.claraEdge.layoutType == "ButtonFrameTemplateNoPortrait", "the game's metal edge (the quest log's): " .. tostring(f.claraEdge and f.claraEdge.layoutType))
 local p, rel, rp = slider:GetPoint(1)
-check(p == "TOPLEFT" and rel == f and rp == "TOPLEFT", "top left of the window")
+check(p == "TOPLEFT" and rel == f and rp == "TOPLEFT", "along the top from the left")
+local search = f.search
+check(search and search:IsShown(), "the search box")
+check(slider:GetRight() and search:GetLeft() and math.abs(search:GetLeft() - 12 - slider:GetRight()) < 1, "the slider up to the search box")
+local tp, trel, trp = f.total:GetPoint(1)
+check(tp == "BOTTOMRIGHT" and trel == f, "the whole total at the bottom right")
+local w0, h0 = f:GetWidth(), f:GetHeight()
 local all = Shown()
+local lo, hi = slider:GetMinMaxValues()
 if ns.Sync then
   check(all == "Amy-,Bob-,Kim-,Lola Rose-,Zed-", "every character listed (" .. all .. ")")
-  out("== 1 gold: the characters with less hidden, the one played kept")
+  check(lo == 0 and hi == 5000000, "the slider from none to the richest's gold (" .. tostring(hi) .. ")")
+  out("== 1 gold: the characters with less hidden, the one played kept; the window as large")
   money = 500 -- (the character played: 5 silver)
   M.Fire("PLAYER_MONEY"); for _ = 1, 10 do if M.timers and #M.timers > 0 then M.RunTimer() end end
-  slider:SetValue(4)
+  slider:SetValue(10000)
   check(G.db.minGold == 10000 and slider.text:GetText():find("Min.", 1, true), "1 gold, kept, said under it: " .. tostring(slider.text:GetText()))
   check(Shown() == "Amy-,Bob-,Lola Rose-", "Zed (3 c) and Kim (7 s) hidden, Lola Rose (played) kept (" .. Shown() .. ")")
+  check(f:GetWidth() == w0 and f:GetHeight() == h0, "the window's size unchanged")
   check(G.Total("wanjwanj") == 5010300, "the totals: every character's still")
+  slider:SetValue(hi)
+  check(Shown() == "Bob-,Lola Rose-", "the slider at its end: the richest alone (and the one played)")
   out("== Reorder: all shown")
   local reorderButton
   for _, fr in ipairs(M.frames) do if fr._kind == "Button" and fr.GetText and fr:GetText() == "Reorder" then reorderButton = fr end end
   reorderButton:Click()
   check(Shown() == "Amy-,Bob-,Kim-,Lola Rose-,Zed-", "reordering: every character (" .. Shown() .. ")")
   reorderButton:Click()
-  check(Shown() == "Amy-,Bob-,Lola Rose-", "done: the threshold again")
-  out("== back to All")
-  slider:SetValue(1)
-  check(G.db.minGold == nil and Shown() == all and slider.text:GetText() == "All", "All: every character again")
+  slider:SetValue(0)
+  check(G.db.minGold == nil and Shown() == all and slider.text:GetText() == "All", "back to none: every character")
+  out("== the search: a name's part, an amount, both")
+  G.Search("ze")
+  check(Shown() == "Zed-", "\"ze\": Zed alone (" .. Shown() .. ")")
+  G.Search("1")
+  check(G.db.minGold == 10000 and slider:GetValue() == 10000 and Shown() == "Amy-,Bob-,Lola Rose-", "\"1\": 1 gold, the slider following (" .. Shown() .. ")")
+  G.Search("am 0.5g")
+  check(G.db.minGold == 5000 and Shown() == "Amy-", "\"am 0.5g\": Amy, 50 silver (" .. Shown() .. ")")
+  G.Search("")
+  slider:SetValue(0)
+  check(Shown() == all, "emptied: every character")
+  out("== more characters than rows: the window as large, scrolled (the bar, the wheel)")
+  for i = 1, 30 do G.db.chars["Alt" .. i .. "-"] = { n = "Alt" .. i, r = "Forever", c = "MAGE", l = 1, m = i, a = "wanjwanj", at = 100 } end
+  G.Refresh()
+  local scrolled, rows = G.Scrolled()
+  check(rows == 24, "24 rows shown (" .. tostring(rows) .. ")")
+  local h1 = f:GetHeight()
+  check(f.bar ~= nil, "a scroll bar at the columns' right")
+  local function FirstWanj()
+    local best, top
+    for _, fr in ipairs(M.frames) do
+      if fr._kind == "Button" and fr.key and G.db.chars[fr.key] and G.db.chars[fr.key].a == "wanjwanj" and fr:IsShown() then
+        local t = fr:GetTop()
+        if t and (not top or t > top) then top, best = t, fr.key end
+      end
+    end
+    return best
+  end
+  local first = FirstWanj()
+  G.Scroll(3)
+  check(select(1, G.Scrolled()) == 3 and FirstWanj() ~= first, "scrolled 3 rows: another first row (" .. tostring(FirstWanj()) .. ")")
+  f:GetScript("OnMouseWheel")(f, 1)
+  check(select(1, G.Scrolled()) == 2, "the wheel: a row back")
+  G.Scroll(100)
+  check(select(1, G.Scrolled()) == 33 - 24, "no further than the last row: 9 (" .. tostring(select(1, G.Scrolled())) .. ")")
+  slider:SetValue(10000)
+  check(f:GetHeight() == h1, "the slider moved: the window as large")
+  slider:SetValue(0)
+  for i = 1, 30 do G.db.chars["Alt" .. i .. "-"] = nil end
+  G.Refresh()
 else
   out("== the Light version: the character played always listed")
-  slider:SetValue(9)
-  check(G.db.minGold == 5000000 and Shown() == "Lola Rose-", "500 gold: the character played still listed")
-  slider:SetValue(1)
+  slider:SetValue(hi)
+  check(Shown() == "Lola Rose-", "the slider at its end: the character played listed")
+  slider:SetValue(0)
 end
 for _, e in ipairs(M.luaErrors or {}) do out("  error: " .. tostring(e):sub(1, 200)) end
 check(#(M.luaErrors or {}) == 0, "no error")
