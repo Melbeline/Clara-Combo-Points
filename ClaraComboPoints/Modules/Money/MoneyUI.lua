@@ -23,7 +23,7 @@ local PAD, GAP, FOOT_H = 14, 8, 52
 local TOP_H = 108 -- (the columns' top: under the title, the whole total and the two sliders; 92 with the total at the bottom)
 local ROW_GAP = 30 -- (from the gold slider's row to the level one's: room for the value under each)
 local MAX_LEVEL = 60
-local SEARCH_W, BAR_W, BUTTON_W = 110, 12, 120
+local SEARCH_W, BAR_W, BUTTON_W = 140, 12, 120
 local frame
 local cols = {}
 local reorder = false
@@ -401,6 +401,7 @@ local function Build()
   local search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
   search:SetSize(SEARCH_W, 20)
   search:SetAutoFocus(false)
+  if search.Instructions then search.Instructions:SetText(L.MONEY_SEARCH_HINT) end -- (its text while empty)
   search:HookScript("OnTextChanged", function(self) TakeSearch(self:GetText()) end)
   search:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -436,6 +437,7 @@ local function Build()
   local levelSearch = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
   levelSearch:SetSize(SEARCH_W, 20)
   levelSearch:SetAutoFocus(false)
+  if levelSearch.Instructions then levelSearch.Instructions:SetText(L.MONEY_LEVEL_SEARCH_HINT) end
   levelSearch:HookScript("OnTextChanged", function(self) TakeLevelSearch(self:GetText()) end)
   levelSearch:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
