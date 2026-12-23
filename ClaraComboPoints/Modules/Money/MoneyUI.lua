@@ -6,39 +6,57 @@
 --   account (By level puts the levels back).
 --   Each account's box hides its column, leaving a thin strip: a click on the strip shows it again.
 --   Right-click an account's name to rename it; a character, to forget it (one deleted or no longer played).
---   The slider at the top left: the least gold a character needs to be listed (none: all; the character played
---   always listed; Reorder shows them all). The totals stay every character's.
+--   The slider along the top: the least gold a character needs to be listed, from none (all) to the most a character
+--   has (that one alone); the character played always listed; Reorder shows them all. The search box at its right: a
+--   part of a name (every character with it), and/or an amount of gold (the slider's least, set so). The window keeps
+--   its size meanwhile (every character's rows, MAX_ROWS at most): a scroll bar at its right (and the wheel) scrolls
+--   the columns together. The totals stay every character's (the whole one at the bottom right).
 local ADDON, ns = ...
 local G = ns.Money
 if not G then return end
 local L = ns.L
 
 local COL_W, STRIP_W, ROW_H, HEAD_H, MAX_ROWS = 250, 18, 18, 22, 24 -- (wide enough for first name and surname)
-local PAD, GAP, TOP_H, FOOT_H = 14, 8, 50, 52
+local PAD, GAP, TOP_H, FOOT_H = 14, 8, 62, 52
+local SEARCH_W, BAR_W, BUTTON_W = 110, 12, 120
 local frame
 local cols = {}
 local reorder = false
 local drag -- { col, key, index, order }
--- the slider's steps, in copper: none, 10 s, 50 s, 1 g, 5 g, 10 g, 50 g, 100 g, 500 g
-local MIN_STEPS = { 0, 1000, 5000, 10000, 50000, 100000, 500000, 1000000, 5000000 }
+local visible = MAX_ROWS -- each column's rows shown: every character's (the window's height), MAX_ROWS at most
+local scroll = 0          -- the rows scrolled past, in every column
+local nameQuery = ""      -- the search box's name part (this session)
 
 local function MinGold()
   local v = G.db and tonumber(G.db.minGold) or 0
   return v > 0 and v or 0
 end
-local function MinStep()
-  local v, best = MinGold(), 1
-  for i, c in ipairs(MIN_STEPS) do if c <= v then best = i end end
-  return best
+local function Fold(text)
+  text = tostring(text or "")
+  return ns.SearchKey and ns:SearchKey(text) or text:lower()
 end
--- the characters of an account listed: all while reordering, else those with that much gold and the one played
+-- The most gold a character of the accounts listed has (the slider's end)
+local function MostGold()
+  local most = 0
+  for _, id in ipairs(G.Accounts()) do
+    for _, key in ipairs(G.List(id)) do
+      local m = tonumber(G.db.chars[key] and G.db.chars[key].m) or 0
+      if m > most then most = m end
+    end
+  end
+  return most
+end
+-- the characters of an account listed: all while reordering, else those with that much gold (and the one played) and
+-- that part of a name
 local function Listed(id, me)
   local keys, min = G.List(id), MinGold()
-  if reorder or min <= 0 then return keys end
+  if reorder or (min <= 0 and nameQuery == "") then return keys end
   local out = {}
   for _, key in ipairs(keys) do
     local rec = G.db.chars[key]
-    if key == me or (rec and (tonumber(rec.m) or 0) >= min) then out[#out + 1] = key end
+    local rich = min <= 0 or key == me or (rec and (tonumber(rec.m) or 0) >= min)
+    local named = nameQuery == "" or (rec and Fold(G.FullName(rec)):find(nameQuery, 1, true) ~= nil)
+    if rich and named then out[#out + 1] = key end
   end
   return out
 end
@@ -110,6 +128,30 @@ local function RowTooltip(row)
   GameTooltip:Show()
 end
 
+-- The search box's text: its amounts (a number, "12", "12.5", "12g", "12o") the least gold, the rest a name's part
+local function TakeSearch(text)
+  local gold, words = nil, {}
+  for token in tostring(text or ""):gmatch("%S+") do
+    local n = token:lower():match("^(%d+[%.,]?%d*)[gpo]?$")
+    if n then gold = tonumber((n:gsub(",", "."))) else words[#words + 1] = token end
+  end
+  nameQuery = Fold(table.concat(words, " "))
+  if gold then G.db.minGold = gold > 0 and math.floor(gold * 10000 + 0.5) or nil end
+  scroll = 0
+  Refresh()
+end
+G.Search = TakeSearch -- (the tests)
+
+-- Scrolled to a row (every column together), the bar following
+local function SetScroll(n, fromBar)
+  scroll = math.max(0, math.floor((n or 0) + 0.5))
+  if fromBar then frame.fromBar = true end
+  Refresh()
+  frame.fromBar = nil
+end
+G.Scroll = function(n) SetScroll(n) end -- (the tests)
+G.Scrolled = function() return scroll, visible end
+
 local function StartDrag(col, row)
   local order = {}
   for i, key in ipairs(col.keys) do order[i] = key end
@@ -141,7 +183,7 @@ local function PlaceDrag()
     if row and row ~= drag.row then
       row:ClearAllPoints()
       row:SetPoint("TOPLEFT", col.body, "TOPLEFT", 0, -(i - 1 - col.offset) * ROW_H)
-      row:SetShown(i > col.offset and i <= col.offset + MAX_ROWS)
+      row:SetShown(i > col.offset and i <= col.offset + visible)
     end
   end
   local _, y = GetCursorPosition()
@@ -251,11 +293,7 @@ local function Col(id)
   col.body:SetPoint("TOPLEFT", 0, -HEAD_H - 2)
   col.body:SetWidth(COL_W)
   col.body:EnableMouseWheel(true)
-  col.body:SetScript("OnMouseWheel", function(_, delta)
-    local most = math.max(0, #(col.keys or {}) - MAX_ROWS)
-    col.offset = math.max(0, math.min(most, col.offset - delta))
-    Refresh()
-  end)
+  col.body:SetScript("OnMouseWheel", function(_, delta) SetScroll(scroll - delta) end)
   col.total = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   col.total:SetPoint("TOPRIGHT", col.body, "BOTTOMRIGHT", -4, -4)
   -- another account's: when its characters were last heard of (the sync's age, at a glance)
@@ -309,28 +347,50 @@ local function Build()
   end)
   frame:Hide()
   tinsert(UISpecialFrames, "ClaraMoneyFrame")
-  frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  frame.title:SetPoint("TOP", 0, -5) -- (in the metal edge's title bar)
+  -- (its title in the metal edge's title bar, above the edge)
+  local top = CreateFrame("Frame", nil, frame)
+  top:SetAllPoints()
+  top:SetFrameLevel(frame:GetFrameLevel() + 20)
+  frame.title = top:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  frame.title:SetPoint("TOP", 0, -5)
   frame.title:SetText(L.MONEY_TITLE)
   frame.total = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  frame.total:SetPoint("TOP", frame.title, "BOTTOM", 0, -10)
+  frame.total:SetPoint("BOTTOMRIGHT", -PAD - 2, 18)
+  frame.total:SetJustifyH("RIGHT")
+  frame:EnableMouseWheel(true)
+  frame:SetScript("OnMouseWheel", function(_, delta) SetScroll(scroll - delta) end)
   local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 1, 0) -- (the game's place on its metal edge)
-  -- the least gold listed: a slider at the top left, its value under it
+  -- the search box at the top right: a name's part and/or an amount of gold
+  local search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
+  search:SetSize(SEARCH_W, 20)
+  search:SetPoint("TOPRIGHT", -PAD - 2, -28)
+  search:SetAutoFocus(false)
+  search:HookScript("OnTextChanged", function(self) TakeSearch(self:GetText()) end)
+  search:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L.MONEY_SEARCH_TIP, 1, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  search:HookScript("OnLeave", function() GameTooltip:Hide() end)
+  frame.search = search
+  -- the least gold listed: a slider along the top, from none to the most a character has; its value under its start
   local slider = CreateFrame("Slider", nil, frame, "UISliderTemplate")
-  slider:SetSize(110, 17)
-  slider:SetPoint("TOPLEFT", PAD, -26)
+  slider:SetHeight(17)
+  slider:SetPoint("TOPLEFT", PAD, -29)
+  slider:SetPoint("RIGHT", search, "LEFT", -12, 0)
   slider:SetOrientation("HORIZONTAL")
-  slider:SetMinMaxValues(1, #MIN_STEPS)
+  slider:SetMinMaxValues(0, 1)
   slider:SetValueStep(1)
-  if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
   slider.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  slider.text:SetPoint("TOP", slider, "BOTTOM", 0, -1)
+  slider.text:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -1)
   slider:SetScript("OnValueChanged", function(self, v)
     if self.silent then return end
-    local step = math.max(1, math.min(#MIN_STEPS, math.floor(v + 0.5)))
-    G.db.minGold = MIN_STEPS[step] > 0 and MIN_STEPS[step] or nil
+    v = math.floor(v + 0.5)
+    G.db.minGold = v > 0 and v or nil
+    scroll = 0
     Refresh()
+    if GameTooltip:IsOwned(self) then GameTooltip:SetText(self.text:GetText(), 1, 1, 1) end
   end)
   slider:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -339,6 +399,19 @@ local function Build()
   end)
   slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
   frame.minSlider = slider
+  -- one scroll bar for the columns, at their right (the game's, as the group finder's list has)
+  local okBar, bar = pcall(CreateFrame, "EventFrame", nil, frame, "MinimalScrollBar")
+  if okBar and bar then
+    bar:SetWidth(BAR_W)
+    if bar.SetHideIfUnscrollable then pcall(bar.SetHideIfUnscrollable, bar, false) end
+    if bar.RegisterCallback then
+      pcall(bar.RegisterCallback, bar, "OnScroll", function(_, percent)
+        if frame.barSilent or type(percent) ~= "number" then return end
+        SetScroll(percent * (frame.barRange or 0), true)
+      end, frame)
+    end
+    frame.bar = bar
+  end
   frame.reorder = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.reorder:SetSize(120, 22)
   frame.reorder:SetPoint("BOTTOMLEFT", PAD, 14)
@@ -406,8 +479,18 @@ function Refresh()
   if not (frame and frame:IsShown()) then return end
   local ids = G.Accounts()
   local me = G.Me()
-  local x, rows = PAD, 0
+  local x, most = PAD, 0
   for _, col in pairs(cols) do col.box:Hide(); col.strip:Hide() end
+  -- (the window's height: every character's rows in the longest column shown, the slider and the search aside)
+  visible = 1
+  for _, id in ipairs(ids) do
+    if not G.db.collapsed[id] then visible = math.max(visible, math.min(MAX_ROWS, #G.List(id))) end
+  end
+  for _, id in ipairs(ids) do
+    if not G.db.collapsed[id] then most = math.max(most, #Listed(id, me)) end
+  end
+  local range = math.max(0, most - visible)
+  scroll = math.max(0, math.min(scroll, range))
   for i, id in ipairs(ids) do
     local col = Col(id)
     local label = AccountLabel(id, i)
@@ -427,16 +510,15 @@ function Refresh()
       col.drop:SetShown(id ~= G.db.me)
       col.title.text:SetText(label)
       col.keys = Listed(id, me)
-      col.offset = math.max(0, math.min(col.offset, #col.keys - MAX_ROWS))
-      local shown = math.min(#col.keys, MAX_ROWS)
-      col.body:SetHeight(math.max(1, shown) * ROW_H)
+      col.offset = math.max(0, math.min(scroll, #col.keys - visible))
+      col.body:SetHeight(visible * ROW_H)
       for r, key in ipairs(col.keys) do
         local row = col.rows[r] or NewRow(col, r)
         local rec = G.db.chars[key]
         row.key = key
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", col.body, "TOPLEFT", 0, -(r - 1 - col.offset) * ROW_H)
-        row:SetShown(r > col.offset and r <= col.offset + MAX_ROWS)
+        row:SetShown(r > col.offset and r <= col.offset + visible)
         row.name:SetText(("|cff9d9d9d%d|r %s"):format(rec.l, G.FullName(rec)))
         row.name:SetTextColor(ClassColor(rec.c))
         row.money:SetText(Coins(rec.m))
@@ -446,18 +528,35 @@ function Refresh()
       col.total:SetText(Coins(G.Total(id)))
       local updated = id ~= G.db.me and G.Updated(id)
       col.age:SetText(updated and L.MONEY_AGE:format(Ago(updated)) or "")
-      rows = math.max(rows, shown)
       x = x + COL_W + GAP
     end
   end
   frame.total:SetText(L.MONEY_TOTAL:format(Coins(G.Total())))
-  local slider = frame.minSlider
+  local slider, top = frame.minSlider, MostGold()
   slider.silent = true
-  slider:SetValue(MinStep())
+  slider:SetMinMaxValues(0, math.max(1, top))
+  slider:SetValue(math.min(MinGold(), math.max(1, top)))
   slider.silent = nil
   slider.text:SetText(MinGold() > 0 and L.MONEY_MIN:format(Coins(MinGold())) or L.MONEY_MIN_ALL)
+  -- the scroll bar at the columns' right, as tall as their rows
+  local bar = frame.bar
+  if bar then
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -TOP_H - HEAD_H - 2)
+    bar:SetHeight(visible * ROW_H)
+    frame.barRange = range
+    if bar.Init and not frame.fromBar then
+      frame.barSilent = true
+      pcall(bar.Init, bar, (most > 0 and math.min(1, visible / most)) or 1, range > 0 and 1 / range or 1)
+      if bar.SetScrollPercentage then pcall(bar.SetScrollPercentage, bar, range > 0 and scroll / range or 0, true) end
+      frame.barSilent = nil
+    end
+    x = x + BAR_W + GAP
+  end
   frame.reorder:SetText(reorder and L.MONEY_REORDER_DONE or L.MONEY_REORDER)
-  frame:SetSize(math.max(x - GAP + PAD, frame.update and 2 * PAD + 3 * 120 + 12 or 400), TOP_H + HEAD_H + 2 + math.max(1, rows) * ROW_H + 22 + FOOT_H)
+  local buttons = frame.update and 3 or 2
+  local least = 2 * PAD + buttons * BUTTON_W + (buttons - 1) * 6 + 16 + (frame.total:GetStringWidth() or 150)
+  frame:SetSize(math.max(x - GAP + PAD, least, 2 * PAD + SEARCH_W + 160), TOP_H + HEAD_H + 2 + visible * ROW_H + 22 + FOOT_H)
 end
 G.Refresh = Refresh
 G.Changed = function() if frame and frame:IsShown() and not drag then Refresh() end end
