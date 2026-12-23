@@ -61,6 +61,8 @@ local p, rel, rp = slider:GetPoint(1)
 check(p == "TOPLEFT" and rel == f and rp == "TOPLEFT", "along the top from the left")
 local search = f.search
 check(search and search:IsShown(), "the search box")
+check(search.Instructions and search.Instructions:GetText() == "Filter by gold/char" and f.levelSearch.Instructions:GetText() == "Filter by level/char",
+  "their texts while empty: Filter by gold/char, Filter by level/char")
 check(slider:GetRight() and search:GetLeft() and math.abs(search:GetLeft() - 12 - slider:GetRight()) < 1, "the slider up to the search box")
 local tp, trel, trp = f.total:GetPoint(1)
 check(tp == "TOP" and trel == f and not ns:MoneyTotalBottom(), "the whole total under the title, by default")
