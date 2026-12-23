@@ -1,5 +1,6 @@
 -- The gold window (Modules/Money/MoneyUI.lua): a slider along the top, the least gold a character needs to be listed
--- (All by default, up to the most a character has: that one alone); the character played always listed; Reorder shows
+-- (All by default, up to the most a character has: that one alone); the character played listed only with "Show own
+-- character" ticked (unticked by default); Reorder shows
 -- them all; the totals stay every character's (the whole one at the bottom right). The search box at its right: a
 -- name's part and/or an amount of gold (the slider follows). The window keeps its size meanwhile; a scroll bar (and
 -- the wheel) scrolls the columns together when there are more characters than rows. The whole total under the title, or
@@ -78,6 +79,13 @@ check(math.abs(f:GetHeight() - (hTop - 16)) < .5, "the window 16 lower (the slid
 ns:SetMoneyTotalBottom(false)
 tp = f.total:GetPoint(1)
 check(tp == "TOP" and G.db.totalBottom == nil, "unticked: under the title again")
+out("== \"Show own character\": unticked by default (the character played filtered as the others); ticked for what follows")
+check(f.showMe and not f.showMe:GetChecked() and f.showMe.label:GetText() == "Show own character", "the box, unticked by default")
+f.levelSlider:SetValue(60)
+check(not Shown():find("Lola Rose-", 1, true), "level 60, unticked: the character played (42) hidden too (" .. Shown() .. ")")
+f.showMe:SetChecked(true); f.showMe:GetScript("OnClick")(f.showMe)
+check(G.db.showMe == true and Shown():find("Lola Rose-", 1, true), "ticked: the character played listed, kept")
+f.levelSlider:SetValue(1)
 local w0, h0 = f:GetWidth(), f:GetHeight()
 local all = Shown()
 local lo, hi = slider:GetMinMaxValues()
