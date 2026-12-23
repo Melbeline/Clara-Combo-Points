@@ -653,7 +653,19 @@ function Refresh()
       x = x + COL_W + GAP
     end
   end
-  frame.total:SetText(L.MONEY_TOTAL:format(Coins(G.Total())))
+  -- (a filter hiding characters: the gold of those still shown beside the whole total, following the sliders and boxes)
+  local shown, hidden = 0, false
+  for _, id in ipairs(ids) do
+    local keys = Listed(id, me)
+    if #keys < #G.List(id) then hidden = true end
+    for _, key in ipairs(keys) do shown = shown + (tonumber(G.db.chars[key] and G.db.chars[key].m) or 0) end
+  end
+  frame.shownGold = hidden and shown or nil -- (for the tests)
+  if hidden then
+    frame.total:SetText(L.MONEY_TOTAL_SHOWN:format(Coins(G.Total()), Coins(shown)))
+  else
+    frame.total:SetText(L.MONEY_TOTAL:format(Coins(G.Total())))
+  end
   local slider, top = frame.minSlider, MostGold()
   slider.silent = true
   slider:SetMinMaxValues(0, math.max(1, top))
