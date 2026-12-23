@@ -3,7 +3,8 @@
 --   a group change...) the game sizes their container 3000 x 3000 for a frame, then to its frames'
 --   bounds, measured on the frames shown; Edit Mode keeps it on the screen, so meanwhile it stands
 --   at the screen's top. With the interface hidden (Alt-Z) no frame of it is shown: its size stays
---   wrong, and the raid frames come back at the top of the screen. It is sized again from its
+--   wrong, and the raid frames come back at the top of the screen (so too a pass made while its frames were partly
+--   drawn: any size taller or wider than the screen, or not the size its frames drawn give). It is sized again from its
 --   frames once they are shown (the interface back, out of combat), if its size is still wrong: as
 --   the interface comes back, as the container is shown again (DynamicCam hides it with the interface,
 --   and shows it later), and again a moment later while none of its frames is drawn yet.
@@ -29,16 +30,33 @@ local ADDON, ns = ...
 ---------------------------------------------------------------------------
 -- The raid frames' container
 ---------------------------------------------------------------------------
-local PLACEHOLDER = 2500 -- (bigger: the game's 3000 x 3000 while it lays the frames out)
 local container = CompactRaidFrameContainer
 local settler = CreateFrame("Frame")
 local waiting = false -- sized once the interface is shown again
 
+-- Its size now, measured from its frames as the game does (GetBounds, the frames drawn only): nil while none is drawn
+local function Measured()
+  if not (container.GetBounds and container:IsVisible()) then return nil end
+  local ok, left, right, top, bottom = pcall(container.GetBounds, container)
+  if not ok or type(left) ~= "number" or type(right) ~= "number" or right <= left or bottom <= top then return nil end
+  return right - left, bottom - top
+end
+
+-- Wrong: negative (the game's pass with none of its frames drawn), larger than the screen (the game's 3000 x 3000, or
+-- a pass made while its frames were only partly drawn: taller than the screen, the container is pushed to its top as
+-- surely), or not the size of its frames drawn now
 local function WrongSize()
   local w, h = container:GetSize()
   if type(w) ~= "number" or type(h) ~= "number" then return false end
-  return w > PLACEHOLDER or h > PLACEHOLDER or w < 0 or h < 0
+  if w < 0 or h < 0 then return true end
+  local ratio = (container:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+  local sw, sh = UIParent:GetSize()
+  if type(sw) == "number" and type(sh) == "number" and sw > 0 and sh > 0
+    and (w * ratio > sw + 1 or h * ratio > sh + 1) then return true end
+  local mw, mh = Measured()
+  return mw ~= nil and (math.abs(mw - w) > 1 or math.abs(mh - h) > 1)
 end
+ns.RaidFramesWrongSize = WrongSize -- (for the tests and the mouse report)
 
 local tries = 0 -- (its frames not drawn yet: measured again a little later, a few times)
 local TRIES = 10
@@ -53,6 +71,10 @@ local function Settle()
   if not (UIParent:IsVisible() and container:IsVisible()) then
     waiting = true
     return
+  end
+  -- (Edit Mode lays it out its own way while it is open)
+  if EditModeManagerFrame and EditModeManagerFrame.IsEditModeActive and EditModeManagerFrame:IsEditModeActive() then
+    tries = 0 return
   end
   if InCombatLockdown() then -- (its frames are the game's protected ones: out of combat only)
     settler:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -76,10 +98,25 @@ end
 
 if container and container.LayoutFrames and container.RefreshSize then
   hooksecurefunc(container, "LayoutFrames", Soon)
-  UIParent:HookScript("OnShow", function() if waiting or container:IsShown() then Soon() end end)
+  -- (the interface back: at once, then again 1 and 3 seconds later, its frames drawn by then)
+  UIParent:HookScript("OnShow", function()
+    if waiting or container:IsShown() then Soon(); C_Timer.After(1, Settle); C_Timer.After(3, Settle) end
+  end)
   container:HookScript("OnShow", function() if waiting or WrongSize() then Soon() end end)
 end
 ns.SettleRaidFrames = container and Settle -- (for the tests)
+
+-- (the mouse report: the container's size, its frames' size drawn, its top, and whether Clara finds it wrong)
+function ns:RaidFramesReport()
+  if not container then return nil end
+  local w, h = container:GetSize()
+  local mw, mh = Measured()
+  local top = container:GetTop()
+  return ("raid frames: %s, container %dx%d, frames drawn %s, top %s, %s"):format(
+    container:IsVisible() and "shown" or "hidden", math.floor((w or 0) + .5), math.floor((h or 0) + .5),
+    mw and ("%dx%d"):format(math.floor(mw + .5), math.floor(mh + .5)) or "none",
+    top and tostring(math.floor(top + .5)) or "?", WrongSize() and "WRONG (to be sized again)" or "right")
+end
 
 ---------------------------------------------------------------------------
 -- The taskbar icon
@@ -1049,6 +1086,10 @@ function ns:MouseReport()
   end
   if ns.PoisonsReport then
     local ok, line = pcall(ns.PoisonsReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
+  if ns.RaidFramesReport then
+    local ok, line = pcall(ns.RaidFramesReport, ns)
     if ok and line then out[#out + 1] = line end
   end
   if ns.LegacyDotsReport then
