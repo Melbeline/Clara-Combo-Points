@@ -48,24 +48,40 @@ local function AuctionatorBuyDialog()
 end
 ns.AuctionatorBuyDialog = AuctionatorBuyDialog -- (for the tests)
 
-local buyHooked
-local function HookAuctionatorBuy()
-    local dialog = AuctionatorBuyDialog()
-    if buyHooked or not dialog then return end
-    buyHooked = true
-    dialog:HookScript("OnShow", function(self)
-        if not ns.AuctionatorBuyOn() or InCombatLockdown() then return end
-        local focus = GetCurrentKeyBoardFocus()
-        if focus and focus.ClearFocus and focus.GetObjectType and focus:GetObjectType() == "EditBox" then
-            -- (only Auctionator's own box, in the auction house's window: never the chat's)
-            local p, n = focus, 0
-            while p and n < 30 do
-                if p == _G.AuctionHouseFrame or p == _G.AuctionatorShoppingFrame then focus:ClearFocus() break end
-                p = p.GetParent and p:GetParent() or nil
-                n = n + 1
-            end
+-- Its commodities' purchase (a stack bought by quantity, Thorium Bar: "Confirm purchase of x1 for ...?", the dialog of
+-- its Shopping tab's commodity list, AuctionatorBuyCommodityFrame.FinalConfirmationDialog.AcceptButton): the same.
+-- (Its other two dialogs stay the player's: the price range warning, "CAREFUL", and the one asking the quantity typed.)
+local function AuctionatorCommodityDialog()
+    local f = _G.AuctionatorBuyCommodityFrame
+    local dialog = type(f) == "table" and f.FinalConfirmationDialog
+    if type(dialog) == "table" and dialog.IsVisible and type(dialog.AcceptButton) == "table" then return dialog end
+end
+ns.AuctionatorCommodityDialog = AuctionatorCommodityDialog -- (for the tests)
+
+local function DropAuctionatorFocus()
+    if not ns.AuctionatorBuyOn() or InCombatLockdown() then return end
+    local focus = GetCurrentKeyBoardFocus()
+    if focus and focus.ClearFocus and focus.GetObjectType and focus:GetObjectType() == "EditBox" then
+        -- (only Auctionator's own box, in the auction house's window: never the chat's)
+        local p, n = focus, 0
+        while p and n < 30 do
+            if p == _G.AuctionHouseFrame or p == _G.AuctionatorShoppingFrame then focus:ClearFocus() break end
+            p = p.GetParent and p:GetParent() or nil
+            n = n + 1
         end
-    end)
+    end
+end
+
+-- (Auctionator makes its frames as the auction house shows, later when another addon shrinks that window: each dialog
+-- hooked once, tried again until both are)
+local hooked = {}
+local function HookAuctionatorBuy()
+    for _, dialog in ipairs({ AuctionatorBuyDialog() or false, AuctionatorCommodityDialog() or false }) do
+        if dialog and not hooked[dialog] then
+            hooked[dialog] = true
+            dialog:HookScript("OnShow", DropAuctionatorFocus)
+        end
+    end
 end
 ns.HookAuctionatorBuy = HookAuctionatorBuy
 
@@ -129,10 +145,15 @@ function DialogKey:OnInitialize()
     -- (Clara Combo Points) Auctionator's purchase confirmation: its Accept by the key (made when the auction house opens)
     self:RegisterAddonFrame(FrameType.Popup, function()
         if not ns.AuctionatorBuyOn() then return nil end
+        HookAuctionatorBuy()
         local dialog = AuctionatorBuyDialog()
         if dialog and dialog:IsVisible() then return dialog.Buy end
+        dialog = AuctionatorCommodityDialog()
+        if dialog and dialog:IsVisible() then return dialog.AcceptButton end
     end)
-    self:RegisterEvent("AUCTION_HOUSE_SHOW", function() HookAuctionatorBuy(); C_Timer.After(0, HookAuctionatorBuy) end)
+    self:RegisterEvent("AUCTION_HOUSE_SHOW", function()
+        HookAuctionatorBuy(); C_Timer.After(0, HookAuctionatorBuy); C_Timer.After(1, HookAuctionatorBuy)
+    end)
 
     _G.SLASH_DIALOGKEY1 = '/dialogkey'
     _G.SLASH_DIALOGKEY2 = '/dkey'
