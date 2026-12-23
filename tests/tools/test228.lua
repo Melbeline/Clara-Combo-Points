@@ -1,4 +1,4 @@
--- DialogKey (Modules/DialogKey): Auctionator's purchase window (Paying ... for one item) accepted by the key (Space):
+-- DialogKey (Modules/DialogKey): Auctionator's purchase windows (Paying ... for one item; Confirm purchase of ... for a stack) accepted by the key (Space):
 -- on by default on the owner's accounts only (ICKSTU, WANJ, the WoW1 linked to them), off on anyone else's; its box in
 -- DialogKey's options kept either way. The key clicks Accept through DialogKey's override binding (the player's press),
 -- never while typing elsewhere, never in a fight; Auctionator's search box let go when the window shows, the chat's not;
@@ -119,6 +119,34 @@ S.inCombat = true; M.Fire("PLAYER_REGEN_DISABLED")
 action = Press()
 check(action == nil, "in a fight: nothing bound")
 S.inCombat = false; M.Fire("PLAYER_REGEN_ENABLED")
+
+out("== a stack bought by quantity (Confirm purchase of x1 for ...?): its Accept by the key")
+local buyCom = CreateFrame("Frame", "AuctionatorBuyCommodityFrame", shopping) -- (made after the auction house showed)
+local final = CreateFrame("Frame", nil, buyCom); final:Hide()
+buyCom.FinalConfirmationDialog = final
+local confirmed = 0
+final.AcceptButton = CreateFrame("Button", nil, final)
+final.AcceptButton:SetScript("OnClick", function() confirmed = confirmed + 1; final:Hide() end)
+final.CancelButton = CreateFrame("Button", nil, final)
+local quantity = CreateFrame("EditBox", nil, buyCom)
+dialog:Hide()
+action = Press() -- (the key's check hooks the frames made late)
+check(action == nil, "no window shown: the key free")
+check(dk.AuctionatorCommodityDialog() == final, "the stack's window found")
+quantity:SetFocus()
+final:Show()
+check(GetCurrentKeyBoardFocus() == nil, "the quantity box let go when the window shows")
+action, target = Press()
+check(action == "CLICK DialogKey_Numy_MainClickProxyFrame:LeftButton" and target == final.AcceptButton,
+  "the window shown: the key clicks Accept (" .. tostring(action) .. ")")
+M.Press(proxy, "LeftButton")
+check(confirmed == 1 and not final:IsShown(), "the click confirmed the purchase, the window closed (" .. confirmed .. ")")
+core.db.auctionatorBuy = false
+final:Show()
+action, target = Press()
+check(action == nil and target ~= final.AcceptButton, "off: the key left to the game")
+core.db.auctionatorBuy = true
+final:Hide()
 
 out("== another frame's window not mistaken")
 dialog:Hide()
