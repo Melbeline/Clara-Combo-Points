@@ -21,6 +21,12 @@ function c:LayoutFrames()
   self:SetSize(3000, 3000)
   if not stuck then C_Timer.After(0, function() self:RefreshSize() end) end
 end
+-- (GetBounds: its frames drawn, 300 x 200; none drawn: the game's nonsense, right below left)
+local drawnW, drawnH = 300, 200
+function c:GetBounds()
+  if not self:IsVisible() or notDrawn > 0 then return 100000, 0, 100000, 0 end
+  return 0, drawnW, 0, drawnH
+end
 c:SetSize(300, 200)
 c:Show()
 
@@ -77,6 +83,32 @@ check(Size() == "3000x3000", "in combat: left until it ends")
 S.inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED"); Run()
 check(Size() == "300x200", "out of combat: sized")
+
+-- a pass made while its frames were partly drawn: taller than the screen yet under the old 2500 limit (the frames
+-- pushed to the screen's top); and a size not its frames' drawn: both sized again
+UIParent:SetSize(1920, 1080)
+stuck = true
+c:SetSize(300, 1500)
+UIParent:Hide(); UIParent:Show(); Run()
+check(Size() == "300x200", "1500 high (taller than the screen): sized from its frames (" .. Size() .. ")")
+c:SetSize(300, 900)
+check(ns.RaidFramesWrongSize() == true, "900 high, its frames drawn 200: wrong")
+UIParent:Hide(); UIParent:Show(); Run()
+check(Size() == "300x200", "then sized from its frames (" .. Size() .. ")")
+check(ns.RaidFramesWrongSize() == false, "the right size: left alone")
+local line = ns:RaidFramesReport()
+check(line and line:find("container 300x200", 1, true) and line:find("frames drawn 300x200", 1, true) and line:find("right", 1, true), "the mouse report's line: " .. tostring(line))
+-- Edit Mode open: left to it
+EditModeManagerFrame = EditModeManagerFrame or {}
+local wasActive = EditModeManagerFrame.IsEditModeActive
+EditModeManagerFrame.IsEditModeActive = function() return true end
+c:SetSize(3000, 3000)
+UIParent:Hide(); UIParent:Show(); Run()
+check(Size() == "3000x3000", "Edit Mode open: left to it")
+EditModeManagerFrame.IsEditModeActive = wasActive or function() return false end
+UIParent:Hide(); UIParent:Show(); Run()
+check(Size() == "300x200", "Edit Mode closed: sized again")
+stuck = false
 
 -- not in a group (hidden container): left alone
 c:Hide()
