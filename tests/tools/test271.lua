@@ -2,7 +2,8 @@
 -- (All by default, up to the most a character has: that one alone); the character played always listed; Reorder shows
 -- them all; the totals stay every character's (the whole one at the bottom right). The search box at its right: a
 -- name's part and/or an amount of gold (the slider follows). The window keeps its size meanwhile; a scroll bar (and
--- the wheel) scrolls the columns together when there are more characters than rows.
+-- the wheel) scrolls the columns together when there are more characters than rows. The whole total under the title, or
+-- at the bottom right (a box on the Gold Tracker page).
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -62,7 +63,19 @@ local search = f.search
 check(search and search:IsShown(), "the search box")
 check(slider:GetRight() and search:GetLeft() and math.abs(search:GetLeft() - 12 - slider:GetRight()) < 1, "the slider up to the search box")
 local tp, trel, trp = f.total:GetPoint(1)
-check(tp == "BOTTOMRIGHT" and trel == f, "the whole total at the bottom right")
+check(tp == "TOP" and trel == f and not ns:MoneyTotalBottom(), "the whole total under the title, by default")
+check(slider:GetTop() and f.total:GetBottom() and slider:GetTop() < f.total:GetBottom(), "the slider under it")
+out("== its box (Economy and professions > Gold Tracker): the total at the bottom right")
+local box = M.ClaraBox and M.ClaraBox("SP_MONEY_TOTAL_BOTTOM")
+check(box and box.category and box.category.name == ns.L.TP_ECONOMY_GOLD, "its box on the Gold Tracker page: " .. tostring(box and box.category and box.category.name))
+local hTop = f:GetHeight()
+ns:SetMoneyTotalBottom(true)
+tp, trel = f.total:GetPoint(1)
+check(tp == "BOTTOMRIGHT" and trel == f and G.db.totalBottom == true, "ticked: the total at the bottom right, kept")
+check(math.abs(f:GetHeight() - (hTop - 16)) < .5, "the window 16 lower (the slider's row up): " .. hTop .. " -> " .. f:GetHeight())
+ns:SetMoneyTotalBottom(false)
+tp = f.total:GetPoint(1)
+check(tp == "TOP" and G.db.totalBottom == nil, "unticked: under the title again")
 local w0, h0 = f:GetWidth(), f:GetHeight()
 local all = Shown()
 local lo, hi = slider:GetMinMaxValues()
