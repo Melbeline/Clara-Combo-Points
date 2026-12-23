@@ -9,7 +9,8 @@
 --   The slider along the top: the least gold a character needs to be listed, from none (all) to the most a character
 --   has (that one alone); the character played filtered as the others unless "Show own character" is ticked;
 --   Reorder shows them all. The search box at its right: a
---   part of a name (every character with it), and/or an amount of gold (the slider's least, set so). The window keeps
+--   part of a name (every character with it), and/or an amount of gold (the slider's least, set so). The sliders and
+--   the boxes' texts are kept (presets) until a box's cross clears its row. The window keeps
 --   its size meanwhile (every character's rows, MAX_ROWS at most): a scroll bar at its right (and the wheel) scrolls
 --   the columns together. Under it, the same for the levels: a slider from 1 to 60 (the least level listed) and its
 --   search box (a level, and/or a name's part). The totals stay every character's (the whole one under the title, or
@@ -155,28 +156,30 @@ local function RowTooltip(row)
 end
 
 -- The search box's text: its amounts (a number, "12", "12.5", "12g", "12o") the least gold, the rest a name's part
-local function TakeSearch(text)
+local function TakeSearch(text, restoring)
   local gold, words = nil, {}
+  G.db.goldSearch = (text and text ~= "") and text or nil -- (a preset: kept until its cross)
   for token in tostring(text or ""):gmatch("%S+") do
     local n = token:lower():match("^(%d+[%.,]?%d*)[gpo]?$")
     if n then gold = tonumber((n:gsub(",", "."))) else words[#words + 1] = token end
   end
   nameQuery = Fold(table.concat(words, " "))
-  if gold then G.db.minGold = gold > 0 and math.floor(gold * 10000 + 0.5) or nil end
+  if gold and not restoring then G.db.minGold = gold > 0 and math.floor(gold * 10000 + 0.5) or nil end
   scroll = 0
   Refresh()
 end
 G.Search = TakeSearch -- (the tests)
 
 -- The level search box's text: a number the least level (1 to 60), the rest a name's part
-local function TakeLevelSearch(text)
+local function TakeLevelSearch(text, restoring)
   local level, words = nil, {}
+  G.db.levelSearch = (text and text ~= "") and text or nil
   for token in tostring(text or ""):gmatch("%S+") do
     local n = token:match("^(%d+)$")
     if n then level = tonumber(n) else words[#words + 1] = token end
   end
   levelName = Fold(table.concat(words, " "))
-  if level then
+  if level and not restoring then
     level = math.max(1, math.min(MAX_LEVEL, level))
     G.db.minLevel = level > 1 and level or nil
   end
@@ -407,13 +410,9 @@ local function Build()
   search:SetSize(SEARCH_W, 20)
   search:SetAutoFocus(false)
   if search.Instructions then search.Instructions:SetText(L.MONEY_SEARCH_HINT) end -- (its text while empty)
-  search:HookScript("OnTextChanged", function(self) TakeSearch(self:GetText()) end)
-  search:HookScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText(L.MONEY_SEARCH_TIP, 1, 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  search:HookScript("OnLeave", function() GameTooltip:Hide() end)
+  search:HookScript("OnTextChanged", function(self) TakeSearch(self:GetText(), self.restoring) end)
+  -- (its cross: the preset undone, its text and the gold slider's least)
+  if search.clearButton then search.clearButton:HookScript("OnClick", function() G.db.minGold = nil; G.db.goldSearch = nil; Refresh() end) end
   frame.search = search
   -- the least gold listed: a slider along the top, from none to the most a character has; its value under its start
   local slider = CreateFrame("Slider", nil, frame, "UISliderTemplate")
@@ -443,13 +442,10 @@ local function Build()
   levelSearch:SetSize(SEARCH_W, 20)
   levelSearch:SetAutoFocus(false)
   if levelSearch.Instructions then levelSearch.Instructions:SetText(L.MONEY_LEVEL_SEARCH_HINT) end
-  levelSearch:HookScript("OnTextChanged", function(self) TakeLevelSearch(self:GetText()) end)
-  levelSearch:HookScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText(L.MONEY_LEVEL_SEARCH_TIP, 1, 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  levelSearch:HookScript("OnLeave", function() GameTooltip:Hide() end)
+  levelSearch:HookScript("OnTextChanged", function(self) TakeLevelSearch(self:GetText(), self.restoring) end)
+  if levelSearch.clearButton then
+    levelSearch.clearButton:HookScript("OnClick", function() G.db.minLevel = nil; G.db.levelSearch = nil; Refresh() end)
+  end
   frame.levelSearch = levelSearch
   local levelSlider = CreateFrame("Slider", nil, frame, "UISliderTemplate")
   levelSlider:SetHeight(17)
@@ -474,6 +470,15 @@ local function Build()
   end)
   levelSlider:SetScript("OnLeave", function() GameTooltip:Hide() end)
   frame.levelSlider = levelSlider
+  -- the last searches put back (presets: kept through reloads; the sliders as they were left)
+  for box, saved in pairs({ [search] = G.db.goldSearch, [levelSearch] = G.db.levelSearch }) do
+    if type(saved) == "string" and saved ~= "" then
+      box.restoring = true
+      box:SetText(saved)
+      box.restoring = nil
+      if box ~= search then TakeLevelSearch(saved, true) else TakeSearch(saved, true) end
+    end
+  end
   -- one scroll bar for the columns, at their right (the game's, as the group finder's list has)
   local okBar, bar = pcall(CreateFrame, "EventFrame", nil, frame, "MinimalScrollBar")
   if okBar and bar then
