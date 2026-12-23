@@ -218,6 +218,8 @@ local function Build()
   local function Box(key, get, set, field) Check(key, get, set, field) end
   -- (its box: ticked or not, the list under it shown or not at once)
   Box("SP_PROF_CD", ns.ProfCooldowns, function(n, on) ns.SetProfCooldowns(n, on); Layout() end, "profCooldowns") -- (ProfCooldowns.lua)
+  -- (under it, while it is ticked: every character's at once, Shift not needed; ticked by default)
+  Check("SP_PROF_CD_ALL", ns.ProfCooldownsAll, ns.SetProfCooldownsAll, "profCooldownsAll", function() return ns:ProfCooldowns() end)
   -- Under it, while it is ticked: which cooldowns the tooltip shows, one box each (Mooncloth, the Salt Shaker, each
   -- transmute), in two columns; the list read again each time the page is laid out (a transmute found since: its box)
   local cdList = CreateFrame("Frame", nil, body)
