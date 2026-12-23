@@ -10,8 +10,9 @@
 --   has (that one alone); the character played always listed; Reorder shows them all. The search box at its right: a
 --   part of a name (every character with it), and/or an amount of gold (the slider's least, set so). The window keeps
 --   its size meanwhile (every character's rows, MAX_ROWS at most): a scroll bar at its right (and the wheel) scrolls
---   the columns together. The totals stay every character's (the whole one under the title, or at the bottom right:
---   a box on Clara's Economy page).
+--   the columns together. Under it, the same for the levels: a slider from 1 to 60 (the least level listed) and its
+--   search box (a level, and/or a name's part). The totals stay every character's (the whole one under the title, or
+--   at the bottom right: a box on Clara's Gold Tracker page).
 local ADDON, ns = ...
 local G = ns.Money
 if not G then return end
@@ -19,7 +20,9 @@ local L = ns.L
 
 local COL_W, STRIP_W, ROW_H, HEAD_H, MAX_ROWS = 250, 18, 18, 22, 24 -- (wide enough for first name and surname)
 local PAD, GAP, FOOT_H = 14, 8, 52
-local TOP_H = 78 -- (the columns' top: under the title, the whole total and the slider; 62 with the total at the bottom)
+local TOP_H = 108 -- (the columns' top: under the title, the whole total and the two sliders; 92 with the total at the bottom)
+local ROW_GAP = 30 -- (from the gold slider's row to the level one's: room for the value under each)
+local MAX_LEVEL = 60
 local SEARCH_W, BAR_W, BUTTON_W = 110, 12, 120
 local frame
 local cols = {}
@@ -28,6 +31,7 @@ local drag -- { col, key, index, order }
 local visible = MAX_ROWS -- each column's rows shown: every character's (the window's height), MAX_ROWS at most
 local scroll = 0          -- the rows scrolled past, in every column
 local nameQuery = ""      -- the search box's name part (this session)
+local levelName = ""      -- the level search box's name part (this session)
 
 -- The whole total at the bottom right, beside the buttons (a box on Clara's Economy page), rather than under the title
 function ns:MoneyTotalBottom() return G.db ~= nil and G.db.totalBottom == true end
@@ -35,6 +39,11 @@ function ns:SetMoneyTotalBottom(on)
   if not G.db then return end
   G.db.totalBottom = on and true or nil
   if G.Refresh then G.Refresh() end -- (shown: laid out again)
+end
+
+local function MinLevel()
+  local v = G.db and tonumber(G.db.minLevel) or 1
+  return v > 1 and v or 1
 end
 
 local function MinGold()
@@ -59,14 +68,16 @@ end
 -- the characters of an account listed: all while reordering, else those with that much gold (and the one played) and
 -- that part of a name
 local function Listed(id, me)
-  local keys, min = G.List(id), MinGold()
-  if reorder or (min <= 0 and nameQuery == "") then return keys end
+  local keys, min, lowest = G.List(id), MinGold(), MinLevel()
+  if reorder or (min <= 0 and nameQuery == "" and lowest <= 1 and levelName == "") then return keys end
   local out = {}
   for _, key in ipairs(keys) do
     local rec = G.db.chars[key]
     local rich = min <= 0 or key == me or (rec and (tonumber(rec.m) or 0) >= min)
     local named = nameQuery == "" or (rec and Fold(G.FullName(rec)):find(nameQuery, 1, true) ~= nil)
-    if rich and named then out[#out + 1] = key end
+    local high = lowest <= 1 or key == me or (rec and (tonumber(rec.l) or 0) >= lowest)
+    local named2 = levelName == "" or (rec and Fold(G.FullName(rec)):find(levelName, 1, true) ~= nil)
+    if rich and named and high and named2 then out[#out + 1] = key end
   end
   return out
 end
@@ -151,6 +162,23 @@ local function TakeSearch(text)
   Refresh()
 end
 G.Search = TakeSearch -- (the tests)
+
+-- The level search box's text: a number the least level (1 to 60), the rest a name's part
+local function TakeLevelSearch(text)
+  local level, words = nil, {}
+  for token in tostring(text or ""):gmatch("%S+") do
+    local n = token:match("^(%d+)$")
+    if n then level = tonumber(n) else words[#words + 1] = token end
+  end
+  levelName = Fold(table.concat(words, " "))
+  if level then
+    level = math.max(1, math.min(MAX_LEVEL, level))
+    G.db.minLevel = level > 1 and level or nil
+  end
+  scroll = 0
+  Refresh()
+end
+G.LevelSearch = TakeLevelSearch -- (the tests)
 
 -- Scrolled to a row (every column together), the bar following
 local function SetScroll(n, fromBar)
@@ -404,6 +432,41 @@ local function Build()
   end)
   slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
   frame.minSlider = slider
+  -- the least level listed: the same under it (1 to 60), its search box at its right
+  local levelSearch = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
+  levelSearch:SetSize(SEARCH_W, 20)
+  levelSearch:SetAutoFocus(false)
+  levelSearch:HookScript("OnTextChanged", function(self) TakeLevelSearch(self:GetText()) end)
+  levelSearch:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L.MONEY_LEVEL_SEARCH_TIP, 1, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  levelSearch:HookScript("OnLeave", function() GameTooltip:Hide() end)
+  frame.levelSearch = levelSearch
+  local levelSlider = CreateFrame("Slider", nil, frame, "UISliderTemplate")
+  levelSlider:SetHeight(17)
+  levelSlider:SetOrientation("HORIZONTAL")
+  levelSlider:SetMinMaxValues(1, MAX_LEVEL)
+  levelSlider:SetValueStep(1)
+  if levelSlider.SetObeyStepOnDrag then levelSlider:SetObeyStepOnDrag(true) end
+  levelSlider.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  levelSlider.text:SetPoint("TOPLEFT", levelSlider, "BOTTOMLEFT", 0, -1)
+  levelSlider:SetScript("OnValueChanged", function(self, v)
+    if self.silent then return end
+    v = math.max(1, math.min(MAX_LEVEL, math.floor(v + 0.5)))
+    G.db.minLevel = v > 1 and v or nil
+    scroll = 0
+    Refresh()
+    if GameTooltip:IsOwned(self) then GameTooltip:SetText(self.text:GetText(), 1, 1, 1) end
+  end)
+  levelSlider:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L.MONEY_LEVEL_TIP, 1, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  levelSlider:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  frame.levelSlider = levelSlider
   -- one scroll bar for the columns, at their right (the game's, as the group finder's list has)
   local okBar, bar = pcall(CreateFrame, "EventFrame", nil, frame, "MinimalScrollBar")
   if okBar and bar then
@@ -451,7 +514,7 @@ function Refresh()
   local x, most = PAD, 0
   -- the whole total under the title (the slider's row under it), or at the bottom right beside the buttons
   local bottom = ns:MoneyTotalBottom()
-  TOP_H = bottom and 62 or 78
+  TOP_H = bottom and 92 or 108
   local rowY = bottom and -28 or -44
   frame.total:ClearAllPoints()
   if bottom then
@@ -466,6 +529,11 @@ function Refresh()
   frame.minSlider:ClearAllPoints()
   frame.minSlider:SetPoint("TOPLEFT", PAD, rowY - 1)
   frame.minSlider:SetPoint("RIGHT", frame.search, "LEFT", -12, 0)
+  frame.levelSearch:ClearAllPoints()
+  frame.levelSearch:SetPoint("TOPRIGHT", -PAD - 2, rowY - ROW_GAP)
+  frame.levelSlider:ClearAllPoints()
+  frame.levelSlider:SetPoint("TOPLEFT", PAD, rowY - ROW_GAP - 1)
+  frame.levelSlider:SetPoint("RIGHT", frame.levelSearch, "LEFT", -12, 0)
   for _, col in pairs(cols) do col.box:Hide(); col.strip:Hide() end
   -- (the window's height: every character's rows in the longest column shown, the slider and the search aside)
   visible = 1
@@ -524,6 +592,11 @@ function Refresh()
   slider:SetValue(math.min(MinGold(), math.max(1, top)))
   slider.silent = nil
   slider.text:SetText(MinGold() > 0 and L.MONEY_MIN:format(Coins(MinGold())) or L.MONEY_MIN_ALL)
+  local levelSlider = frame.levelSlider
+  levelSlider.silent = true
+  levelSlider:SetValue(MinLevel())
+  levelSlider.silent = nil
+  levelSlider.text:SetText(MinLevel() > 1 and L.MONEY_LEVEL_MIN:format(MinLevel()) or L.MONEY_LEVEL_ALL)
   -- the scroll bar at the columns' right, as tall as their rows
   local bar = frame.bar
   if bar then
