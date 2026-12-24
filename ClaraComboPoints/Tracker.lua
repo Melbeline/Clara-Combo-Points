@@ -738,6 +738,20 @@ ns.IconFormLike = function(_, slot, aura, unit) return FormLike(slot, aura, unit
 -- face, Shadowmeld's star), else what that button shows now (its first sight was while on: a reload while
 -- stealthed), else its form's on the stance bar when not its own, else its own; the star when the game shows
 -- nothing of it.
+-- A minimap tracking spell (Find Herbs, Find Minerals, Track Beasts...): the game shows its own icon while on (the
+-- minimap's list, a button holding it), never the star; on: its own icon, lit, the gold border (as Find Minerals showed)
+local function IsTrackingSpell(name)
+  if type(name) ~= "string" or not (C_Minimap and C_Minimap.GetNumTrackingTypes and C_Minimap.GetTrackingInfo) then return false end
+  local okN, n = pcall(C_Minimap.GetNumTrackingTypes)
+  if not okN or not Plain(n) then return false end
+  for i = 1, n do
+    local ok, info = pcall(C_Minimap.GetTrackingInfo, i)
+    if ok and type(info) == "table" and not issecretvalue(info.name) and SameName(info.name, name) then return true end
+  end
+  return false
+end
+ns.IconIsTrackingSpell = function(_, name) return IsTrackingSpell(name) end -- (for the tests)
+
 local function ActiveIcon(slot)
   local shown = ShownOn(slot)
   if shown ~= nil then return shown end
@@ -750,6 +764,7 @@ local function ActiveIcon(slot)
     if Plain(formIcon) and formIcon ~= slot.spellIcon and not WeaponIcon(formIcon) then return formIcon end
     return slot.spellIcon
   end
+  if IsTrackingSpell(slot.name) then return slot.spellIcon end
   return ACTIVE_ICON
 end
 ns.IconActiveTexture = function(_, slot) return (ActiveIcon(slot)) end
