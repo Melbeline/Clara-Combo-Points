@@ -12615,6 +12615,9 @@
 							else
 								infoText = infoText .. " " .. race
 							end
+							-- (Clara Combo Points: the player's sex after the race, "Female")
+							local sexWord = ClaraNS.UnitSexWord and ClaraNS.UnitSexWord(unit)
+							if sexWord then infoText = infoText .. " " .. sexWord end
 						end
 
 						-- Show specialisation line in class color or show class on information line if there is no specialisation line (such as Akunda the Nimble in Vol'dun)

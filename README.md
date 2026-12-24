@@ -99,7 +99,7 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Fenêtre « Ajouter un ami » à l'ancienne**, avec une deuxième ligne pour ajouter un personnage ; « Ajouter un ami classique » dans le menu d'un joueur.
 - **`/who` par prénom ou nom de famille** : la case « Noms exacts », le tri par guilde.
 - **En-tête des colonnes du /who**, comme à vanilla : Nom, Zone (ou Guilde, Race), Niv, Classe, un clic pour trier ; le bouton Filtres du jeu masqué.
-- **Infobulle d'un joueur** : son prénom et son nom entiers, sa zone sur la dernière ligne.
+- **Infobulle d'un joueur** : son prénom et son nom entiers, son **sexe** (Homme ou Femme) après sa race sur la ligne du niveau (« Niveau 27 Elfe de la nuit Femme Druide »), sa zone sur la dernière ligne.
 - **Rôle de groupe gardé** d'un groupe à l'autre.
 - **Zone des joueurs** dans la recherche de groupe du jeu.
 
