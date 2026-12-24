@@ -697,6 +697,13 @@ do
   local function Token(unit)
     if type(unit) == "string" and not secret(unit) and unit ~= "" then return unit end
   end
+  -- A player's sex as a word ("Male", "Female": UnitSex 2 and 3), nil when unknown
+  function ns.UnitSexWord(unit)
+    local ok, sex = pcall(UnitSex, unit)
+    if not ok or secret(sex) then return nil end
+    if sex == 2 then return ns.L.UNIT_SEX_MALE elseif sex == 3 then return ns.L.UNIT_SEX_FEMALE end
+  end
+
   local function WholeTitle(tip)
     if not (ns.UnitWholeName and tip and tip.GetName and tip.GetUnit) then return end
     local unit = Token(select(2, tip:GetUnit()))
@@ -716,8 +723,37 @@ do
     if secret(whole) or secret(text) or whole ~= text then line:SetText(whole) end
   end
   ns.TooltipWholeTitle = WholeTitle -- (for the tests)
+
+  -- A player's sex after their race on the tooltip's level line ("Level 27 Night Elf Female Druid"): the game's line,
+  -- or Leatrix Plus's (which adds it the same way: ns.UnitSexWord); never twice
+  local function SexLine(tip)
+    if not (tip and tip.GetName and tip.GetUnit) then return end
+    local unit = Token(select(2, tip:GetUnit()))
+    if not unit then return end
+    local player = UnitIsPlayer(unit)
+    if secret(player) or not player then return end
+    local word = ns.UnitSexWord(unit)
+    local race = UnitRace(unit)
+    if not word or secret(race) or type(race) ~= "string" or race == "" then return end
+    local name = tip:GetName()
+    for i = 2, math.min(5, tip:NumLines() or 0) do
+      local line = name and _G[name .. "TextLeft" .. i]
+      local text = line and line.GetText and line:GetText()
+      if type(text) == "string" and not secret(text) then
+        local at, to = text:find(race, 1, true)
+        if at then
+          if not text:find(race .. " " .. word, 1, true) then
+            line:SetText(text:sub(1, to) .. " " .. word .. text:sub(to + 1))
+          end
+          return
+        end
+      end
+    end
+  end
+  ns.TooltipSexLine = SexLine -- (for the tests)
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tip) pcall(WholeTitle, tip) end)
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tip) pcall(SexLine, tip) end)
   end
 end
 
