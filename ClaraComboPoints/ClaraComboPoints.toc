@@ -76,6 +76,7 @@ RecipeMemory.lua
 ProfCooldowns.lua
 LegacyTree.lua
 LegacyDots.lua
+QuestTrace.lua
 Tracker.lua
 Clicks.lua
 ActionForms.lua
