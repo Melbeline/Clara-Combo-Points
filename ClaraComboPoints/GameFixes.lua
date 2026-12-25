@@ -1336,6 +1336,11 @@ function ns:ChatReport()
   else
     out[#out + 1] = "chat history: not put back this session (Leatrix Plus's Restore chat messages off, or no Leatrix)"
   end
+  -- old lines coming back among the newest (ChatWatch.lua): when, how, the code that called it
+  if ns.ChatWatchReport then
+    local ok, lines = pcall(ns.ChatWatchReport, ns)
+    if ok and type(lines) == "table" then for _, l in ipairs(lines) do out[#out + 1] = l end end
+  end
   out[#out + 1] = ""
   out[#out + 1] = Line("CombatLogQuickButtonFrame_Custom", _G.CombatLogQuickButtonFrame_Custom)
   -- the game's chat functions replaced by an addon (its name): their code then runs in the middle of the game's
