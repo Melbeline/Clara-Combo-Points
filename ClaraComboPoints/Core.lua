@@ -2662,6 +2662,8 @@ SlashCmdList.CLARACOMBOPOINTS = function(msg)
     ns:MouseReportSoon()
   elseif (cmd == "perf" or cmd == "lag") and ns.PerfWatch then
     ns.PerfWatch(arg)
+  elseif (cmd == "quete" or cmd == "quête") and ns.QuestTraceCommand then
+    ns:QuestTraceCommand(arg)
   elseif cmd == "chat" then
     local ok, err = xpcall(function() ns:ChatReport() end, function(e) return tostring(e) end)
     if not ok then Print("/cl chat: " .. tostring(err)) end
