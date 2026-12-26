@@ -3,7 +3,8 @@
 -- and the item it aims at: target-bag, target-slot), laid over the scroll while its tooltip shows and no modifier is
 -- held. Every other click goes through it to the bag's own button: a left click picks the scroll up (or drags it), a
 -- middle click opens Clara's mail menu for it, as on any item. Over the game's bags and ClassicUI's alike (their tooltip
--- names the item: GameTooltip:SetBagItem); the bags only. Not in a fight (the game moves no such button then). A box in
+-- names the item: GameTooltip:SetBagItem); the bags only. Not while the mail, a trade or a vendor is open (a right
+-- click there puts the scroll in the letter, the trade or sells it). Not in a fight (the game moves no such button then). A box in
 -- the game's options (Esc > Options > AddOns > Clara Combo Points), shown to mages, turns it off.
 
 local ADDON, ns = ...
@@ -102,12 +103,22 @@ local function Yes(f, method)
   return ok and not issecret(v) and v == true
 end
 
+-- A window where a right click on a bag item has its own use: the mail (put in the letter), a trade, a vendor (sold):
+-- the game's right click left alone while one is open
+local function ItemWindowOpen()
+  for _, f in ipairs({ _G.MailFrame, _G.SendMailFrame, _G.TradeFrame, _G.MerchantFrame }) do
+    if f and Yes(f, "IsVisible") then return true end
+  end
+  return false
+end
+ns.ComprehendItemWindowOpen = ItemWindowOpen -- (for the tests)
+
 local through -- (the clicks it lets through to the bag's button, set once: never in a fight)
 local function Show()
   if InCombatLockdown() then return end
   local owner = last.owner
   -- (anything else under the mouse: the button put away, from over the item before)
-  if not ns:ComprehendClick() or IsModifierKeyDown() or not (Yes(owner, "IsVisible") and Yes(owner, "IsMouseOver"))
+  if not ns:ComprehendClick() or IsModifierKeyDown() or ItemWindowOpen() or not (Yes(owner, "IsVisible") and Yes(owner, "IsMouseOver"))
     or not (Mage() and Known() and Scroll(last.bag, last.slot)) then
     return Hide()
   end
