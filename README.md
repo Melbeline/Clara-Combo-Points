@@ -128,7 +128,7 @@ Chaque fonction en une ligne ; le détail de chacune est plus bas.
 - **Enchanter en un clic** : une case pour répondre Oui à « remplacer l'enchantement ? ».
 - **Barres de rang des métiers** au look 1.15.9.
 - **Désenchanter par Alt + clic** sur un objet des sacs.
-- **Comprehend Scroll par clic droit** sur un parchemin à déchiffrer des sacs (mages).
+- **Comprehend Scroll par clic droit** sur un parchemin à déchiffrer des sacs (mages) ; pas quand le courrier, un échange ou un marchand est ouvert (le clic droit du jeu y met le parchemin dans la lettre, dans l'échange ou le vend).
 
 ### Sacs, barres et fenêtres
 
