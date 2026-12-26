@@ -126,6 +126,19 @@ check(#M.blocked == 0, "nothing blocked (" .. table.concat(M.blocked, ", ") .. "
 S.inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED")
 
+out("== the mail, a trade or a vendor open: the game's right click (put in the letter, the trade, sold)")
+Hover(1)
+check(cs:IsShown(), "no such window: on")
+for _, name in ipairs({ "MailFrame", "TradeFrame", "MerchantFrame" }) do
+  local w = _G[name] or CreateFrame("Frame", name, UIParent)
+  w:Show()
+  Hover(1)
+  check(not cs:IsShown(), name .. " open: the scroll's button put away")
+  w:Hide()
+  Hover(1)
+  check(cs:IsShown(), name .. " closed: on again")
+end
+
 local line = ns.ComprehendReport and ns:ComprehendReport() or ""
 check(line:find("Right%-click Comprehend Scroll: box true, mage true, known true") ~= nil, "its line in /cl souris (" .. line .. ")")
 
