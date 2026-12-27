@@ -90,6 +90,24 @@ local function Check(name, buffer, how)
   if Old(text) then Incident(name, how, text) end
 end
 
+-- The game's own bug, the cause found by the watch below (a /reload, the window full: the oldest line, of the session
+-- before, shown as the newest). A window holds as many lines as its buffer allows (50 000 with Leatrix Plus's larger
+-- history), and Clara puts the session before back, so the buffer is full. When the game rebuilds a full buffer
+-- (CircularBuffer:ReplaceElements, after RemoveMessagesByPredicate: Clara's quiet login, a channel left...), its head
+-- is set to its size instead of 0, and the next line goes past the end while index 1 reads the oldest one. As soon as
+-- a rebuild leaves a buffer full, the window is given one more line of room by the game's own SetMaxLines, which
+-- rebuilds it with a head that is right (the window's lines all kept, in their order).
+local repaired = 0
+local function Repair(frame, buffer)
+  local okN, n = pcall(buffer.GetNumElements, buffer)
+  local okM, max = pcall(buffer.GetMaxNumElements, buffer)
+  if not (okN and okM) or type(n) ~= "number" or type(max) ~= "number" or issecret(n) or issecret(max) then return end
+  if n < max or type(frame.SetMaxLines) ~= "function" then return end
+  repaired = repaired + 1
+  pcall(frame.SetMaxLines, frame, n + 1)
+end
+ns.ChatWatchRepaired = function() return repaired end -- (for the tests and the report)
+
 local hooked = {}
 local function Watch(frame, name)
   local buffer = type(frame) == "table" and rawget(frame, "historyBuffer")
@@ -97,6 +115,10 @@ local function Watch(frame, name)
   hooked[buffer] = true
   local ok, first = pcall(buffer.GetEntryAtIndex, buffer, 1)
   if ok then seen[buffer] = first end
+  -- (first: the buffer set right before anything reads its newest line)
+  if type(buffer.ReplaceElements) == "function" then
+    hooksecurefunc(buffer, "ReplaceElements", function() Repair(frame, buffer) end)
+  end
   for _, method in ipairs({ "PushFront", "PushBack", "ReplaceElements", "TransformIf", "SetMaxNumElements" }) do
     if type(buffer[method]) == "function" then
       hooksecurefunc(buffer, method, function() Check(name, buffer, method) end)
@@ -115,6 +137,8 @@ local function WatchAll()
     if f and f ~= _G.ChatFrame2 then Watch(f, n) end
   end
 end
+
+WatchAll() -- (at once: the windows exist, the session before put back later)
 
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "CHANNEL_UI_UPDATE", "CHAT_MSG_CHANNEL_NOTICE" }) do
@@ -138,6 +162,7 @@ function ns:ChatWatchReport()
   local store = Store()
   local list = store and store.incidents
   local out = {}
+  out[#out + 1] = ("the game's full-window bug set right this session: %d time(s)"):format(repaired)
   if not list or #list == 0 then
     out[#out + 1] = "old lines come back: none seen (watched since the last login)"
     return out
