@@ -69,6 +69,7 @@ RecipeCounts.lua
 QuestShare.lua
 SitKey.lua
 TargetMacro.lua
+FocusClick.lua
 EnchantConfirm.lua
 TooltipLines.lua
 WindowPlaces.lua

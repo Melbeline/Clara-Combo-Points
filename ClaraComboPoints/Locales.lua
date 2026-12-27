@@ -184,6 +184,7 @@ local strings = {
     PCD_SALT = "Salt Shaker",
     PCD_SHIFT_HINT = "Shift: your other characters' cooldowns",
     UNIT_SEX_MALE = "Male",
+    SP_FOCUS_CLICK = "Alt + double left click: sets the focus on a raid or party member, the target, the target of target or a unit in the world (the world: out of a fight); on the focus frame, clears it (/clearfocus). A single Alt + click already does it on the frames, in a fight too",
     -- (the rooms of the raids, as the game names them there: the biome module)
     ROOM_136456 = "The Undergrove",
     ROOM_136457 = "The Sunken Monolith",
@@ -1398,6 +1399,7 @@ local strings = {
     PCD_SALT = "Salière",
     PCD_SHIFT_HINT = "Maj : ceux de tes autres personnages",
     UNIT_SEX_MALE = "Homme",
+    SP_FOCUS_CLICK = "Alt + double clic gauche : met le focus sur un membre du raid ou du groupe, la cible, la cible de la cible ou une unité dans le monde (dans le monde : hors combat) ; sur le cadre du focus, l'enlève (/clearfocus). Un seul Alt + clic suffit déjà sur les cadres, en combat aussi",
     -- (the rooms of the raids, as the game names them there: the biome module)
     ROOM_136456 = "Le Sous-bosquet",
     ROOM_136457 = "Le monolithe Englouti",
@@ -2608,6 +2610,7 @@ local strings = {
     PCD_SALT = "Salzstreuer",
     PCD_SHIFT_HINT = "Umschalt: die deiner anderen Charaktere",
     UNIT_SEX_MALE = "Männlich",
+    SP_FOCUS_CLICK = "Alt + doppelter Linksklick: setzt den Fokus auf ein Schlachtzugs- oder Gruppenmitglied, das Ziel, das Ziel des Ziels oder eine Einheit in der Welt (in der Welt: außerhalb des Kampfes); auf dem Fokusrahmen entfernt er ihn (/clearfocus). Auf den Rahmen genügt schon ein einzelner Alt-Klick, auch im Kampf",
     -- (the rooms of the raids, as the game names them there: the biome module)
     ROOM_136456 = "Das Unterholz",
     ROOM_136457 = "Der Versunkene Monolith",
