@@ -386,7 +386,7 @@ function A.InspectFrame(frame)
         if slot then ns.BronzeRim(slot, nil, 3) end
     end
     -- The old foot tabs on Era's row: fitted to their labels and stepped as the sheet's (the game left them at its
-    -- widths, gaps between); Clara's Talents tab (InspectTabs.lua) between PvP and Guild, laid here, not by Clara.
+    -- widths, gaps between); laid here, not by Clara (no Talents tab of Clara's any more: InspectTabs.lua).
     ClaraNS.InspectTabsEra = true
     local tabs = {}
     for i = 1, 2 do tabs[#tabs + 1] = Named("InspectFrameTab" .. i) end
