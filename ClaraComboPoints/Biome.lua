@@ -1,7 +1,7 @@
 -- Clara Combo Points - the biome the player is in. In WoW Forever many trinkets, rings and sets work, or work better,
 -- in a biome: Forest and Grassland, Marsh and Swamp, Wasteland, Desert, Snowy, Mountainous, Haunted, Underground,
 -- Stronghold or City, Volcanic. The game shows none of it, and gives addons no way to ask: the biomes come from a
--- table of places (zones, dungeons, raids, some towns), Wowhead's biome guide as the BiomeInfo addon keeps it (MIT,
+-- table of places (zones, dungeons, raids and their rooms, some towns), Wowhead's biome guide as the Biome Ahead addon (formerly BiomeInfo) keeps it (MIT,
 -- (c) 2026 Lahume-wow); a zone can have several.
 --   * On the minimap's rim, beside the game's day and night circle and drawn like it (its gold ring): a round picture
 --     of the biome, cut in halves, thirds or quarters where a place has several. Its tooltip names the place and its
@@ -46,53 +46,148 @@ function B.Colored(key)
   return ("|cff%02x%02x%02x%s|r"):format(c[1] * 255, c[2] * 255, c[3] * 255, B.Name(key))
 end
 
--- [area ID] = { its English name, its biomes... } (the area's name in the client's language read from the game)
+-- [area ID] = { its English name, its biomes... } (the area's name in the client's language read from the game). From
+-- Biome Ahead (formerly BiomeInfo) v3.2.0.
 local ZONES = {
-  -- Eastern Kingdoms
-  [36] = { "Alterac Mountains", S, MT }, [45] = { "Arathi Highlands", F, MT }, [3] = { "Badlands", W, D, MT },
-  [25] = { "Blackrock Mountain", MT, C }, [4] = { "Blasted Lands", W, D }, [46] = { "Burning Steppes", W, MT },
-  [41] = { "Deadwind Pass", W, MT, H }, [1] = { "Dun Morogh", F, S, MT }, [10] = { "Duskwood", F, H },
-  [139] = { "Eastern Plaguelands", F, W, H }, [12] = { "Elwynn Forest", F }, [267] = { "Hillsbrad Foothills", F, MT },
-  [47] = { "The Hinterlands", F, MT }, [1537] = { "Ironforge", U, C }, [38] = { "Loch Modan", F, MT },
-  [44] = { "Redridge Mountains", F, MT }, [16591] = { "Riverglades", F, M }, [51] = { "Searing Gorge", W, MT },
-  [130] = { "Silverpine Forest", F, W, H }, [1519] = { "Stormwind City", F, C }, [33] = { "Stranglethorn Vale", F, MT },
-  [8] = { "Swamp of Sorrows", F, M, H }, [85] = { "Tirisfal Glades", F, W, H }, [1497] = { "Undercity", W, H, U, C },
-  [28] = { "Western Plaguelands", F, W, H }, [40] = { "Westfall", F, W }, [11] = { "Wetlands", F, M },
-  -- Kalimdor
-  [331] = { "Ashenvale", F }, [16] = { "Azshara", F, MT }, [17] = { "The Barrens", W, D, MT },
-  [148] = { "Darkshore", F, M }, [1657] = { "Darnassus", F, C }, [405] = { "Desolace", W, D }, [14] = { "Durotar", W, D },
-  [15] = { "Dustwallow Marsh", F, M }, [361] = { "Felwood", F, W, H }, [357] = { "Feralas", F, M },
-  [493] = { "Moonglade", F }, [616] = { "Mount Hyjal", F, MT }, [215] = { "Mulgore", F, MT },
-  [1637] = { "Orgrimmar", W, D, C }, [16651] = { "Shen'dralas", F, W, H }, [1377] = { "Silithus", W, D },
-  [406] = { "Stonetalon Mountains", F, MT }, [440] = { "Tanaris", W, D }, [141] = { "Teldrassil", F },
-  [400] = { "Thousand Needles", D, MT }, [1638] = { "Thunder Bluff", MT, C }, [490] = { "Un'Goro Crater", F, M },
-  [618] = { "Winterspring", F, S, MT },
-  -- Dungeons, raids and the like
-  [3428] = { "Ahn'Qiraj", D, C }, [16620] = { "Alcaz Prison", U, C }, [719] = { "Blackfathom Deeps", C },
-  [16554] = { "Blackmaw Hold", F, MT, U, C }, [1584] = { "Blackrock Depths", U, C }, [1583] = { "Blackrock Spire", U, C },
-  [2677] = { "Blackwing Lair", U, C }, [16544] = { "City of Dalaran", C }, [1581] = { "The Deadmines", U, C },
-  [2557] = { "Dire Maul", F, H, C }, [16550] = { "The Drowned City", M, H, C },
-  [16732] = { "Excavation Site: Wetlands", F, M }, [721] = { "Gnomeregan", U, C },
-  [16919] = { "The Hall of Thanes", H, U, C }, [16842] = { "Krol'dok Stronghold", F, MT, C },
-  [2100] = { "Maraudon", M, H, U }, [2717] = { "Molten Core", U }, [3456] = { "Naxxramas", H, C },
-  [2159] = { "Onyxia's Lair", U }, [2437] = { "Ragefire Chasm", U }, [722] = { "Razorfen Downs", W, H, C },
-  [491] = { "Razorfen Kraul", W, C }, [3429] = { "Ruins of Ahn'Qiraj", D, C }, [16611] = { "Ruins of Lordaeron", W, H, C },
-  [796] = { "Scarlet Monastery", H, C }, [2057] = { "Scholomance", H, C }, [209] = { "Shadowfang Keep", F, H, C },
-  [16667] = { "The Shaper's Terrace", F, M }, [717] = { "The Stockade", U, C }, [2017] = { "Stratholme", W, H, C },
-  [16076] = { "Temple of Ahn'Qiraj", D, C }, [1477] = { "The Temple of Atal'Hakkar", M, H, C },
-  [1337] = { "Uldaman", D, U, C }, [718] = { "Wailing Caverns", M, U }, [16593] = { "Zephras Isle", F, MT },
-  [1176] = { "Zul'Farrak", W, D, H, C }, [1977] = { "Zul'Gurub", F, H, C },
-  -- Battlegrounds and islands
-  [2597] = { "Alterac Valley", F, S, MT }, [3358] = { "Arathi Basin", F, MT }, [16606] = { "Darkspear Islands", F },
-  [3277] = { "Warsong Gulch", F, C },
+  [36]    = { "Alterac Mountains", S, MT },
+  [45]    = { "Arathi Highlands", F, MT },
+  [3]     = { "Badlands", W, D, MT },
+  [25]    = { "Blackrock Mountain", MT, C, V },
+  [4]     = { "Blasted Lands", W, D },
+  [46]    = { "Burning Steppes", W, MT, V },
+  [41]    = { "Deadwind Pass", W, MT, H },
+  [1]     = { "Dun Morogh", F, S, MT },
+  [10]    = { "Duskwood", F, H },
+  [139]   = { "Eastern Plaguelands", F, W, H },
+  [12]    = { "Elwynn Forest", F },
+  [267]   = { "Hillsbrad Foothills", F, MT },
+  [47]    = { "The Hinterlands", F, MT },
+  [1537]  = { "Ironforge", U, C, V },
+  [38]    = { "Loch Modan", F, MT },
+  [44]    = { "Redridge Mountains", F, MT },
+  [16591] = { "Riverglades", F, M },
+  [51]    = { "Searing Gorge", W, MT, V },
+  [130]   = { "Silverpine Forest", F, W, H },
+  [1519]  = { "Stormwind City", F, C },
+  [33]    = { "Stranglethorn Vale", F, MT },
+  [8]     = { "Swamp of Sorrows", F, M, H },
+  [85]    = { "Tirisfal Glades", F, W, H },
+  [1497]  = { "Undercity", W, H, U, C },
+  [28]    = { "Western Plaguelands", F, W, H },
+  [40]    = { "Westfall", F, W },
+  [11]    = { "Wetlands", F, M },
+
+  [331]   = { "Ashenvale", F },
+  [16]    = { "Azshara", F, MT },
+  [17]    = { "The Barrens", W, D, MT },
+  [148]   = { "Darkshore", F, M },
+  [1657]  = { "Darnassus", F, C },
+  [405]   = { "Desolace", W, D },
+  [14]    = { "Durotar", W, D },
+  [15]    = { "Dustwallow Marsh", F, M },
+  [361]   = { "Felwood", F, W, H },
+  [357]   = { "Feralas", F, M },
+  [493]   = { "Moonglade", F },
+  [616]   = { "Mount Hyjal", F, MT },
+  [215]   = { "Mulgore", F, MT },
+  [1637]  = { "Orgrimmar", W, D, C },
+  [16651] = { "Shen'dralas", F, W, H },
+  [1377]  = { "Silithus", W, D },
+  [406]   = { "Stonetalon Mountains", F, MT },
+  [440]   = { "Tanaris", W, D },
+  [141]   = { "Teldrassil", F },
+  [400]   = { "Thousand Needles", D, MT },
+  [1638]  = { "Thunder Bluff", MT, C },
+  [490]   = { "Un'Goro Crater", F, M },
+  [618]   = { "Winterspring", F, S, MT },
+
+  [3428]  = { "Ahn'Qiraj", D, C },
+  [16620] = { "Alcaz Prison", U, C },
+  [16871] = { "The Barrow Deeps", U },
+  [719]   = { "Blackfathom Deeps", C },
+  [16554] = { "Blackmaw Hold", F, MT, U, C },
+  [1584]  = { "Blackrock Depths", U, C, V },
+  [1583]  = { "Blackrock Spire", U, C, V },
+  [2677]  = { "Blackwing Lair", U, C, V },
+  [16544] = { "City of Dalaran", C },
+  [1581]  = { "The Deadmines", U, C },
+  [2557]  = { "Dire Maul", F, H, C },
+  [16550] = { "The Drowned City", M, H, C },
+  [16732] = { "Excavation Site: Wetlands", F, M },
+  [721]   = { "Gnomeregan", U, C },
+  [16919] = { "The Hall of Thanes", H, U, C },
+  [16597] = { "Hyjal Summit", F, MT },
+  [16842] = { "Krol'dok Stronghold", F, MT, C },
+  [2100]  = { "Maraudon", M, H, U },
+  [2717]  = { "Molten Core", U, V },
+  [3456]  = { "Naxxramas", H, C },
+  [2159]  = { "Onyxia's Lair", U, V },
+  [2437]  = { "Ragefire Chasm", U },
+  [722]   = { "Razorfen Downs", W, H, C },
+  [491]   = { "Razorfen Kraul", W, C },
+  [3429]  = { "Ruins of Ahn'Qiraj", D, C },
+  [16611] = { "Ruins of Lordaeron", W, H, C },
+  [796]   = { "Scarlet Monastery", H, C },
+  [2057]  = { "Scholomance", H, C },
+  [209]   = { "Shadowfang Keep", F, H, C },
+  [16667] = { "The Shaper's Terrace", F, M },
+  [717]   = { "The Stockade", U, C },
+  [2017]  = { "Stratholme", W, H, C },
+  [16076] = { "Temple of Ahn'Qiraj", D, C },
+  [1477]  = { "The Temple of Atal'Hakkar", M, H, C },
+  [1337]  = { "Uldaman", D, U, C },
+  [718]   = { "Wailing Caverns", M, U },
+  [16593] = { "Zephras Isle", F, MT },
+  [1176]  = { "Zul'Farrak", W, D, H, C },
+  [1977]  = { "Zul'Gurub", F, H, C },
+
+  [2597]  = { "Alterac Valley", F, S, MT },
+  [3358]  = { "Arathi Basin", F, MT },
+  [16606] = { "Darkspear Islands", F },
+  [3277]  = { "Warsong Gulch", F, C },
 }
--- Places inside a zone with their own biomes: [area ID or English name] = { name, biomes..., zone = its zone's ID }
+
+-- Places inside a zone with their own biomes: [area ID] = { name, biomes..., zone = its zone's ID; label = the name the
+-- game shows there when it is not the area's (a room of a raid: its Locales key), also = other names it shows there,
+-- interior = the place to take inside its building (an instance entered from it) }
 local SUBZONES = {
-  [35] = { "Booty Bay", F, C, zone = 33 }, [489] = { "Thalanaar", F, zone = 357 }, [2255] = { "Everlook", C, zone = 618 },
-  [976] = { "Gadgetzan", C, zone = 440 }, [3478] = { "Gates of Ahn'Qiraj", D, C, zone = 1377 },
-  ["Dalaran"] = { "Dalaran", C, zone = 16544 }, ["Valanaar"] = { "Valanaar", F, C, zone = 16593 },
+  [35]     = { "Booty Bay", F, MT, C, zone = 33 },
+  [2177]   = { "Battle Ring", F, MT, zone = 33 },
+  [489]    = { "Thalanaar", F, M, zone = 357 },
+  [3217]   = { "The Maul", F, M, zone = 357 },
+  [2255]   = { "Everlook", F, S, MT, C, zone = 618 },
+  [976]    = { "Gadgetzan", W, D, C, zone = 440 },
+  [3478]   = { "Gates of Ahn'Qiraj", D, C, zone = 1377 },
+  [16558]  = { "Dalaran", C, zone = 16544 },
+  [16638]  = { "Valanaar", F, MT, C, zone = 16593 },
+  [16587]  = { "Southern Peaks", F, S, MT, zone = 16597 },
+  [16805]  = { "The Undergrove", F, M, MT, H, U, zone = 16597, also = { "ROOM_136456" }, interior = 136458 },
+  [136458] = { "Hyjal Caverns", F, MT, zone = 16597, label = "ROOM_136458", also = { "ROOM_136457", "ROOM_136840" } },
+  [16590]  = { "Verdant Labyrinth", F, MT, H, zone = 16597 },
+  [17845]  = { "Dreambound Pinnacle", F, MT, zone = 16597, also = { "ROOM_136794", "ROOM_136793" } },
+  [136754] = { "The Rootspire", F, MT, zone = 16597, label = "ROOM_136754", also = { "ROOM_136461" } },
+  [17183]  = { "Blackmaw Den", F, M, U, zone = 16871 },
+  [17185]  = { "Fungi Forest", F, M, U, zone = 16871 },
+  [17188]  = { "Lair of the Seer", F, M, U, zone = 16871 },
+  [17186]  = { "Lucent Grotto", S, U, zone = 16871 },
+  [17184]  = { "Seat of the Raven", S, U, C, zone = 16871 },
+  [17179]  = { "Shimmering Cavern", S, U, zone = 16871 },
+  [17187]  = { "Silken Hollow", M, U, zone = 16871 },
+  [17180]  = { "The Barrow Deeps", H, U, zone = 16871 },
+  [17182]  = { "Vault of Chains", W, U, C, zone = 16871 },
+  [17181]  = { "Vor'danar Prison", W, U, C, zone = 16871, also = { "ROOM_139377" } },
+  [139391] = { "Prison of Desire", W, U, C, zone = 16871, label = "ROOM_139391" },
+  [139803] = { "Enfeeblement Chamber", W, U, C, zone = 16871, label = "ROOM_139803" },
+  [17189]  = { "The Shadow Expanse", U, zone = 16871 },
 }
-B.ZONES, B.SUBZONES = ZONES, SUBZONES
+
+-- An instance's ID (GetInstanceInfo) -> its place, when its name is none of the table's
+local OUTING_MAPS = { [2994] = 16620, [3052] = 16871, [48] = 719, [2974] = 16554, [230] = 1584, [229] = 1583,
+  [2959] = 16544, [36] = 1581, [429] = 2557, [2970] = 16550, [2998] = 16732, [90] = 721, [3065] = 16919, [2981] = 16597,
+  [3039] = 16842, [349] = 2100, [249] = 2159, [389] = 2437, [129] = 722, [47] = 491, [2999] = 16611, [189] = 796,
+  [289] = 2057, [33] = 209, [3001] = 16667, [34] = 717, [329] = 2017, [109] = 1477, [70] = 1337, [43] = 718,
+  [209] = 1176, [30] = 2597, [529] = 3358, [2997] = 16606, [489] = 3277 }
+B.ZONES, B.SUBZONES, B.OUTING_MAPS = ZONES, SUBZONES, OUTING_MAPS
 
 local function Key(s) return s and s:lower() end
 
@@ -117,19 +212,25 @@ local function Biomes(entry)
   return list
 end
 
-local byZone, bySub, zoneNames
+local byZone, bySub, zoneNames, byID
+local function Room(key) local v = L[key] return type(v) == "string" and v ~= key and v or nil end
 local function Index()
   if byZone then return end
-  byZone, bySub, zoneNames = {}, {}, {}
+  byZone, bySub, zoneNames, byID = {}, {}, {}, {}
   for id, entry in pairs(ZONES) do
     local names = Names(id, entry[1])
     zoneNames[id] = names
-    local place = { name = names[1], list = Biomes(entry) }
+    local place = { id = id, name = names[1], list = Biomes(entry) }
+    byID[id] = place
     for _, n in ipairs(names) do byZone[Key(n)] = place end
   end
   for id, entry in pairs(SUBZONES) do
-    local names = type(id) == "number" and Names(id, entry[1]) or { entry[1] }
-    local place = { name = names[1], list = Biomes(entry), zone = entry.zone }
+    local names = Names(id, entry[1])
+    local label = entry.label and Room(entry.label)
+    if label then table.insert(names, 1, label) end
+    for _, key in ipairs(entry.also or {}) do local n = Room(key) if n then names[#names + 1] = n end end
+    local place = { id = id, name = names[1], list = Biomes(entry), zone = entry.zone, interior = entry.interior }
+    byID[id] = place
     for _, n in ipairs(names) do
       local k = Key(n)
       bySub[k] = bySub[k] or {}
@@ -152,17 +253,24 @@ local function Where()
   Index()
   local zone = Text(GetRealZoneText and GetRealZoneText()) or Text(GetZoneText and GetZoneText())
   local sub = Text(GetSubZoneText and GetSubZoneText())
-  local instance
+  local instance, instanceID
   if IsInInstance and IsInInstance() and GetInstanceInfo then
-    local ok, name = pcall(GetInstanceInfo)
+    local ok, name, _, _, _, _, _, _, id = pcall(GetInstanceInfo)
     instance = ok and Text(name) or nil
+    instanceID = ok and Num(id) or nil
   end
   local kz, ks, ki = Key(zone), Key(sub), Key(instance)
-  local place
-  for _, p in ipairs(ks and bySub[ks] or {}) do
-    if InZone(p, kz, ki) then place = p break end
+  local function Within(k)
+    for _, p in ipairs(k and bySub[k] or {}) do
+      if InZone(p, kz, ki) then return p end
+    end
   end
-  place = place or (ki and ks and byZone[ks]) or (kz and byZone[kz]) or (ki and byZone[ki])
+  -- (a room the game names as the zone inside an instance: its building; inside it, its interior)
+  local building = ki and kz ~= ki and Within(kz) or nil
+  local place = Within(ks) or building
+  if place and place == building and place.interior then place = byID[place.interior] or place end
+  place = place or (ki and ks and byZone[ks]) or (ki and byZone[ki])
+    or (instanceID and byID[OUTING_MAPS[instanceID] or 0]) or (kz and byZone[kz])
     or (not ki and ks and byZone[ks]) -- (a place the game names only as a subzone)
   return { zone = zone, subzone = sub, instance = instance, name = place and place.name or sub or zone or instance,
     list = place and place.list or {} }

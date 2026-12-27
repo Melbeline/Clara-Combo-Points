@@ -1,4 +1,4 @@
-The table of places and their biomes in Biome.lua comes from the BiomeInfo addon (https://github.com/lahume-wow/BiomeInfo),
+The table of places and their biomes in Biome.lua comes from the Biome Ahead addon (formerly BiomeInfo, v3.2.0; https://github.com/lahume-wow/BiomeInfo),
 which takes it from Wowhead's WoW: Forever biome guide. Its license:
 
 MIT License
