@@ -2,11 +2,12 @@
 -- before WoW Forever moved them to the side (Character, PvP, Guild there), and Guild after them while the player is in a
 -- guild. The game's own foot tabs (Blizzard_InspectUI/Camelot: InspectFrameTab1 to 3, still in the window, hidden) are
 -- shown and laid out on the game's own step between foot tabs (PanelTemplates_AnchorTabs), in the game's own look; the
--- side tabs are hidden. Talents, the one tab the game no longer has in that window, opens the game's talents window on
--- the inspected player, as the game's menu does it ("Inspect Talents": the player asked for again, then the window
--- opened once the answer is in); not in a fight (the game's talents window is protected then). With ClassicUI Forever's
--- windows (the version with ClassicUI), its row of foot tabs takes this Talents tab too (PanelAfters.lua). Its state in
--- /cl souris (the "inspect tabs" line).
+-- side tabs are hidden. Its state in /cl souris (the "inspect tabs" line).
+-- No Talents tab any more: it opened the game's talents window from Clara's code, whose opening shows the empty slots
+-- of the action bars (MultiActionBar_ShowAllGrids); done by an addon, the game marks the bars touched by it
+-- (showAllButtons) and, in a later fight, refuses to lay them out (MainStatusTrackingBarContainer:SetPointBase blocked:
+-- the bars vanished until a /reload). The game lets no addon open that window cleanly: the game's own menu does it
+-- (right click on the player > Inspect Talents).
 
 local ADDON, ns = ...
 
@@ -46,7 +47,7 @@ end
 
 local function Refresh(fighting)
   local f = Window()
-  if not (tab and f and f:IsShown()) then return end
+  if not (tab and f and f:IsShown()) then return end -- (no tab made any more: nothing)
   if CanOpen(InspectedUnit(), fighting) then
     PanelTemplates_DeselectTab(tab)
   else
@@ -57,18 +58,16 @@ end
 -- The foot tabs shown and laid out; the side tabs hidden. Left to ClassicUI's windows where they lay them (on Era's row).
 local function Layout()
   local f = Window()
-  if not (f and tab) or ns.InspectTabsEra then return end
+  if not f or ns.InspectTabsEra then return end
   local character, pvp, guild = _G.InspectFrameTab1, _G.InspectFrameTab2, _G.InspectFrameTab3
   if not (character and pvp) then return end
   if not laidOut then
     laidOut = true
     pvp:ClearAllPoints()
     pvp:SetPoint("TOPLEFT", character, "TOPRIGHT", STEP, 0)
-    tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", pvp, "TOPRIGHT", STEP, 0)
     if guild then
       guild:ClearAllPoints()
-      guild:SetPoint("TOPLEFT", tab, "TOPRIGHT", STEP, 0)
+      guild:SetPoint("TOPLEFT", pvp, "TOPRIGHT", STEP, 0)
     end
   end
   if not character:IsShown() then character:Show() end
@@ -122,12 +121,11 @@ local function Answer(guid)
   last = "the talents window opened"
 end
 
+local setUp
 local function Setup()
   local f = Window()
-  if tab or type(f) ~= "table" or not f.HookScript then return tab end
-  tab = CreateFrame("Button", "ClaraInspectTalentsTab", f, "PanelTabButtonTemplate")
-  tab:SetText(TALENTS or "Talents")
-  tab:SetScript("OnClick", OnClick)
+  if setUp or type(f) ~= "table" or not f.HookScript then return nil end
+  setUp = true
   f:HookScript("OnShow", function() Layout(); Refresh() end)
   f:HookScript("OnHide", Forget)
   if type(f.UpdateTabs) == "function" then
@@ -137,7 +135,7 @@ local function Setup()
     events:RegisterEvent(e)
   end
   if f:IsShown() then Layout(); Refresh() end
-  return tab
+  return nil
 end
 
 events:RegisterEvent("ADDON_LOADED")
@@ -152,14 +150,14 @@ events:SetScript("OnEvent", function(_, event, arg)
 end)
 Setup() -- (already loaded: a /reload)
 
--- (for ClassicUI's windows: its row of foot tabs takes it)
-function ns.InspectTalentsTab() return Setup() end
+-- (for ClassicUI's windows: no Talents tab any more, its row of foot tabs without it)
+function ns.InspectTalentsTab() Setup() return nil end
 
 function ns:InspectTabsReport()
   local f = Window()
   local guild = _G.InspectFrameTab3
   return ("inspect tabs: talents tab %s, laid out by %s, window %s, guild tab %s, waiting for an answer %s, last: %s"):format(
-    tab and (tab:IsEnabled() and "on" or "greyed") or "not made yet",
+    "none (the game's menu: Inspect Talents)",
     ns.InspectTabsEra and "ClassicUI's windows" or "Clara",
     f and (f:IsShown() and "shown" or "closed") or "not loaded",
     guild and (guild:IsShown() and "shown" or "hidden") or "none",
