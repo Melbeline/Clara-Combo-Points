@@ -49,6 +49,7 @@ Box("combat.frames", "SP_TARGET_MACRO_SAY", "TargetMacroSay", "SetTargetMacroSay
 Box("combat.frames", "SP_FOLLOW_CLICK", "FollowClick", "SetFollowClick")
 Box("combat.frames", "SP_RAID_FOLLOW", "RaidFollow", "SetRaidFollow")
 Box("combat.frames", "SP_WORLD_FOLLOW", "WorldFollow", "SetWorldFollow")
+Box("combat.frames", "SP_FOCUS_CLICK", "FocusClick", "SetFocusClick")
 
 -- Chat: the chat window (then Leatrix Plus's), the Who list (then Leatrix Plus's social settings)
 Header("chat.window", "TPH_CHAT")
