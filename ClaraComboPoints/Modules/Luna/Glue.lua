@@ -118,6 +118,14 @@ local function Tie()
   if InCombatLockdown() then return end
   if ns.HookTargetFollow and LUF.frameIndex.target then ns.HookTargetFollow(LUF.frameIndex.target) end
   if ns.HookRaidFollow then EachMember(ns.HookRaidFollow) end
+  -- (Alt + double left click: the focus, FocusClick.lua; on Luna's focus frame: cleared)
+  if ns.FocusClickFrame then
+    for _, key in ipairs({ "target", "targettarget", "focustarget" }) do
+      if LUF.frameIndex[key] then ns.FocusClickFrame(LUF.frameIndex[key], "focus") end
+    end
+    if LUF.frameIndex.focus then ns.FocusClickFrame(LUF.frameIndex.focus, "clear") end
+    EachMember(function(button) ns.FocusClickFrame(button, "focus") end)
+  end
   TimerMake()
   Solo()
   Aggro()
