@@ -54,9 +54,33 @@ local h = B.Here()
 check(h.list[1] == "FOREST" and h.list[2] == "HAUNTED" and #h.list == 2, "Duskwood: Forest and Grassland, Haunted")
 Go("Stranglethorn Vale", "Booty Bay")
 h = B.Here()
-check(h.list[1] == "FOREST" and h.list[2] == "CITY" and h.name == "Booty Bay", "Booty Bay, in Stranglethorn: its own (Forest, City)")
+check(h.list[1] == "FOREST" and h.list[2] == "MOUNTAIN" and h.list[3] == "CITY" and h.name == "Booty Bay", "Booty Bay, in Stranglethorn: its own (Forest, Mountainous, City: Biome Ahead 3.2.0)")
 Go("Tanaris", "Booty Bay")
 check(B.Here().list[1] == "WASTELAND", "a \"Booty Bay\" elsewhere: the zone's")
+out("== Biome Ahead 3.2.0's table: Volcanic, the new places, the raids' rooms, an instance by its ID")
+Go("Ironforge")
+h = B.Here()
+check(h.list[1] == "UNDERGROUND" and h.list[2] == "CITY" and h.list[3] == "VOLCANIC", "Ironforge: Underground, City, Volcanic")
+Go("Burning Steppes")
+check(B.Here().list[3] == "VOLCANIC", "Burning Steppes: Volcanic too")
+local inst = nil
+IsInInstance = function() return inst ~= nil end
+GetInstanceInfo = function() if inst then return inst.name, "raid", 0, "", 0, 0, false, inst.id end end
+inst = { name = "Hyjal Summit", id = 2981 }
+Go("Hyjal Summit", "Verdant Labyrinth")
+h = B.Here()
+check(h.name == "Verdant Labyrinth" and h.list[1] == "FOREST" and h.list[3] == "HAUNTED", "a raid's area: Verdant Labyrinth (Forest, Mountainous, Haunted)")
+Go("Hyjal Summit", "Pinnacle of the Dream")
+check(B.Here().name == "Dreambound Pinnacle", "a room the game names another way (also): Dreambound Pinnacle")
+Go("Hyjal Summit", "Hyjal Caverns")
+check(B.Here().name == "Hyjal Caverns" and #B.Here().list == 2, "a room by its label: Hyjal Caverns (Forest, Mountainous)")
+Go("The Undergrove", "")
+h = B.Here()
+check(h.name == "Hyjal Caverns", "inside a building (the zone named as a room, an instance): its interior, Hyjal Caverns (" .. tostring(h.name) .. ")")
+inst = { name = "Some Other Name", id = 3052 }
+Go("Somewhere", "")
+check(B.Here().list[1] == "UNDERGROUND" and #B.Here().list == 1, "an instance named none of the table's: by its ID (The Barrow Deeps)")
+inst = nil
 Go("Bois de la Pénombre")
 check(B.Here().list[2] == "HAUNTED", "the client in French: \"Bois de la Pénombre\" is Duskwood")
 S.instance = { kind = "party" }
