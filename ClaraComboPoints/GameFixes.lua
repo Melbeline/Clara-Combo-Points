@@ -1124,6 +1124,10 @@ function ns:MouseReport()
     local ok, line = pcall(ns.PoisonsReport, ns)
     if ok and line then out[#out + 1] = line end
   end
+  if ns.BuffTimesReport then
+    local ok, line = pcall(ns.BuffTimesReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
   if ns.MapMoveReport then
     local ok, line = pcall(ns.MapMoveReport, ns)
     if ok and line then out[#out + 1] = line end
@@ -2381,22 +2385,25 @@ if UnitFrameManaBar_UpdateType then hooksecurefunc("UnitFrameManaBar_UpdateType"
 -- Well-Rested aura beside it keeps its own hours).
 ---------------------------------------------------------------------------
 local NO_COUNT = { [1331671] = true }
-local auraSpell = {} -- (an aura's spell, by its instance: looked up once)
+-- (an aura's spell read each time from the game, by its instance: an instance number can come back for another aura,
+-- and a spell kept by number hid that other aura's count; the user saw a buff without its time)
+local hiddenBy = setmetatable({}, { __mode = "k" }) -- [button] = the spell whose count Clara hid there
 local function AuraSpell(button)
   local info = button.buttonInfo
   local id = info and info.auraInstanceID
   if not id or secretText(id) then return nil end
-  local spell = auraSpell[id]
-  if spell == nil then
-    local ok, data = pcall(C_UnitAuras.GetAuraDataByAuraInstanceID, "player", id)
-    spell = ok and type(data) == "table" and not secretText(data.spellId) and data.spellId or false
-    auraSpell[id] = spell
-  end
-  return spell or nil
+  local ok, data = pcall(C_UnitAuras.GetAuraDataByAuraInstanceID, "player", id)
+  local spell = ok and type(data) == "table" and not secretText(data.spellId) and data.spellId or nil
+  return spell
 end
 local function NoCount(button)
   local spell = AuraSpell(button)
-  if spell and NO_COUNT[spell] and button.Duration then button.Duration:Hide() end
+  if spell and NO_COUNT[spell] and button.Duration then
+    button.Duration:Hide()
+    hiddenBy[button] = spell
+  else
+    hiddenBy[button] = nil
+  end
 end
 ns.AuraNoCount = NoCount -- (for the tests)
 local countHooked = setmetatable({}, { __mode = "k" })
@@ -2412,3 +2419,27 @@ local function HookAuraButtons()
   end
 end
 if BuffFrame and BuffFrame.UpdateAuraButtons then hooksecurefunc(BuffFrame, "UpdateAuraButtons", HookAuraButtons) end
+
+-- For the mouse report (/cl souris): each buff button of the game's, its aura, its end, its count shown or not, and
+-- whether Clara hid it (the Resting aura only)
+function ns:BuffTimesReport()
+  local frame = BuffFrame
+  if not (frame and frame.auraFrames) then return nil end
+  local parts, cvar = {}, GetCVarBool and GetCVarBool("buffDurations")
+  for i, button in ipairs(frame.auraFrames) do
+    if button:IsShown() and button.buttonInfo and not button.isAuraAnchor then
+      local info = button.buttonInfo
+      local spell = AuraSpell(button)
+      local ends = info.expirationTime
+      local endsText = ends == nil and "none" or secretText(ends) and "secret" or ends == 0 and "0 (no end)"
+        or ("%.0f s"):format(ends - GetTime())
+      local d = button.Duration
+      local text = d and d:GetText()
+      parts[#parts + 1] = ("#%d %s (%s): ends %s, count %s%s%s"):format(i, tostring(info.name or "?"), tostring(spell),
+        endsText, d and (d:IsShown() and ("shown \"" .. (secretText(text) and "secret" or tostring(text)) .. "\"") or "hidden") or "none",
+        hiddenBy[button] and " (hidden by Clara: Resting)" or "", info.auraType and (" " .. tostring(info.auraType)) or "")
+    end
+  end
+  return ("buff times (the game's buff frame, its durations option %s): %s"):format(tostring(cvar),
+    #parts > 0 and table.concat(parts, "; ") or "none shown")
+end
