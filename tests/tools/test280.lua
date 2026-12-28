@@ -21,9 +21,14 @@ local map = CreateFrame("Frame", "WorldMapFrame", UIParent)
 map:SetSize(702, 534)
 map.BorderFrame = CreateFrame("Frame", nil, map)
 map.BorderFrame:SetAllPoints(map)
-map.BorderFrame.PortraitContainer = CreateFrame("Frame", nil, map.BorderFrame) -- (the book, top left)
-map.BorderFrame.PortraitContainer:SetSize(60, 60)
-map.BorderFrame.PortraitContainer:SetPoint("TOPLEFT", map.BorderFrame, "TOPLEFT", -5, 7)
+-- (the book, top left, as the game's PortraitFrameBaseTemplate: a 1 x 1 container, its image 62 x 62)
+map.BorderFrame.PortraitContainer = CreateFrame("Frame", nil, map.BorderFrame)
+map.BorderFrame.PortraitContainer:SetSize(1, 1)
+map.BorderFrame.PortraitContainer:SetPoint("TOPLEFT", map.BorderFrame, "TOPLEFT", 0, 0)
+map.BorderFrame.PortraitContainer.portrait = map.BorderFrame.PortraitContainer:CreateTexture(nil, "OVERLAY")
+map.BorderFrame.PortraitContainer.portrait:SetSize(62, 62)
+map.BorderFrame.PortraitContainer.portrait:SetPoint("TOPLEFT", map.BorderFrame.PortraitContainer, "TOPLEFT", -5, 7)
+function map.BorderFrame:GetPortrait() return self.PortraitContainer.portrait end
 map.isMaximized = false
 function map:IsMaximized() return self.isMaximized end
 function map:SynchronizeDisplayState()
@@ -112,7 +117,8 @@ for _ = 1, 50 do if M.timers and #M.timers > 0 then M.RunTimer() end end
 local S = ns.Sync
 local book = _G.ClaraWorldMapBook
 if S and S.db then
-  check(book ~= nil, "the book's button over the portrait")
+  check(book ~= nil and math.floor(book:GetWidth() + .5) == 62 and math.floor(book:GetHeight() + .5) == 62,
+    "the book's button over its image, 62 x 62 (" .. tostring(book and book:GetWidth()) .. ")")
   Drag(handle, 120, -30)
   Drag(grip, 351, 0)
   local x, y, sc = ns.sv.mapX, ns.sv.mapY, ns.sv.mapScale
