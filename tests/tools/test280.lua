@@ -21,6 +21,9 @@ local map = CreateFrame("Frame", "WorldMapFrame", UIParent)
 map:SetSize(702, 534)
 map.BorderFrame = CreateFrame("Frame", nil, map)
 map.BorderFrame:SetAllPoints(map)
+map.BorderFrame.PortraitContainer = CreateFrame("Frame", nil, map.BorderFrame) -- (the book, top left)
+map.BorderFrame.PortraitContainer:SetSize(60, 60)
+map.BorderFrame.PortraitContainer:SetPoint("TOPLEFT", map.BorderFrame, "TOPLEFT", -5, 7)
 map.isMaximized = false
 function map:IsMaximized() return self.isMaximized end
 function map:SynchronizeDisplayState()
@@ -103,6 +106,42 @@ ns.MapMoveLookAround()
 check(handle:IsShown() and not grip:IsShown(), "its scale on, its move off: the other way round")
 loadedLM = false; LeaMapsDB = nil
 ns.MapMoveLookAround()
+
+out("== shared with the player's other accounts (the sync: its own accounts only)")
+for _ = 1, 50 do if M.timers and #M.timers > 0 then M.RunTimer() end end
+local S = ns.Sync
+local book = _G.ClaraWorldMapBook
+if S and S.db then
+  check(book ~= nil, "the book's button over the portrait")
+  Drag(handle, 120, -30)
+  Drag(grip, 351, 0)
+  local x, y, sc = ns.sv.mapX, ns.sv.mapY, ns.sv.mapScale
+  local touched = {}
+  local oldTouched = S.Touched
+  S.Touched = function(kind, key) touched[#touched + 1] = kind .. ":" .. key end
+  book:GetScript("OnDoubleClick")(book, "LeftButton")
+  local m = S.db.layout and S.db.layout.map
+  check(m and m.x == x and m.y == y and m.s == sc and type(m.t) == "number", "a double click: its place and size kept for the others (ClaraSyncDB, the files)")
+  check(touched[1] == "w:map", "and sent live to the characters online (" .. tostring(touched[1]) .. ")")
+  check(ns:MapMoveReport():find("given (a double click on the book)", 1, true) ~= nil, "the report says it")
+  out("== another account's, newer: taken")
+  S.Apply("w", "map", { x = 400, y = 700, s = 0.8 }, m.t + 10)
+  check(ns.sv.mapX == 400 and ns.sv.mapY == 700 and ns.sv.mapScale == 0.8, "its place and size taken")
+  check(math.abs(map:GetScale() - 0.8) < 0.001, "the map open: put so at once")
+  S.Apply("w", "map", { x = 1, y = 1, s = 1.2 }, m.t + 5)
+  check(ns.sv.mapX == 400, "an older one: left aside")
+  out("== the reference's box: every change given at once; another account taking it over")
+  ns.sv.mapRef = true
+  touched = {}
+  Drag(handle, 10, 10)
+  check(#touched == 1 and S.db.layout.map.ref == true, "moved, the reference: given at once")
+  S.Apply("w", "map", { x = 50, y = 600, s = 1, ref = true }, S.db.layout.map.t + 10)
+  check(ns.sv.mapRef == nil and ns.sv.mapX == 50, "another account the reference now: this one's box unticked")
+  S.Touched = oldTouched
+  check(S.db.layout.map.x == 50, "kept in ClaraSyncDB for the files")
+else
+  check(book == nil, "no sync in this edition: no book button")
+end
 
 out("== the box off")
 ns:SetMapMove(false)
