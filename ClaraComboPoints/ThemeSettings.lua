@@ -79,6 +79,7 @@ Box("interface.general", "SP_SURNAME_PER_CHAR", "SurnamePerChar", "SetSurnamePer
 Header("interface.general", "TPH_MAP")
 Box("interface.general", "SP_MAP_GROUP_TOP", "MapGroupOnTop", "SetMapGroupOnTop")
 Box("interface.general", "SP_MAP_MOVE", "MapMove", "SetMapMove")
+Box("interface.general", "SP_PET_XP_BAR", "PetXPBar", "SetPetXPBar")
 Box("interface.general", "SP_BIOME_ICON", "BiomeIcon", "SetBiomeIcon")
 Box("interface.general", "SP_BIOME_MAP", "BiomeMapText", "SetBiomeMapText")
 Box("interface.general", "SP_BIOME_ANNOUNCE", "BiomeAnnounce", "SetBiomeAnnounce", nil, false)

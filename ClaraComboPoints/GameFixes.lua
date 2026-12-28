@@ -1124,6 +1124,10 @@ function ns:MouseReport()
     local ok, line = pcall(ns.PoisonsReport, ns)
     if ok and line then out[#out + 1] = line end
   end
+  if ns.PetXPBarReport then
+    local ok, line = pcall(ns.PetXPBarReport, ns)
+    if ok and line then out[#out + 1] = line end
+  end
   if ns.BuffTimesReport then
     local ok, line = pcall(ns.BuffTimesReport, ns)
     if ok and line then out[#out + 1] = line end

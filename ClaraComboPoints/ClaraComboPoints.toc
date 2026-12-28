@@ -71,6 +71,7 @@ SitKey.lua
 TargetMacro.lua
 FocusClick.lua
 WorldMapMove.lua
+PetXPBar.lua
 EnchantConfirm.lua
 TooltipLines.lua
 WindowPlaces.lua
