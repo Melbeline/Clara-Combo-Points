@@ -165,6 +165,8 @@ local strings = {
     PCD_SALT = "Salt Shaker",
     PCD_SHIFT_HINT = "Shift: your other characters' cooldowns",
     UNIT_SEX_MALE = "Male",
+    SP_MAP_MOVE = "World map: drag it by its title bar, resize it with the grip at its bottom right corner (right click on the grip: back to the game's place and size). Opens and closes in a fight as ever. Left to Leatrix Maps or another map addon for what it already does",
+    MAP_GRIP_TIP = "Drag: resize the map. Right click: back to the game's place and size.",
     SP_FOCUS_CLICK = "Alt + double left click: sets the focus on a raid or party member, the target, the target of target or a unit in the world (the world: out of a fight); on the focus frame, clears it (/clearfocus). A single Alt + click already does it on the frames, in a fight too",
     -- (the rooms of the raids, as the game names them there: the biome module)
     ROOM_136456 = "The Undergrove",
@@ -1591,6 +1593,8 @@ local strings = {
     PCD_SALT = "Salière",
     PCD_SHIFT_HINT = "Maj : ceux de tes autres personnages",
     UNIT_SEX_MALE = "Homme",
+    SP_MAP_MOVE = "Carte du monde : la déplacer par sa barre de titre, la redimensionner avec la poignée en bas à droite (clic droit sur la poignée : retour à la place et à la taille du jeu). S'ouvre et se ferme en combat comme avant. Laissé à Leatrix Maps ou à un autre addon de carte pour ce qu'il fait déjà",
+    MAP_GRIP_TIP = "Glisser : redimensionner la carte. Clic droit : retour à la place et à la taille du jeu.",
     SP_FOCUS_CLICK = "Alt + double clic gauche : met le focus sur un membre du raid ou du groupe, la cible, la cible de la cible ou une unité dans le monde (dans le monde : hors combat) ; sur le cadre du focus, l'enlève (/clearfocus). Un seul Alt + clic suffit déjà sur les cadres, en combat aussi",
     -- (the rooms of the raids, as the game names them there: the biome module)
     ROOM_136456 = "Le Sous-bosquet",
@@ -3008,6 +3012,8 @@ local strings = {
     PCD_SALT = "Salzstreuer",
     PCD_SHIFT_HINT = "Umschalt: die deiner anderen Charaktere",
     UNIT_SEX_MALE = "Männlich",
+    SP_MAP_MOVE = "Weltkarte: an der Titelleiste verschieben, mit dem Griff unten rechts in der Größe ändern (Rechtsklick auf den Griff: zurück zu Platz und Größe des Spiels). Öffnet und schließt sich im Kampf wie immer. Leatrix Maps oder einem anderen Kartenaddon überlassen, was es schon tut",
+    MAP_GRIP_TIP = "Ziehen: Kartengröße ändern. Rechtsklick: zurück zu Platz und Größe des Spiels.",
     SP_FOCUS_CLICK = "Alt + doppelter Linksklick: setzt den Fokus auf ein Schlachtzugs- oder Gruppenmitglied, das Ziel, das Ziel des Ziels oder eine Einheit in der Welt (in der Welt: außerhalb des Kampfes); auf dem Fokusrahmen entfernt er ihn (/clearfocus). Auf den Rahmen genügt schon ein einzelner Alt-Klick, auch im Kampf",
     -- (the rooms of the raids, as the game names them there: the biome module)
     ROOM_136456 = "Das Unterholz",
