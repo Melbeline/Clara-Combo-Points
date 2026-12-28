@@ -10,6 +10,14 @@
 -- (on unless turned off) moves it, its "Scale the map" sizes it. Mapster, Mapsterpiece, MixMap, Magnify: both left to
 -- them. The map made movable by another addon before Clara looks: its move left to it. A box on Clara's page (on by
 -- default); /cl souris says who moves and sizes it.
+-- The same place and size on every character of the player's accounts (ICKSTU, WANJ, their WoW1: the sync's own
+-- accounts only, never a friend's; the characters of one account share them already, Clara's settings being the
+-- account's). A double click on the map's book (its portrait, top left) gives the map's place and size now to the
+-- other accounts (live to the characters online, through the files for the others: Sync.lua). A right click on the
+-- book: a small menu, its box "These as the reference for all my characters": ticked, every change here is given to
+-- the others at once (another account ticking it takes the reference over). Where another addon moves or sizes the map
+-- (Leatrix Maps), what it does is not changed by what comes: the rest is. Without the sync (the light edition):
+-- nothing of it.
 local ADDON, ns = ...
 local L = ns.L
 
@@ -20,7 +28,8 @@ local KEEP = 100 -- (screen units of the map kept on the screen when it is dragg
 function ns:MapMove() return not (self.sv and self.sv.mapMove == false) end
 
 local moveBy, scaleBy -- (another addon moving or sizing the map: its name; nil: Clara does it)
-local hooked, handle, grip
+local hooked, handle, grip, book
+local shared = "nothing yet" -- (the last sharing, for the report)
 
 local function Map() return _G.WorldMapFrame end
 local function Plain(...)
@@ -110,6 +119,31 @@ local function Save()
   if x and ns.sv then ns.sv.mapX, ns.sv.mapY = x, y end
 end
 
+-- The map's place and size given to the player's other accounts (the sync: their characters online now, the files for
+-- the others). What the map shows now (another addon's place included); the game's own: nothing kept, given as such.
+local function Share(why)
+  local S = ns.Sync
+  if not (S and S.ShareMapLayout and ns.sv) then return false end
+  local sv = ns.sv
+  local x, y, sc = sv.mapX, sv.mapY, sv.mapScale
+  if moveBy and Windowed() then x, y = Corner() end
+  if scaleBy and Windowed() then local g = Map():GetScale() if Plain(g) then sc = g end end
+  local ok = S.ShareMapLayout(x, y, sc, sv.mapRef == true)
+  shared = (ok and "given" or "not given") .. " (" .. tostring(why) .. ")"
+  return ok
+end
+ns.MapShare = Share -- (for the tests)
+
+-- A place and size from another of the player's accounts: taken (what another addon does here left to it)
+function ns.MapLayoutCame(x, y, sc, ref)
+  if not ns.sv then return end
+  if ref then ns.sv.mapRef = nil end -- (another account is the reference now)
+  if not moveBy then ns.sv.mapX, ns.sv.mapY = x, y end
+  if not scaleBy then ns.sv.mapScale = sc end
+  shared = "taken from another account"
+  if Map() and Map():IsShown() then Apply() end
+end
+
 -- The drag: by the pointer's distance since the press (screen units)
 local mover = CreateFrame("Frame")
 mover:Hide()
@@ -128,6 +162,7 @@ local function Stop()
   if Windowed() then
     Save()
     if Sizes() and ns.sv and Plain(m:GetScale()) then ns.sv.mapScale = m:GetScale() end
+    if ns.sv and ns.sv.mapRef then Share("the reference changed") end
   end
 end
 mover:SetScript("OnUpdate", function()
@@ -165,6 +200,7 @@ local function Reset()
   if Sizes() then m:SetScale(1) end
   -- (the game places it again: its own size toggled back the way it is)
   if m.SynchronizeDisplayState then m:SynchronizeDisplayState() end
+  if ns.sv.mapRef then Share("the reference put back") end
 end
 ns.MapMoveReset = Reset
 
@@ -202,6 +238,38 @@ local function Setup()
     GameTooltip:Show()
   end)
   grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- The book (the portrait, top left): double click, given to the other accounts; right click, the reference's box
+  local portrait = border.PortraitContainer or (border.GetPortrait and border:GetPortrait())
+  if ns.Sync and portrait then
+    book = CreateFrame("Button", "ClaraWorldMapBook", border)
+    book:SetAllPoints(portrait)
+    book:SetFrameLevel((border.PortraitContainer and border.PortraitContainer:GetFrameLevel() or border:GetFrameLevel()) + 5)
+    book:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    book:SetScript("OnDoubleClick", function(_, button)
+      if button ~= "LeftButton" then return end
+      if Share("a double click on the book") and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(L.MAP_SHARED, 1, 0.82, 0) end
+    end)
+    book:SetScript("OnClick", function(self, button)
+      if button ~= "RightButton" or not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+      MenuUtil.CreateContextMenu(self, function(_, root)
+        root:CreateTitle(L.MAP_MENU_TITLE)
+        root:CreateCheckbox(L.MAP_REF, function() return ns.sv and ns.sv.mapRef == true end, function()
+          if not ns.sv then return end
+          ns.sv.mapRef = not ns.sv.mapRef or nil
+          if ns.sv.mapRef then Share("ticked as the reference") end
+        end)
+        root:CreateButton(L.MAP_SHARE_NOW, function()
+          if Share("asked from the menu") and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(L.MAP_SHARED, 1, 0.82, 0) end
+        end)
+      end)
+    end)
+    book:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(L.MAP_BOOK_TIP, 1, 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    book:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
   Apply()
 end
 
@@ -227,7 +295,8 @@ end)
 
 function ns:MapMoveReport()
   local sv = self.sv or {}
-  return ("world map: box %s, moved by %s, sized by %s, place %s, scale %s"):format(tostring(self:MapMove()),
-    moveBy or "Clara", scaleBy or "Clara", sv.mapX and ("%d,%d"):format(sv.mapX, sv.mapY) or "the game's",
-    sv.mapScale and ("%.0f%%"):format(sv.mapScale * 100) or "100%")
+  return ("world map: box %s, moved by %s, sized by %s, place %s, scale %s; the reference for all accounts %s, sharing: %s"):format(
+    tostring(self:MapMove()), moveBy or "Clara", scaleBy or "Clara", sv.mapX and ("%d,%d"):format(sv.mapX, sv.mapY) or "the game's",
+    sv.mapScale and ("%.0f%%"):format(sv.mapScale * 100) or "100%", tostring(sv.mapRef == true),
+    ns.Sync and shared or "no sync (this edition)")
 end

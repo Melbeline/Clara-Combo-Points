@@ -3,8 +3,9 @@
 -- stock (each character's bags, bank and mailbox, the mails sent between them, the account bank, the
 -- recipes known), the gold tracker's characters (their gold, level and class; the accounts' names), the
 -- friends list's characters (AltFriends.lua: the ones added, renamed, removed) and the auction house prices
--- (Prices.lua: live, only those of the items the player's characters hold). The bar and the modules'
--- settings are not shared: each WoW account keeps its own.
+-- (Prices.lua: live, only those of the items the player's characters hold), and the world map's place and size when
+-- the player shares them (WorldMapMove.lua: kept here, in ClaraSyncDB, which the Windows script already carries). The
+-- bar and the modules' other settings are not shared: each WoW account keeps its own.
 -- Every entry carries when it last changed; the newer wins (an entry removed keeps that time: removed
 -- then). Two ways, together:
 --   live, between characters online at the same time: a hidden chat channel only the player's characters join
@@ -67,7 +68,14 @@ local function Clean(db)
   for key, at in pairs(type(f.gone) == "table" and f.gone or {}) do
     if type(key) == "string" and type(at) == "number" then friends.gone[key] = at end
   end
-  return { key = type(db.key) == "string" and #db.key >= 8 and db.key or nil, trusted = Set(db.trusted),
+  -- (the world map's place and size shared between the player's accounts: { map = { x, y, s, t, ref } })
+  local layout = {}
+  local lm = type(db.layout) == "table" and db.layout.map
+  if type(lm) == "table" and type(lm.t) == "number" and (lm.x == nil or type(lm.x) == "number")
+    and (lm.y == nil or type(lm.y) == "number") and (lm.s == nil or type(lm.s) == "number") then
+    layout.map = { x = lm.x, y = lm.y, s = lm.s, t = lm.t, ref = lm.ref == true or nil }
+  end
+  return { layout = layout, key = type(db.key) == "string" and #db.key >= 8 and db.key or nil, trusted = Set(db.trusted),
     declined = Set(db.declined), off = db.off == true or nil, own = Set(db.own),
     mine = Set(db.mine), ownChars = Set(db.ownChars), gen = type(db.gen) == "number" and db.gen or 0, friends = friends }
 end
@@ -124,7 +132,7 @@ S.Canon = Canon
 -- another's from its file)
 ---------------------------------------------------------------------------
 local K = {}
-local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v", "f", "m", "x" } -- (categories before the characters in them)
+local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v", "f", "m", "x", "w" } -- (categories before the characters in them)
 
 local function Union(a, b)
   for k in pairs(a or {}) do b[k] = true end
@@ -429,8 +437,33 @@ if SPm and SPm.Put then
   }
 end
 
+-- The world map's place and size, shared by the player (WorldMapMove.lua): one entry, "map"; the newest wins
+K.w = { buckets = 1,
+  keys = function(d, out) if d.layout and d.layout.map then out.map = true end end,
+  stamp = function(d, key) local r = d.layout and d.layout.map return r and tonumber(r.t) or 0 end,
+  get = function(d, key)
+    local r = d.layout and d.layout.map
+    return type(r) == "table" and { x = r.x, y = r.y, s = r.s, ref = r.ref } or nil
+  end,
+  put = function(key, rec, at)
+    if key ~= "map" or type(rec) ~= "table" or not sdb then return end
+    local x, y, sc = tonumber(rec.x), tonumber(rec.y), tonumber(rec.s)
+    sdb.layout = sdb.layout or {}
+    sdb.layout.map = { x = x, y = y, s = sc, t = at, ref = rec.ref == true or nil }
+    if ns.MapLayoutCame then ns.MapLayoutCame(x, y, sc, rec.ref == true) end
+  end,
+}
+-- (WorldMapMove.lua: the place and size given to the player's other accounts, now and through the files)
+function S.ShareMapLayout(x, y, sc, ref)
+  if not sdb then return false end
+  sdb.layout = sdb.layout or {}
+  sdb.layout.map = { x = x, y = y, s = sc, t = time(), ref = ref and true or nil }
+  if S.Touched then S.Touched("w", "map") end -- (Touched: below)
+  return true
+end
+
 local function Dbs() return { mail = M and M.db, craft = C and C.db, money = Gd and Gd.db, prices = Pr and Pr.db, friends = Friends(),
-  chat = SCm and SCm.db, profs = SPm and SPm.db } end
+  chat = SCm and SCm.db, profs = SPm and SPm.db, layout = sdb and sdb.layout } end
 
 local function Keys(kind, d)
   local out = {}
@@ -1158,6 +1191,7 @@ local function TakeIncoming()
         friends = FriendsFrom(Clean(src.ClaraSyncDB).friends),
         chat = SCm and SCm.Clean(src.ClaraSavedChatDB),
         profs = SPm and SPm.Clean(src.ClaraSavedProfsDB),
+        layout = Clean(src.ClaraSyncDB).layout,
       } }
     end
   end
