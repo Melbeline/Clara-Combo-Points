@@ -46,6 +46,16 @@ end
 local resting, rested = Button(7), Button(8)
 ns.AuraNoCount(resting); ns.AuraNoCount(rested)
 check(resting.Duration.shown == false and rested.Duration.shown == true, "Resting's count hidden; Well-Rested's hours kept")
+out("== an aura instance number come back for another aura: that aura's count kept (read again each time)")
+local auras = { [7] = { spellId = 1331671 } }
+C_UnitAuras.GetAuraDataByAuraInstanceID = function(_, id) return auras[id] end
+local b = Button(7)
+ns.AuraNoCount(b)
+check(b.Duration.shown == false, "Resting under number 7: hidden")
+auras[7] = { spellId = 16864 } -- (Omen of Clarity, the same number later)
+b.Duration.shown = true -- (the game shows its count again, as it does each tick)
+ns.AuraNoCount(b)
+check(b.Duration.shown == true, "another aura under the same number: its count left shown")
 
 out("")
 out(fails .. " failure(s)")
