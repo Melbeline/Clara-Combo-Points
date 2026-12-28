@@ -239,11 +239,12 @@ local function Setup()
   end)
   grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
   -- The book (the portrait, top left): double click, given to the other accounts; right click, the reference's box
-  local portrait = border.PortraitContainer or (border.GetPortrait and border:GetPortrait())
+  -- (the book's image, 62 x 62: its container is 1 x 1, PortraitFrameBaseTemplate; above the title bar's frames, 510)
+  local portrait = (border.GetPortrait and border:GetPortrait()) or (border.PortraitContainer and border.PortraitContainer.portrait)
   if ns.Sync and portrait then
     book = CreateFrame("Button", "ClaraWorldMapBook", border)
     book:SetAllPoints(portrait)
-    book:SetFrameLevel((border.PortraitContainer and border.PortraitContainer:GetFrameLevel() or border:GetFrameLevel()) + 5)
+    book:SetFrameLevel(border:GetFrameLevel() + 530)
     book:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     book:SetScript("OnDoubleClick", function(_, button)
       if button ~= "LeftButton" then return end
@@ -298,5 +299,6 @@ function ns:MapMoveReport()
   return ("world map: box %s, moved by %s, sized by %s, place %s, scale %s; the reference for all accounts %s, sharing: %s"):format(
     tostring(self:MapMove()), moveBy or "Clara", scaleBy or "Clara", sv.mapX and ("%d,%d"):format(sv.mapX, sv.mapY) or "the game's",
     sv.mapScale and ("%.0f%%"):format(sv.mapScale * 100) or "100%", tostring(sv.mapRef == true),
-    ns.Sync and shared or "no sync (this edition)")
+    ns.Sync and (shared .. (book and (", the book's button %dx%d at level %d"):format(book:GetWidth() + .5, book:GetHeight() + .5,
+      book:GetFrameLevel()) or ", the book's button not made")) or "no sync (this edition)")
 end
