@@ -40,6 +40,10 @@ local function Latest(recipients)
   return t
 end
 
+-- a note on a name (the player's own words, shown over the name): at most this many letters
+local NOTE_MAX = 120
+M.NOTE_MAX = NOTE_MAX
+
 -- the saved data checked: what is not as it should be is dropped
 local function Clean(db)
   db = type(db) == "table" and db or {}
@@ -64,7 +68,9 @@ local function Clean(db)
         if type(r.cats) == "table" then
           for id, on in pairs(r.cats) do if known[id] and on == true then cats[id] = true end end
         end
-        recipients[key] = { name = r.name, last = type(r.last) == "number" and r.last or 0, cats = cats }
+        local note = type(r.note) == "string" and r.note:gsub("^%s+", ""):gsub("%s+$", ""):sub(1, NOTE_MAX) or ""
+        recipients[key] = { name = r.name, last = type(r.last) == "number" and r.last or 0, cats = cats,
+          note = note ~= "" and note or nil }
       end
     end
   end
@@ -119,6 +125,8 @@ local function Clean(db)
   return { categories = categories, recipients = recipients, items = items, own = own, sort = sort, nextId = nextId,
     open = db.open == true or nil, guids = guids, order = order, orderAt = orderAt, fixed = db.fixed == true or nil }
 end
+
+M.Clean = Clean -- (for its test)
 
 function M.Init()
   ClaraMailDB = Clean(ClaraMailDB)
@@ -256,6 +264,21 @@ end
 function M.ClearCategories(name)
   local r = M.Recipient(name)
   if r then wipe(r.cats) end
+end
+
+-- The player's note on a name (nil: none); set: written, "" or nil: taken away
+function M.Note(name)
+  local r = M.Recipient(name)
+  return r and r.note or nil
+end
+function M.SetNote(name, text)
+  local r = M.Recipient(name)
+  if not r then return false end
+  text = type(text) == "string" and text:gsub("[\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, NOTE_MAX) or ""
+  if text == "" then text = nil end
+  if r.note == text then return true end
+  r.note = text
+  return true
 end
 
 function M.Remove(name)
