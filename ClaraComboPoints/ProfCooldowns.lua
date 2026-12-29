@@ -48,11 +48,32 @@ local function Hidden(key)
   return type(h) == "table" and h[key] == true
 end
 P.Hidden = Hidden
+-- The settings (the timers, the cooldowns unticked) are the account's, as all of Clara's. On the owner's own accounts
+-- (ICKSTU, WANJ, their WoW1: ns.OwnersAccount), they are shared with the others too, through the sync (Sync.lua, kind
+-- "k": live and through the files): a timer made or changed on one, every character of the others has it. Anyone
+-- else's: the account's only.
+local function Owner() return ns.OwnersAccount and ns.OwnersAccount() == true end
+local function Share()
+  local S = ns.Sync
+  if not (Owner() and S and S.ShareProfCd and ns.sv) then return false end
+  local timers = type(ns.sv.profCdTimers) == "table" and ns.sv.profCdTimers or nil
+  return S.ShareProfCd(timers, ns.sv.profCooldownsHidden)
+end
+P.Share = Share -- (for the tests)
+-- (another of the owner's accounts' settings, newer: taken)
+function ns.ProfCdSettingsCame(timers, hidden)
+  if not (ns.sv and Owner()) then return end
+  ns.sv.profCdTimers = type(timers) == "table" and timers or nil
+  ns.sv.profCooldownsHidden = type(hidden) == "table" and next(hidden) and hidden or nil
+  if ns.ProfCdPageRefresh then pcall(ns.ProfCdPageRefresh) end
+end
+
 function P.SetShown(key, on)
   if not (ns.sv and type(key) == "string") then return end
   local h = type(ns.sv.profCooldownsHidden) == "table" and ns.sv.profCooldownsHidden or {}
   h[key] = (not on) and true or nil
   ns.sv.profCooldownsHidden = next(h) and h or nil
+  Share()
 end
 -- Of a character's cooldowns, the ones shown (nil: none)
 local function Shown(t)
@@ -419,6 +440,7 @@ function P.SetTimers(list)
     end
   end
   ns.sv.profCdTimers = out
+  Share()
 end
 function P.DefaultTimers()
   local out = {}
@@ -434,14 +456,21 @@ local function AtColor(left)
 end
 P.AtColor = AtColor
 
--- (each line: the time left, then when it is ready again, its color by the time left)
+-- (each line: the cooldown, the time left, then when it is ready again; the whole line in its color: by the time left,
+-- the timers' (over every timer, grey), green when ready)
+local function RGB(hex)
+  local h = hex:sub(-6)
+  return tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255
+end
 local function Rows(tip, t, indent)
   for _, line in ipairs(P.Lines(t)) do
     local ready = line[2] <= 0
     local right = Format(line[2])
     local at = not ready and ReadyAt(time() + line[2])
-    if at then right = right .. "  |c" .. AtColor(line[2]) .. at .. "|r" end
-    tip:AddDoubleLine((indent or "") .. line[1], right, 1, 1, 1, ready and 0.25 or 1, ready and 1 or 1, ready and 0.25 or 1)
+    if at then right = right .. "  " .. at end
+    local r, g, b = 0.25, 1, 0.25
+    if not ready then r, g, b = RGB(AtColor(line[2])) end
+    tip:AddDoubleLine((indent or "") .. line[1], right, r, g, b, r, g, b)
   end
 end
 
