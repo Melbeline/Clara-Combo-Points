@@ -32,9 +32,11 @@ function ns:SetFollowClick(on)
   if not self.sv then return end
   if on then self.sv.followClick = nil else self.sv.followClick = false end
 end
-function ns:TargetMacroSay() return (self.sv and self.sv.targetMacroSay == true) or false end
+function ns:TargetMacroSay() return not (self.sv and self.sv.targetMacroSay == false) end -- (on by default)
 function ns:SetTargetMacroSay(on)
-  if self.sv then self.sv.targetMacroSay = on and true or nil end
+  if self.sv then
+    if on then self.sv.targetMacroSay = nil else self.sv.targetMacroSay = false end
+  end
 end
 
 local function Say(text)
@@ -662,7 +664,7 @@ events:SetScript("OnEvent", function(_, event, a, b)
       if macro.pending then
         local name = macro.pending
         macro.pending = nil
-        Apply(macro, name)
+        Apply(macro, name, true) -- (said once written: the line said in the fight was only a promise)
       end
     end
   end
