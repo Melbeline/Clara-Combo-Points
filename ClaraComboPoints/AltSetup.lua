@@ -1,10 +1,9 @@
--- Clara Combo Points - the game's own settings handed down to alts. A profile holds what a
--- character keeps for itself (its alts start without it): the action bars shown (2 to 8), every
--- game setting stored for that character only (the Options window's and the others), the Edit
--- Mode layout in use, its key bindings, the per-character settings of Clara's modules, and the
--- profile each addon using AceDB (most addons) has for this character. Settings stored for the
--- whole account (or the computer) are already every character's: not kept, so a later change of
--- them is never undone. (Other addons' own per-character files cannot be read by another addon.)
+-- Clara Combo Points - the game's own settings handed down to alts. A profile holds all of a character's interface:
+-- the action bars shown (2 to 8), every game setting the game keeps on its servers (the character's own and the
+-- account's: the Options window's and the others, so a profile taken to another WoW account brings them all), the Edit
+-- Mode layout in use, its key bindings, the per-character settings of Clara's modules, and the profile each addon
+-- using AceDB (most addons) has for this character. (Settings kept on the computer only are the same for every
+-- account there already; other addons' own files cannot be read by another addon.)
 -- The profile picked as the alts' one goes, once, to each new character (level 5 or lower) at its
 -- first login with the addon, out of combat; the interface then reloads at once (the game's action bars need it). A profile
 -- can also be put on the current character by hand (the options window's header), and passed to
@@ -29,7 +28,8 @@ local SETTINGS_MAX = 32768 -- an addon's settings kept when their text stays und
 local CHAR_TABLES = { "ClaraClassicUICharDB", "ClaraLFGForeverCharDB", "WT_IgnoredSpells", "WT_HideWeaponSkillSwitcher",
   "WT_PriceFaction" }
 -- game settings stored for a character that are its state rather than a setting: not handed down
-local NOT_SETTINGS = { "^last", "^cameraSaved", "Tracked", "^lastTransmog" }
+local NOT_SETTINGS = { "^last", "^cameraSaved", "Tracked", "^lastTransmog", "[Tt]utorial", "^closedInfoFrames",
+  "[Ss]een", "^lastCharacter", "^realmName", "^portal", "^accountName", "^gameTip" }
 
 ---------------------------------------------------------------------------
 -- Saved data
@@ -163,9 +163,22 @@ function ns:InitAlts(sv)
   if type(after) ~= "table" or type(after.name) ~= "string" or type(after.who) ~= "string" or type(after.when) ~= "number" then
     after = nil
   else
-    after = { name = after.name, who = after.who, when = after.when }
+    after = { name = after.name, who = after.who, when = after.when, keep = after.keep == true or nil }
   end
-  sv.alts = { profiles = profiles, done = done, default = default, after = after }
+  -- the profile shown in the header's list (the one its menu acts on), apart from the alts' one
+  local picked = type(alts.picked) == "string" and profiles[alts.picked] and alts.picked or nil
+  -- the key bindings put on last, looked at again at the next login (lost on the way: put back once)
+  local keys = alts.keys
+  if type(keys) ~= "table" or type(keys.who) ~= "string" or type(keys.list) ~= "table" then
+    keys = nil
+  else
+    local list = {}
+    for key, command in pairs(keys.list) do
+      if type(key) == "string" and type(command) == "string" then list[key] = command end
+    end
+    keys = { who = keys.who, list = list, tries = type(keys.tries) == "number" and keys.tries or 0 }
+  end
+  sv.alts = { profiles = profiles, done = done, default = default, after = after, picked = picked, keys = keys }
 end
 
 local function Store()
@@ -277,11 +290,12 @@ local function ReadChars()
   return out
 end
 
--- A console variable this character keeps for itself, that an addon may set: its value.
+-- A console variable the game keeps on its servers (this character's or the account's), that an addon may set: its
+-- value. (Kept on the computer only: the same for every account there already, not handed down.)
 local function OwnValue(name)
   if not (C_CVar and C_CVar.GetCVarInfo) then return nil end
-  local value, _, _, perCharacter, locked, secure, readOnly = C_CVar.GetCVarInfo(name)
-  if value == nil or not perCharacter or locked or secure or readOnly then return nil end
+  local value, _, account, perCharacter, locked, secure, readOnly = C_CVar.GetCVarInfo(name)
+  if value == nil or not (perCharacter or account) or locked or secure or readOnly then return nil end
   return value
 end
 
@@ -340,6 +354,21 @@ function ns:SetAltDefault(name)
   if self.RefreshOptions then self:RefreshOptions() end
 end
 
+-- The profile shown in the header's list: the one picked there, else the alts' one, else the first.
+function ns:AltPicked()
+  local store = Store()
+  if not store then return nil end
+  if store.picked and store.profiles[store.picked] then return store.picked end
+  if store.default and store.profiles[store.default] then return store.default end
+  return self:AltProfileNames()[1]
+end
+function ns:SetAltPicked(name)
+  local store = Store()
+  if not store then return end
+  store.picked = name ~= nil and store.profiles[name] and name or nil
+  if self.RefreshOptions then self:RefreshOptions() end
+end
+
 function ns:AltProfile(name)
   local store = Store()
   return store and name and store.profiles[name]
@@ -360,7 +389,8 @@ end
 
 -- The current character's settings into a profile (made if new), which becomes the alts' one.
 -- Returns the profile.
-function ns:SaveAltProfile(name)
+-- keep: the alts' profile left as it is (a profile saved from the list's menu); else this one becomes the alts' one.
+function ns:SaveAltProfile(name, keep)
   local store = Store()
   name = self:AltProfileName(name)
   if not (store and name) then return nil end
@@ -372,7 +402,8 @@ function ns:SaveAltProfile(name)
   local profile = { cvars = cvars, bars = ReadBars(), layout = ReadLayout(), bindings = ReadBindings(),
     chars = ReadChars(), ace = ReadAce(), from = ns.Id.AceKey(), when = time and time() or nil }
   store.profiles[name] = profile
-  store.default = name
+  if not keep then store.default = name end
+  store.picked = name
   local me = Me()
   if me then store.done[me] = true end -- (its own settings already)
   if self.RefreshOptions then self:RefreshOptions() end
@@ -380,8 +411,8 @@ function ns:SaveAltProfile(name)
 end
 
 -- Saved, and said once in the chat with what it holds.
-function ns:SaveAltProfileSay(name)
-  local profile = self:SaveAltProfile(name)
+function ns:SaveAltProfileSay(name, keep)
+  local profile = self:SaveAltProfile(name, keep)
   if not profile then return nil end
   local lines = self:AltSummary(name) or {}
   self.Print(L.ALTS_SAVED:format(name) .. " " .. table.concat(lines, " · ", 1, min(2, #lines)))
@@ -390,10 +421,10 @@ end
 
 -- Saved once the interface is reloaded (changes waiting for a reload take effect first, and are written).
 local AFTER_WINDOW = 900 -- (seconds: a save asked for longer ago than this is dropped)
-function ns:SaveAltProfileAfterReload(name)
+function ns:SaveAltProfileAfterReload(name, keep)
   local store, me = Store(), Me()
   if not (store and me) then return false end
-  store.after = { name = name, who = me, when = time and time() or 0 }
+  store.after = { name = name, who = me, when = time and time() or 0, keep = keep and true or nil }
   if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
   return true
 end
@@ -403,6 +434,7 @@ function ns:DeleteAltProfile(name)
   if not (store and name and store.profiles[name]) then return end
   store.profiles[name] = nil
   if store.default == name then store.default = nil end
+  if store.picked == name then store.picked = nil end
   if self.RefreshOptions then self:RefreshOptions() end
 end
 
@@ -413,8 +445,8 @@ function ns:ExportAltProfile(name)
   return EXPORT_PREFIX .. self.Encode64(self.Serialize({ v = 1, name = name, data = p }))
 end
 
--- Reads an exported line into a new profile (its own name, or a numbered one if taken), which
--- becomes the alts' one. Returns true and the name, or false and why.
+-- Reads an exported line into a new profile (its own name, or a numbered one if taken), shown in the header's list
+-- (the alts' one too when there was none yet). Returns true and the name, or false and why.
 function ns:ImportAltProfile(text)
   local store = Store()
   if not store or type(text) ~= "string" then return false, L.ALTS_IMPORT_BAD end
@@ -433,7 +465,8 @@ function ns:ImportAltProfile(text)
   end
   if store.profiles[name] then return false, L.ALTS_IMPORT_BAD end
   store.profiles[name] = data
-  store.default = name
+  if not (store.default and store.profiles[store.default]) then store.default = name end
+  store.picked = name
   if self.RefreshOptions then self:RefreshOptions() end
   return true, name
 end
@@ -499,8 +532,50 @@ local function ApplyBindings(b)
     end
   end
   for key, command in pairs(want) do SetBinding(key, command) end
-  if SaveBindings then SaveBindings(CHARACTER_BINDINGS or 2) end
-  return true
+  local character = Enum and Enum.BindingSet and Enum.BindingSet.Character or 2
+  if SaveBindings then SaveBindings(character) end
+  return true, want
+end
+
+-- How many of the keys are bound as the profile has them now
+local function KeysKept(want)
+  local n, kept = 0, 0
+  for key, command in pairs(want) do
+    n = n + 1
+    if GetBindingAction and GetBindingAction(key) == command then kept = kept + 1 end
+  end
+  return kept, n
+end
+local keysWhat = "nothing yet"
+function ns:AltKeysReport() return "alt profile key bindings: " .. keysWhat end
+
+-- At the login after a profile was put on: its keys looked at again; lost on the way (the reload): put back, twice at
+-- most, out of combat.
+function ns:AltKeysCheck()
+  local store, me = Store(), Me()
+  local keys = store and store.keys
+  if not (keys and me and keys.who == me) then return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  local kept, n = KeysKept(keys.list)
+  if n == 0 or kept >= n then
+    keysWhat = ("after the reload: all %d kept"):format(n)
+    store.keys = nil
+    return
+  end
+  if keys.tries >= 2 then
+    keysWhat = ("after the reload: %d of %d kept, put back twice already"):format(kept, n)
+    store.keys = nil
+    return
+  end
+  keys.tries = keys.tries + 1
+  ApplyBindings({ list = (function()
+    local list = {}
+    for key, command in pairs(keys.list) do list[#list + 1] = { command, key } end
+    return list
+  end)() })
+  local again = KeysKept(keys.list)
+  keysWhat = ("after the reload: %d of %d kept, put back (now %d)"):format(kept, n, again)
+  if ns.Print then ns.Print(L.ALTS_KEYS_BACK:format(n - kept)) end
 end
 
 -- Clara's modules' per-character settings (in use after the reload offered)
@@ -595,7 +670,14 @@ local function Finish(name, asked)
   ApplyOptions(p.cvars)
   ApplyBars(p.bars)
   local layoutDone = ApplyLayout(p.layout)
-  ApplyBindings(p.bindings)
+  local keysOk, want = ApplyBindings(p.bindings)
+  if keysOk and want and next(want) then
+    local kept, n = KeysKept(want)
+    keysWhat = ("put on: %d of %d keys bound, set %s"):format(kept, n,
+      tostring(GetCurrentBindingSet and GetCurrentBindingSet()))
+    local store0, me0 = Store(), Me()
+    if store0 and me0 then store0.keys = { who = me0, list = want, tries = 0 } end
+  end
   ApplyChars(p.chars)
   ApplyAce(p.ace)
   local store, me = Store(), Me()
@@ -663,12 +745,16 @@ end
 -- A new character's first login: the alts' profile, once. And a save asked for before the reload.
 function ns:AltsAtLogin()
   local store, me = Store(), Me()
+  if store and store.keys then -- (the keys of a profile put on before the reload: still there?)
+    local function Check() ns:AltKeysCheck() end
+    if C_Timer and C_Timer.After then C_Timer.After(3, Check) else Check() end
+  end
   local after = store and store.after
   if after then
     store.after = nil
     local fresh = time and (time() - after.when) <= AFTER_WINDOW
     if after.who == me and fresh then
-      local function Save() ns:SaveAltProfileSay(after.name) end
+      local function Save() ns:SaveAltProfileSay(after.name, after.keep) end
       if C_Timer and C_Timer.After then C_Timer.After(3, Save) else Save() end -- (Edit Mode and the game's settings in place)
     end
   end
