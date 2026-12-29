@@ -126,7 +126,7 @@ local function Note(macro, text)
   if macro == FOLLOW then followWhat = text else lastWhat = text end
 end
 
-local function Apply(macro, name)
+local function Apply(macro, name, loud)
   local line = macro.verb .. " " .. name
   if InCombatLockdown and InCombatLockdown() then
     macro.pending = name
@@ -147,7 +147,7 @@ local function Apply(macro, name)
   end
   if Kept(macro, name) then
     Note(macro, "written: " .. name)
-    if ns:TargetMacroSay() then Say(L.TM_WRITTEN:format(macro.name, line)) end
+    if loud or ns:TargetMacroSay() then Say(L.TM_WRITTEN:format(macro.name, line)) end
     return
   end
   -- (not there at once: looked at again a moment later, the game's answer may come late)
@@ -155,7 +155,7 @@ local function Apply(macro, name)
   local function Again()
     if Kept(macro, name) then
       Note(macro, "written (late): " .. name)
-      if ns:TargetMacroSay() then Say(L.TM_WRITTEN:format(macro.name, line)) end
+      if loud or ns:TargetMacroSay() then Say(L.TM_WRITTEN:format(macro.name, line)) end
     else
       local body = Current(macro)
       Note(macro, "not kept by the game: " .. name .. (blocked and (", blocked: " .. blocked) or "")
@@ -681,4 +681,17 @@ function ns:TargetMacroReport()
     tostring(self:TargetMacro()), tostring(self:FollowClick()), #Spots("name"), #Spots("portrait"), hooks,
     tostring(Where()), seen.button or 0, seen.event or 0, lastWhat, followWhat, blocked or "no",
     Text(body, index), Text(fbody, findex), RaidReport(), WorldReport())
+end
+
+-- /cl tar Name: the name in the ClaraTarget macro's "/tar" line, without the macro window (/cl tar alone: the
+-- target's whole name). Typed by the player: what was written always said.
+function ns:TargetMacroCommand(name)
+  name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+  if name == "" then
+    name = TargetName(TARGET)
+    if not name then Say(L.TM_CMD_EMPTY) return end
+  end
+  if #name > 60 then name = name:sub(1, 60) end
+  Note(TARGET, "typed: " .. name)
+  Apply(TARGET, name, true)
 end
