@@ -1,6 +1,5 @@
 -- The pet's experience bar once the player's is gone (PetXPBar.lua): at the level cap with a pet that still earns
--- experience, the game's own pet bar (PetExpStatusBarTemplate: the player's bar's template) in the player's bar's
--- place, its old frame hidden, its text the pet's; the bottom slot when free, else the one above, else above them;
+-- experience, Clara's own bar, the player's experience bar's pictures, in its place, its text the pet's; the bottom slot when free, else the one above, else above them;
 -- hidden while the player's own bar shows, without a pet earning experience, the box off.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
@@ -18,22 +17,6 @@ main.shownBarIndex, second.shownBarIndex = 4, -1
 main.bars, second.bars = {}, {} -- (their bars: DynamicCam reads them)
 StatusTrackingBarManager = CreateFrame("Frame", "StatusTrackingBarManager", UIParent)
 function StatusTrackingBarManager:UpdateBarsShown() end
--- the game's pet bar template (Camelot/PetExpBar.xml): the status bar, its text, its old frame
-local made = 0
-local plainCreate = CreateFrame
-CreateFrame = function(kind, name, parent, template, ...)
-  local f = plainCreate(kind, name, parent, template ~= "PetExpStatusBarTemplate" and template or nil, ...)
-  if template == "PetExpStatusBarTemplate" then
-    made = made + 1
-    f.StatusBar = plainCreate("StatusBar", nil, f)
-    f.overlay = plainCreate("Frame", nil, f)
-    function f:SetBarText(t) self.text = t end
-    function f:Update() self:UpdateCurrentText() end
-    function f:UpdateCurrentText() self.text = "XP: ?" end
-    f:Hide()
-  end
-  return f
-end
 -- the player at 60 or not; the pet's experience
 local canShow, petCur, petMax = true, 20, 52450
 GameRulesUtil = { CanShowExperienceBar = function() return canShow end }
@@ -55,8 +38,11 @@ canShow = false; main.shownBarIndex = -1
 ns.PetXPBarUpdate()
 local b = Bar()
 check(b and b:IsShown(), "shown")
-check(b and not b.overlay:IsShown(), "its old character-window frame hidden (the player's bar's look)")
-check(b and b.text == "Pet XP: 20/52450 (0%)", "the pet's text only: " .. tostring(b and b.text))
+check(b and b.Background:GetAtlas() == "UI-HUD-ExperienceBar-Background" and b.StatusBar:GetStatusBarTexture():GetAtlas() == "UI-HUD-ExperienceBar-Fill-Experience",
+  "the player's experience bar's own pictures")
+check(b and b.Text:GetText() == "Pet XP: 20/52450 (0%)", "the pet's text only: " .. tostring(b and b.Text:GetText()))
+local lo, hi = b.StatusBar:GetMinMaxValues()
+check(hi == 52450 and b.StatusBar:GetValue() == 20, "filled with the pet's experience")
 local p, rel = b:GetPoint(1)
 check(rel == main and math.abs(b:GetWidth() - (main:GetWidth() - 3)) < 0.5, "the bottom slot, its size (" .. tostring(b:GetWidth()) .. " for " .. tostring(main:GetWidth()) .. ")")
 out("== the bottom slot taken (a reputation, a skill): the one above")
@@ -81,7 +67,6 @@ check(b:IsShown(), "on again")
 canShow = true
 ns.PetXPBarUpdate()
 check(not b:IsShown(), "the player's own bar shown: hidden")
-check(made == 1, "one bar made")
 check(ns:PetXPBarReport():find("pet experience bar:", 1, true) ~= nil, "its line in /cl souris")
 check(#(M.blocked or {}) == 0, "nothing blocked")
 out("")
