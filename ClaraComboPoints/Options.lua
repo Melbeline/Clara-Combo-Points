@@ -3366,16 +3366,17 @@ local function Later(fn)
   if C_Timer and C_Timer.After then C_Timer.After(0, fn) else fn() end -- (once the dialog asking is gone)
 end
 
--- This character's settings into a profile; what it holds, once, in the chat.
-local function AltsSave(name) ns:SaveAltProfileSay(name) end
+-- This character's settings into a profile; what it holds, once, in the chat. keep: the alts' profile left as it is
+-- (saved from the list's menu).
+local function AltsSave(name, keep) ns:SaveAltProfileSay(name, keep) end
 
 -- Changes still waiting for a reload: asked first whether to reload (then saved once reloaded), or not now
 -- (nothing saved). Nothing waiting: go on (proceed).
-local function AltsReloadFirst(name, proceed)
+local function AltsReloadFirst(name, proceed, keep)
   local waiting = ns:ReloadPending()
   if #waiting == 0 then return proceed() end
   ns:Ask(L.ALTS_RELOAD_ASK:format(table.concat(waiting, ", "), name), false,
-    { L.ALTS_RELOAD_SAVE, function() ns:SaveAltProfileAfterReload(name) end }, { L.ALTS_NOT_NOW })
+    { L.ALTS_RELOAD_SAVE, function() ns:SaveAltProfileAfterReload(name, keep) end }, { L.ALTS_NOT_NOW })
 end
 
 -- The header's button: into the profile shown on its right (none yet: a first one).
@@ -3393,11 +3394,17 @@ local function AltsPicker(p, textBox)
       if not name then return end
       Later(function()
         AltsReloadFirst(name, function()
-          if not ns:AltProfile(name) then return AltsSave(name) end
-          ns:Ask(L.PROFILE_OVERWRITE_ASK:format(name), false, { L.PROFILE_OVERWRITE, function() AltsSave(name) end }, { L.CANCEL })
-        end)
+          if not ns:AltProfile(name) then return AltsSave(name, true) end
+          ns:Ask(L.PROFILE_OVERWRITE_ASK:format(name), false, { L.PROFILE_OVERWRITE, function() AltsSave(name, true) end }, { L.CANCEL })
+        end, true)
       end)
     end)
+  end
+  -- this character into the profile picked (what it held replaced, after a question)
+  local function SaveInto(name)
+    AltsReloadFirst(name, function()
+      ns:Ask(L.PROFILE_OVERWRITE_ASK:format(name), false, { L.PROFILE_OVERWRITE, function() AltsSave(name, true) end }, { L.CANCEL })
+    end, true)
   end
   local function Apply(name)
     ns:Ask(L.ALTS_APPLY_ASK:format(name), false, { L.ALTS_APPLY, function() ns:ApplyAltProfile(name, true) end }, { L.CANCEL })
@@ -3440,7 +3447,7 @@ local function AltsPicker(p, textBox)
   b.text:SetJustifyH("LEFT")
   b.text:SetWordWrap(false)
   function b:Refresh()
-    local name = ns:AltDefault()
+    local name = ns:AltPicked()
     self.text:SetText(name or L.ALTS_NONE)
     if name then self.text:SetTextColor(1, 1, 1) else self.text:SetTextColor(.6, .6, .65) end
   end
@@ -3448,10 +3455,11 @@ local function AltsPicker(p, textBox)
     if not GameTooltip or MenuOpen(self) then return end
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:SetText(L.ALTS_PICK_TITLE)
-    local name = ns:AltDefault()
+    local name = ns:AltPicked()
     if name then
       GameTooltip:AddLine(name, 1, 1, 1)
       for _, line in ipairs(ns:AltSummary(name) or {}) do GameTooltip:AddLine(line, .8, .8, .8, true) end
+      if name == ns:AltDefault() then GameTooltip:AddLine(L.ALTS_IS_DEFAULT, 1, .82, 0, true) end
     else
       GameTooltip:AddLine(L.ALTS_PICK_NONE, .8, .8, .8, true)
     end
@@ -3462,17 +3470,18 @@ local function AltsPicker(p, textBox)
   b:SetScript("OnClick", function(self)
     ClickSound()
     if GameTooltip then GameTooltip:Hide() end
-    local names, now = ns:AltProfileNames(), ns:AltDefault()
-    if not (MenuUtil and MenuUtil.CreateContextMenu) then -- no menus in this client: the next profile, then none
+    local names, now, alts = ns:AltProfileNames(), ns:AltPicked(), ns:AltDefault()
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then -- no menus in this client: the next profile
       local n = 1
       for i, name in ipairs(names) do if name == now then n = i + 1 end end
-      ns:SetAltDefault(names[n])
+      ns:SetAltPicked(names[n] or names[1])
       return
     end
     ToggleMenu(self, function(_, root)
       if root.CreateTitle then root:CreateTitle(L.ALTS_PICK_TITLE) end
       for _, name in ipairs(names) do
-        local radio = root:CreateRadio(name, function() return ns:AltDefault() == name end, function() ns:SetAltDefault(name) end)
+        local label = name == alts and (name .. "  |cff888888(" .. L.ALTS_DEFAULT_TAG .. ")|r") or name
+        local radio = root:CreateRadio(label, function() return ns:AltPicked() == name end, function() ns:SetAltPicked(name) end)
         -- a cross at the row's right: delete that profile (after its confirmation)
         if radio and radio.AddInitializer then
           radio:AddInitializer(function(row)
@@ -3504,19 +3513,15 @@ local function AltsPicker(p, textBox)
           end
         end
       end
-      root:CreateRadio(L.ALTS_NONE, function() return ns:AltDefault() == nil end, function() ns:SetAltDefault(nil) end)
-      if root.CreateDivider then root:CreateDivider() end
-      root:CreateButton(L.ALTS_NEW, New)
+      -- the profile picked: apply it, save this character in it, export it; a new one; an import
+      if root.CreateDivider and #names > 0 then root:CreateDivider() end
       if now then
         root:CreateButton(L.ALTS_APPLY_NOW:format(now), function() Apply(now) end)
-        root:CreateButton(L.ALTS_EXPORT:format(now), function() Export(now) end)
+        root:CreateButton(L.ALTS_SAVE_INTO:format(now), function() SaveInto(now) end)
       end
-      if #names > 0 then -- any profile, the one picked or another: its list
-        local export = root:CreateButton(L.ALTS_EXPORT_ONE)
-        for _, name in ipairs(names) do export:CreateButton(name, function() Export(name) end) end
-      end
+      root:CreateButton(L.ALTS_NEW, New)
+      if now then root:CreateButton(L.ALTS_EXPORT:format(now), function() Export(now) end) end
       root:CreateButton(L.ALTS_IMPORT, Import)
-      if now then root:CreateButton(L.ALTS_DELETE:format(now), function() Delete(now) end) end
     end)
   end)
   return b
