@@ -39,7 +39,7 @@ local function Tip()
   function t:IsShown() return true end
   function t:ClearLines() self.lines = {} end
   function t:AddLine(l) self.lines[#self.lines + 1] = { l = l } end
-  function t:AddDoubleLine(l, r) self.lines[#self.lines + 1] = { l = l, r = r } end
+  function t:AddDoubleLine(l, r, lr, lg, lb, rr, rg, rb) self.lines[#self.lines + 1] = { l = l, r = r, lc = { lr, lg, lb }, rc = { rr, rg, rb } } end
   function t:Show() end
   return t
 end
@@ -82,7 +82,14 @@ local line
 for _, l in ipairs(tip.lines) do if l.l == "Mooncloth" then line = l end end
 local want = P.ReadyAt(now + LEFT)
 check(line and line.r and line.r:find(P.Format(LEFT), 1, true) == 1, "the time left first: " .. tostring(line and line.r))
-check(line and want and line.r:find("|cff9d9d9d" .. want .. "|r", 1, true), "then when it is ready again, grey: " .. tostring(want))
+-- (the whole line in the color: the cooldown, the time left, the ready time)
+local function Is(c, hex)
+  if type(c) ~= "table" then return false end
+  local r, g, b = tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+  return math.abs(c[1] - r) < 0.01 and math.abs(c[2] - g) < 0.01 and math.abs(c[3] - b) < 0.01
+end
+check(line and want and line.r:find(want, 1, true) and not line.r:find("|c", 1, true) and Is(line.rc, "9d9d9d") and Is(line.lc, "9d9d9d"),
+  "then when it is ready again; the whole line grey (over every timer): " .. tostring(want))
 -- the colors by the timers (Clara's page): at first 12 hours orange, 6 hours yellow, 1 hour light yellow
 local function Shown(left)
   spellCd[18560] = { M.now - (4 * 86400 - left), 4 * 86400 }
@@ -90,30 +97,30 @@ local function Shown(left)
   local t = Tip()
   t:SetOwner(ProfessionMicroButton)
   P.AddTo(t)
-  for _, l in ipairs(t.lines) do if l.l == "Mooncloth" then return l.r, P.ReadyAt(now + left) end end
+  for _, l in ipairs(t.lines) do if l.l == "Mooncloth" then return l.r, P.ReadyAt(now + left), l end end
 end
-local r, w = Shown(12 * 3600 + 60)
-check(r and w and r:find("|cff9d9d9d" .. w .. "|r", 1, true), "the defaults: 12 hours and 1 minute left: grey: " .. tostring(r))
-r, w = Shown(12 * 3600)
-check(r and w and r:find("|cffff8040" .. w .. "|r", 1, true), "12 hours: orange: " .. tostring(r))
-r, w = Shown(6 * 3600)
-check(r and w and r:find("|cffffff00" .. w .. "|r", 1, true), "6 hours: yellow: " .. tostring(r))
-r, w = Shown(59 * 60)
-check(r and w and r:find("|cfff2e6b3" .. w .. "|r", 1, true), "59 minutes: light yellow: " .. tostring(r))
+local r, w, ln = Shown(12 * 3600 + 60)
+check(r and w and r:find(w, 1, true) and Is(ln.rc, "9d9d9d") and Is(ln.lc, "9d9d9d"), "the defaults: 12 hours and 1 minute left: grey: " .. tostring(r))
+r, w, ln = Shown(12 * 3600)
+check(r and w and r:find(w, 1, true) and Is(ln.rc, "ff8040") and Is(ln.lc, "ff8040"), "12 hours: orange: " .. tostring(r))
+r, w, ln = Shown(6 * 3600)
+check(r and w and r:find(w, 1, true) and Is(ln.rc, "ffff00") and Is(ln.lc, "ffff00"), "6 hours: yellow: " .. tostring(r))
+r, w, ln = Shown(59 * 60)
+check(r and w and r:find(w, 1, true) and Is(ln.rc, "f2e6b3") and Is(ln.lc, "f2e6b3"), "59 minutes: light yellow: " .. tostring(r))
 -- the player's own timers: 6 hours orange, 2 hours yellow
 ns.ProfCD.SetTimers({ { s = 2 * 3600, c = "ffff00", u = "h" }, { s = 6 * 3600, c = "FF8040", u = "h" } })
-r, w = Shown(6 * 3600 + 60)
-check(r and w and r:find("|cff9d9d9d" .. w .. "|r", 1, true), "6 hours and 1 minute left: still grey: " .. tostring(r))
-r, w = Shown(5 * 3600 + 9 * 60)
-check(r and w and r:find("|cffff8040" .. w .. "|r", 1, true), "under 6 hours: orange: " .. tostring(r))
-r, w = Shown(6 * 3600 - 1)
-check(r and w and r:find("|cffff8040" .. w .. "|r", 1, true), "6 hours less a second: orange")
-r, w = Shown(2 * 3600 + 60)
-check(r and w and r:find("|cffff8040" .. w .. "|r", 1, true), "2 hours and 1 minute: still orange")
-r, w = Shown(2 * 3600)
-check(r and w and r:find("|cffffff00" .. w .. "|r", 1, true), "2 hours exactly: yellow: " .. tostring(r))
-r, w = Shown(1 * 3600 + 50 * 60)
-check(r and w and r:find("|cffffff00" .. w .. "|r", 1, true), "1 hour 50: yellow: " .. tostring(r))
+r, w, ln = Shown(6 * 3600 + 60)
+check(r and w and r:find(w, 1, true) and Is(ln.rc, "9d9d9d") and Is(ln.lc, "9d9d9d"), "6 hours and 1 minute left: still grey: " .. tostring(r))
+r, w, ln = Shown(5 * 3600 + 9 * 60)
+check(r and w and r:find(w, 1, true) and Is(ln.rc, "ff8040") and Is(ln.lc, "ff8040"), "under 6 hours: orange: " .. tostring(r))
+r, w, ln = Shown(6 * 3600 - 1)
+check(r and w and r:find(w, 1, true) and Is(ln.rc, "ff8040") and Is(ln.lc, "ff8040"), "6 hours less a second: orange")
+r, w, ln = Shown(2 * 3600 + 60)
+check(r and w and r:find(w, 1, true) and Is(ln.rc, "ff8040") and Is(ln.lc, "ff8040"), "2 hours and 1 minute: still orange")
+r, w, ln = Shown(2 * 3600)
+check(r and w and r:find(w, 1, true) and Is(ln.rc, "ffff00") and Is(ln.lc, "ffff00"), "2 hours exactly: yellow: " .. tostring(r))
+r, w, ln = Shown(1 * 3600 + 50 * 60)
+check(r and w and r:find(w, 1, true) and Is(ln.rc, "ffff00") and Is(ln.lc, "ffff00"), "1 hour 50: yellow: " .. tostring(r))
 check(P.AtColor(10 * 3600) == "ff9d9d9d" and P.AtColor(3 * 3600) == "ffff8040" and P.AtColor(600) == "ffffff00", "the colors by the time left")
 ns.ProfCD.SetTimers({})
 check(P.AtColor(600) == "ff9d9d9d", "every timer deleted: grey")
