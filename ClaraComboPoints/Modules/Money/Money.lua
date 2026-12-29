@@ -122,6 +122,13 @@ function G.Clean(db)
   for id, on in pairs(type(db.collapsed) == "table" and db.collapsed or {}) do
     if type(id) == "string" and on == true then out.collapsed[id] = true end
   end
+  -- (the window's own settings, MoneyUI.lua: kept through logins; they were dropped here)
+  if type(db.minGold) == "number" and db.minGold > 0 then out.minGold = db.minGold end
+  if type(db.minLevel) == "number" and db.minLevel > 1 then out.minLevel = db.minLevel end
+  if type(db.goldSearch) == "string" and db.goldSearch ~= "" then out.goldSearch = db.goldSearch:sub(1, 60) end
+  if type(db.levelSearch) == "string" and db.levelSearch ~= "" then out.levelSearch = db.levelSearch:sub(1, 60) end
+  if db.showMe == true then out.showMe = true end
+  if type(db.totalBottom) == "boolean" then out.totalBottom = db.totalBottom end
   return out
 end
 
