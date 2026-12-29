@@ -164,7 +164,7 @@ if M then
     stamp = function(d, key) return d.mail.st.r[key] or 0 end,
     get = function(d, key)
       local r = d.mail.recipients[key]
-      return r and { n = r.name, l = r.last, c = r.cats } or nil
+      return r and { n = r.name, l = r.last, c = r.cats, t = r.note } or nil
     end,
     put = function(key, rec, at)
       local db = M.db
@@ -172,7 +172,9 @@ if M then
       if rec then
         local cats = {}
         for id, on in pairs(type(rec.c) == "table" and rec.c or {}) do if type(id) == "string" and on == true then cats[id] = true end end
-        db.recipients[key] = { name = type(rec.n) == "string" and rec.n or key, last = type(rec.l) == "number" and rec.l or 0, cats = cats }
+        local note = type(rec.t) == "string" and rec.t:sub(1, M.NOTE_MAX or 120) or nil
+        db.recipients[key] = { name = type(rec.n) == "string" and rec.n or key, last = type(rec.l) == "number" and rec.l or 0, cats = cats,
+          note = note ~= "" and note or nil }
       else
         db.recipients[key] = nil
       end
@@ -184,6 +186,7 @@ if M then
       if not (r and rec) then return rec ~= nil and not r end
       r.last = max(r.last or 0, type(rec.l) == "number" and rec.l or 0)
       for id, on in pairs(type(rec.c) == "table" and rec.c or {}) do if type(id) == "string" and on == true then r.cats[id] = true end end
+      if not r.note and type(rec.t) == "string" and rec.t ~= "" then r.note = rec.t:sub(1, M.NOTE_MAX or 120) end
       return false
     end,
   }

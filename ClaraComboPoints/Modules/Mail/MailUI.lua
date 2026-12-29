@@ -181,12 +181,69 @@ local function NameTooltip(self)
     for _, a in pairs(M.db.items) do if M.ItemGoesTo(a, r.name) then items = items + 1 end end
   end
   if items > 0 then GameTooltip:AddLine(L.MAIL_NAME_ITEMS:format(items), .4, .78, 1, true) end
+  local note = M.Note and M.Note(r.name)
+  if note then GameTooltip:AddLine(note, 1, 1, 1, true) end
   GameTooltip:AddLine(L.MAIL_NAME_TIP, .4, 1, .4, true)
   if not M.db.fixed then GameTooltip:AddLine(L.MAIL_NAME_DRAG_TIP, .4, 1, .4, true) end
   GameTooltip:Show()
 end
 
--- Right-click: its categories (boxes), none, or out of the list.
+-- A note on a name: a small bubble beside it, the note written in it, the green tick (or Enter) keeps it, Escape
+-- leaves it as it was; an empty note: taken away.
+local noteBox
+local function NoteBubble(cell, name)
+  if not noteBox then
+    local f = CreateFrame("Frame", "ClaraMailNote", UIParent, "BackdropTemplate")
+    f:SetSize(230, 34)
+    f:SetFrameStrata("DIALOG")
+    f:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+      tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropColor(0, 0, 0, .92)
+    f:EnableMouse(true)
+    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    box:SetPoint("LEFT", 12, 0)
+    box:SetSize(178, 20)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(M.NOTE_MAX or 120)
+    f.box = box
+    local ok = CreateFrame("Button", nil, f)
+    ok:SetSize(22, 22)
+    ok:SetPoint("LEFT", box, "RIGHT", 6, 0)
+    ok:SetNormalAtlas("common-icon-checkmark")
+    ok:SetHighlightAtlas("common-icon-checkmark")
+    ok:GetHighlightTexture():SetAlpha(.4)
+    f.ok = ok
+    local function Keep()
+      if f.name then M.SetNote(f.name, box:GetText()) end
+      box:ClearFocus()
+      f:Hide()
+      if Refresh then Refresh() end
+    end
+    f.Keep = Keep
+    ok:SetScript("OnClick", Keep)
+    ok:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(L.MAIL_NOTE_KEEP, 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    ok:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    box:SetScript("OnEnterPressed", Keep)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); f:Hide() end)
+    if SendMailFrame then SendMailFrame:HookScript("OnHide", function() f:Hide() end) end
+    noteBox = f
+  end
+  local f = noteBox
+  f.name = name
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", cell, "BOTTOMLEFT", 0, -2)
+  f.box:SetText(M.Note(name) or "")
+  f:Show()
+  f.box:SetFocus()
+  f.box:HighlightText()
+end
+ns.MailNoteBubble = function() return noteBox end -- (for its test)
+
+-- Right-click: its categories (boxes), none, its note, or out of the list.
 local function NameMenu(self)
   local r = self.entry
   if not r then return end
@@ -200,6 +257,7 @@ local function NameMenu(self)
       end)
     end
     root:CreateDivider()
+    root:CreateButton(M.Note(name) and L.MAIL_NOTE_EDIT or L.MAIL_NOTE_ADD, function() NoteBubble(self, name) end)
     root:CreateButton(L.MAIL_RESET_CATEGORY, function()
       M.ClearCategories(name)
       Refresh()
