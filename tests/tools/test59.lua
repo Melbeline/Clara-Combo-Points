@@ -30,8 +30,8 @@ ClaraMailDB = { recipients = {
 -- another account's file, put in this one's by the script
 ClaraSyncIncoming = { ["WANJ"] = {
   ClaraMailDB = { recipients = {
-      ["dave dee"] = { name = "Dave Dee", last = 40, cats = { bankalt = true } },
-      ["frank bold"] = { name = "Frank Bold", last = 50, cats = { mainalt = true } },
+      ["dave dee"] = { name = "Dave Dee", last = 40, cats = { bankalt = true }, note = "herbes" },
+      ["frank bold"] = { name = "Frank Bold", last = 50, cats = { mainalt = true }, note = "étoffes" },
       ["erin eff"] = { name = "Erin Eff", last = 60, cats = { customer = true } } },
     own = { ["frank bold"] = true },
     st = { r = { ["carol cee"] = 2000, ["frank bold"] = 2500, ["erin eff"] = 2900 }, o = { ["frank bold"] = 2500 } } },
@@ -55,6 +55,8 @@ out("== the other accounts' files, at login")
 check(Sync and ClaraSyncIncoming == nil, "taken in, then dropped from this account's file")
 check(mdb.recipients["frank bold"] and mdb.recipients["frank bold"].cats.mainalt and mdb.own["frank bold"], "a character only the other account knew: here now")
 check(mdb.recipients["carol cee"] == nil, "removed there after it changed here: removed here too")
+check(mdb.recipients["frank bold"].note == "étoffes", "its note came with it (" .. tostring(mdb.recipients["frank bold"].note) .. ")")
+check(mdb.recipients["dave dee"].note == "herbes", "the lists put together: the other's note taken, none here")
 check(mdb.recipients["erin eff"] and mdb.recipients["erin eff"].last == 30 and not mdb.recipients["erin eff"].cats.customer, "changed here later: this account's kept")
 check(mdb.recipients["dave dee"].cats.friend and mdb.recipients["dave dee"].cats.bankalt and mdb.recipients["dave dee"].last == 40,
   "from before the sync on both sides: the two put together")
