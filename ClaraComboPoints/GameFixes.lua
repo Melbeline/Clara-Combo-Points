@@ -1196,6 +1196,10 @@ function ns:MouseReport()
     local ok, line = pcall(ns.CommunityChatReport, ns)
     if ok and line then out[#out + 1] = line end
   end
+  if ns.AuctionatorLinksReport then
+    local ok, line = pcall(ns.AuctionatorLinksReport, ns)
+    out[#out + 1] = ok and line or ("Auctionator shift-click: " .. tostring(line))
+  end
   if ns.AltKeysReport then
     local ok, line = pcall(ns.AltKeysReport, ns)
     out[#out + 1] = ok and line or ("alt profile key bindings: " .. tostring(line))
