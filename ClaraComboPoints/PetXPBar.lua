@@ -2,9 +2,10 @@
 -- player's experience bar) with a pet that still earns experience (a hunter's below its own cap), the same bar as the
 -- player's (the game's experience bar look: its fill, its background, its size and place, its text shown as the game's
 -- "xpBarText" option says) shows the pet's experience instead, its text the pet's only ("Pet XP: 20/52450 (0%)").
--- Made from the game's own pet bar (PetExpStatusBarTemplate, WoW Forever's: the player's experience bar's template,
--- StatusTrackingBarTemplate, its old character-window frame hidden), Clara's own frame: the game's bars and their
--- manager never touched (laid over where the player's was). Where the game's bars are: the bottom one when it shows
+-- Clara's own bar, made of the player's experience bar's own pictures (UI-HUD-ExperienceBar-Background, -Fill-Experience:
+-- StatusTrackingBarTemplate's, ExpBar.lua's) and its text's font (TextStatusBarText); the game's bars and their manager
+-- never touched (laid over where the player's was). (Made first from the game's unused pet bar template: it did not
+-- show in the game.) Where the game's bars are: the bottom one when it shows
 -- nothing, else the one above when it shows nothing, else just above them. A box on Clara's page (on by default).
 local ADDON, ns = ...
 local L = ns.L
@@ -61,22 +62,42 @@ local function Place()
   return true
 end
 
-local function Text()
+-- Its text: shown as the game shows the player's (its "xpBarText" option, or the mouse over it)
+local hovered = false
+local function TextShown() return hovered or (GetCVarBool and GetCVarBool("xpBarText")) or false end
+
+local function Fill()
   local cur, max = PetXP()
   if not cur then return end
+  bar.StatusBar:SetMinMaxValues(0, max)
+  bar.StatusBar:SetValue(cur)
   local p = math.floor(cur / max * 100 + 0.5)
   if p >= 100 and cur < max then p = 99 end
-  if bar.SetBarText then bar:SetBarText(L.PET_XP_BAR:format(cur, max, p)) end
+  bar.Text:SetText(L.PET_XP_BAR:format(cur, max, p))
+  bar.Text:SetShown(TextShown())
 end
 
 local function Make()
   if bar then return bar end
-  local ok, f = pcall(CreateFrame, "Frame", "ClaraPetExpBar", UIParent, "PetExpStatusBarTemplate")
-  if not ok or type(f) ~= "table" then why = "the game's pet bar not found" return nil end
-  bar = f
-  if bar.overlay then bar.overlay:Hide() end -- (its old character-window frame: the player's bar has none)
-  -- (its text: the pet's, as the player's bar writes its own)
-  bar.UpdateCurrentText = Text
+  bar = CreateFrame("Frame", "ClaraPetExpBar", UIParent)
+  bar:SetFrameStrata("MEDIUM")
+  bar:EnableMouse(true)
+  local bg = bar:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints()
+  if not pcall(bg.SetAtlas, bg, "UI-HUD-ExperienceBar-Background") then bg:SetColorTexture(0, 0, 0, 0.5) end
+  bar.Background = bg
+  local sb = CreateFrame("StatusBar", nil, bar)
+  sb:SetAllPoints()
+  sb:SetStatusBarTexture("Interface\TargetingFrame\UI-StatusBar")
+  local fill = sb:GetStatusBarTexture()
+  if not (fill and pcall(fill.SetAtlas, fill, "UI-HUD-ExperienceBar-Fill-Experience")) then sb:SetStatusBarColor(0.58, 0, 0.55) end
+  bar.StatusBar = sb
+  local text = sb:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
+  text:SetPoint("CENTER", bar, "CENTER", 0, 1)
+  bar.Text = text
+  bar:SetScript("OnEnter", function() hovered = true Fill() end)
+  bar:SetScript("OnLeave", function() hovered = false Fill() end)
+  bar:Hide()
   return bar
 end
 
@@ -87,8 +108,10 @@ local function Update()
   if not Make() then return end
   if not Place() then bar:Hide() why = "the game's bars not placed yet" return end
   bar:Show()
-  if bar.Update then pcall(bar.Update, bar) end
-  why = "shown: the pet's experience in the player's bar's place"
+  Fill()
+  local _, rel = bar:GetPoint(1)
+  why = ("shown: the pet's experience over %s, %dx%d"):format(rel and rel.GetName and rel:GetName() or "?",
+    bar:GetWidth() + .5, bar:GetHeight() + .5)
 end
 ns.PetXPBarUpdate = Update -- (for the tests)
 ns.PetXPBarFrame = function() return bar end
@@ -101,7 +124,7 @@ end
 
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "UNIT_PET", "UNIT_PET_EXPERIENCE",
-  "PET_BAR_UPDATE", "UPDATE_FACTION" }) do pcall(events.RegisterEvent, events, e) end
+  "PET_BAR_UPDATE", "UPDATE_FACTION", "CVAR_UPDATE" }) do pcall(events.RegisterEvent, events, e) end
 events:SetScript("OnEvent", function(_, event, unit)
   if event == "UNIT_PET" and unit ~= "player" then return end
   if event == "PLAYER_LOGIN" and StatusTrackingBarManager and StatusTrackingBarManager.UpdateBarsShown then
