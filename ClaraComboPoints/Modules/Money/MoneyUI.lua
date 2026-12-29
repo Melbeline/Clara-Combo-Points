@@ -470,6 +470,30 @@ local function Build()
   end)
   levelSlider:SetScript("OnLeave", function() GameTooltip:Hide() end)
   frame.levelSlider = levelSlider
+  -- A cross between each slider and its box: that row's settings put back (its slider at its start, its box emptied)
+  local function ResetCross(box, clear)
+    local b = CreateFrame("Button", nil, frame)
+    b:SetSize(16, 16)
+    b:SetNormalTexture("Interface\\Buttons\\UI-StopButton")
+    b:SetHighlightTexture("Interface\\Buttons\\UI-StopButton", "ADD")
+    b:SetScript("OnClick", function()
+      clear()
+      box.restoring = true
+      box:SetText("")
+      box.restoring = nil
+      if box.Instructions then box.Instructions:SetShown(true) end
+      Refresh()
+    end)
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText(L.MONEY_RESET_ROW, 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+  end
+  frame.goldReset = ResetCross(search, function() G.db.minGold = nil; G.db.goldSearch = nil; nameQuery = "" end)
+  frame.levelReset = ResetCross(levelSearch, function() G.db.minLevel = nil; G.db.levelSearch = nil; levelName = "" end)
   -- the last searches put back (presets: kept through reloads; the sliders as they were left)
   for box, saved in pairs({ [search] = G.db.goldSearch, [levelSearch] = G.db.levelSearch }) do
     if type(saved) == "string" and saved ~= "" then
@@ -560,12 +584,16 @@ function Refresh()
   frame.search:SetPoint("TOPRIGHT", -PAD - 2, rowY)
   frame.minSlider:ClearAllPoints()
   frame.minSlider:SetPoint("TOPLEFT", PAD, rowY - 1)
-  frame.minSlider:SetPoint("RIGHT", frame.search, "LEFT", -12, 0)
+  frame.goldReset:ClearAllPoints()
+  frame.goldReset:SetPoint("RIGHT", frame.search, "LEFT", -8, 0)
+  frame.minSlider:SetPoint("RIGHT", frame.goldReset, "LEFT", -6, 0)
   frame.levelSearch:ClearAllPoints()
   frame.levelSearch:SetPoint("TOPRIGHT", -PAD - 2, rowY - ROW_GAP)
   frame.levelSlider:ClearAllPoints()
   frame.levelSlider:SetPoint("TOPLEFT", PAD, rowY - ROW_GAP - 1)
-  frame.levelSlider:SetPoint("RIGHT", frame.levelSearch, "LEFT", -12, 0)
+  frame.levelReset:ClearAllPoints()
+  frame.levelReset:SetPoint("RIGHT", frame.levelSearch, "LEFT", -8, 0)
+  frame.levelSlider:SetPoint("RIGHT", frame.levelReset, "LEFT", -6, 0)
   for _, col in pairs(cols) do col.box:Hide(); col.strip:Hide() end
   -- (the window's height: every character's rows in the longest column shown, the slider and the search aside)
   visible = 1
