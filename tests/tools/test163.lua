@@ -1,7 +1,7 @@
 -- The target's name into a macro (TargetMacro.lua): a double click on the target frame's name writes it in the macro
 -- ClaraTarget, made the first time ("/tm 8" then "/tar <name>"): the whole name (a double middle click: its first
 -- word); its /tar line takes the new name, the player's other lines kept; two clicks apart, a right click: nothing; in a fight:
--- written as it ends; the box off: nothing; a macro too long: nothing changed; on the name's own button (GameFixes).
+-- written as it ends; the box off: nothing said (on by default: "ClaraTarget: /tar Name"; in a fight a short promise, then that line); a macro too long: nothing changed; on the name's own button (GameFixes).
 -- The icon a file number (134400), given only as the macro is made: one picked later stays. The game's own event for a release, the name under the mouse, takes the click too
 -- (another frame over the name), the same release seen twice counted once; a secret name, an error, a change the game
 -- did not keep: said, in the report. The "written" line only with its box ticked (off by default); a "/tm8" line
@@ -58,14 +58,15 @@ Double("LeftButton")
 check(Body() == "/tm 8\n/tar Hatefury Felsworn", "ClaraTarget: /tm 8, /tar the whole name: " .. tostring(Body()))
 check(macros[1] and not macros[1].perChar, "the account's")
 check(macros[1] and macros[1].icon == 134400, "the question mark icon, as a file number: " .. tostring(macros[1] and macros[1].icon))
-check(#said == n0 and not ns:TargetMacroSay(), "nothing said in the chat (its box off by default)")
-ns:SetTargetMacroSay(true)
+check(ns:TargetMacroSay() and said[#said] == "|cff33ff99Clara|r: ClaraTarget: /tar Hatefury Felsworn", "its box on by default: a short line said: " .. tostring(said[#said]))
+ns:SetTargetMacroSay(false)
+check(ns.sv.targetMacroSay == false, "unticked: kept in the saved settings")
+local n1 = #said
 macros[1].body = "/tm 8\n/tar x"
 Double("LeftButton")
-check(said[#said] and said[#said]:find("/tar Hatefury Felsworn", 1, true), "its box ticked: said in the chat: " .. tostring(said[#said]))
-check(ns.sv.targetMacroSay == true, "kept in the saved settings")
-ns:SetTargetMacroSay(false)
-check(ns.sv.targetMacroSay == nil, "unticked: the saved setting let go")
+check(#said == n1, "unticked: nothing said")
+ns:SetTargetMacroSay(true)
+check(ns.sv.targetMacroSay == nil, "ticked again: the saved setting let go")
 out("== a \"/tm8\" line (the first versions): mended to \"/tm 8\"")
 macros[1].body = "/tm8\n/tar x\n/cast Renew"
 Double("LeftButton")
@@ -109,6 +110,7 @@ check(ok and not Body():find("Fight Mob", 1, true) and said[#said]:find("Fight M
 S.inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED")
 check(Body():find("/tar Fight Mob", 1, true) ~= nil, "the fight over: written")
+check(said[#said - 1] == "|cff33ff99Clara|r: after the fight: /tar Fight Mob in ClaraTarget." and said[#said] == "|cff33ff99Clara|r: ClaraTarget: /tar Fight Mob", "short lines: the promise, then the confirmation: " .. tostring(said[#said - 1]) .. " / " .. tostring(said[#said]))
 out("== too long for a macro: nothing changed")
 macros[1].body = "/tm 8\n/tar x\n/cast " .. ("a"):rep(240)
 local before = macros[1].body
