@@ -75,7 +75,26 @@ local function Clean(db)
     and (lm.y == nil or type(lm.y) == "number") and (lm.s == nil or type(lm.s) == "number") then
     layout.map = { x = lm.x, y = lm.y, s = lm.s, t = lm.t, ref = lm.ref == true or nil }
   end
-  return { layout = layout, key = type(db.key) == "string" and #db.key >= 8 and db.key or nil, trusted = Set(db.trusted),
+  -- (the profession cooldowns' settings shared between the owner's accounts: { timers = { {s, c, u} }, hidden = set, t })
+  local pcd
+  local pc = db.pcd
+  if type(pc) == "table" and type(pc.t) == "number" then
+    local timers, hidden
+    if type(pc.timers) == "table" then
+      timers = {}
+      for _, tm in ipairs(pc.timers) do
+        if type(tm) == "table" and type(tm.s) == "number" and type(tm.c) == "string" and tm.c:match("^%x%x%x%x%x%x$") then
+          timers[#timers + 1] = { s = tm.s, c = tm.c, u = tm.u == "m" and "m" or "h" }
+        end
+      end
+    end
+    if type(pc.hidden) == "table" then
+      hidden = {}
+      for k, v in pairs(pc.hidden) do if type(k) == "string" and v == true then hidden[k] = true end end
+    end
+    pcd = { timers = timers, hidden = hidden, t = pc.t }
+  end
+  return { pcd = pcd, layout = layout, key = type(db.key) == "string" and #db.key >= 8 and db.key or nil, trusted = Set(db.trusted),
     declined = Set(db.declined), off = db.off == true or nil, own = Set(db.own),
     mine = Set(db.mine), ownChars = Set(db.ownChars), gen = type(db.gen) == "number" and db.gen or 0, friends = friends }
 end
@@ -132,7 +151,7 @@ S.Canon = Canon
 -- another's from its file)
 ---------------------------------------------------------------------------
 local K = {}
-local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v", "f", "m", "x", "w" } -- (categories before the characters in them)
+local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v", "f", "m", "x", "w", "k" } -- (categories before the characters in them)
 
 local function Union(a, b)
   for k in pairs(a or {}) do b[k] = true end
@@ -462,8 +481,39 @@ function S.ShareMapLayout(x, y, sc, ref)
   return true
 end
 
+-- The profession cooldowns' settings (ProfCooldowns.lua: the timers, the cooldowns unticked), shared by the owner's own
+-- accounts only (its side decides: ns.OwnersAccount); one entry, "pcd", the newest wins
+K.k = { buckets = 1,
+  keys = function(d, out) if d.pcd then out.pcd = true end end,
+  stamp = function(d) return d.pcd and tonumber(d.pcd.t) or 0 end,
+  get = function(d) local r = d.pcd return r and { timers = r.timers, hidden = r.hidden } or nil end,
+  put = function(key, rec, at)
+    if key ~= "pcd" or type(rec) ~= "table" or not sdb then return end
+    if not (ns.OwnersAccount and ns.OwnersAccount() == true) then return end
+    local clean = Clean({ pcd = { timers = rec.timers, hidden = rec.hidden, t = at } }).pcd
+    if not clean then return end
+    sdb.pcd = clean
+    if ns.ProfCdSettingsCame then ns.ProfCdSettingsCame(clean.timers, clean.hidden) end
+  end,
+}
+function S.ShareProfCd(timers, hidden)
+  if not sdb then return false end
+  local copyT, copyH
+  if type(timers) == "table" then
+    copyT = {}
+    for i, tm in ipairs(timers) do copyT[i] = { s = tm.s, c = tm.c, u = tm.u } end
+  end
+  if type(hidden) == "table" then
+    copyH = {}
+    for k, v in pairs(hidden) do copyH[k] = v end
+  end
+  sdb.pcd = { timers = copyT, hidden = copyH, t = time() }
+  if S.Touched then S.Touched("k", "pcd") end
+  return true
+end
+
 local function Dbs() return { mail = M and M.db, craft = C and C.db, money = Gd and Gd.db, prices = Pr and Pr.db, friends = Friends(),
-  chat = SCm and SCm.db, profs = SPm and SPm.db, layout = sdb and sdb.layout } end
+  chat = SCm and SCm.db, profs = SPm and SPm.db, layout = sdb and sdb.layout, pcd = sdb and sdb.pcd } end
 
 local function Keys(kind, d)
   local out = {}
@@ -1192,6 +1242,7 @@ local function TakeIncoming()
         chat = SCm and SCm.Clean(src.ClaraSavedChatDB),
         profs = SPm and SPm.Clean(src.ClaraSavedProfsDB),
         layout = Clean(src.ClaraSyncDB).layout,
+        pcd = Clean(src.ClaraSyncDB).pcd,
       } }
     end
   end
