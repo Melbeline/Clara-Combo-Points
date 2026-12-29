@@ -70,7 +70,7 @@ ns:ShowOptions(); M.Frame(0.016)
 local p = _G.ClaraComboPointsOptions
 local save, picker, box = p.altsSaveButton, p.altsPicker, p.altsText
 check(save and picker and box, "the header: the button, the profiles list, the text box")
-check(picker.text:GetText() == "None", "the list: None yet (" .. tostring(picker.text:GetText()) .. ")")
+check(picker.text:GetText() == "No profile yet", "the list: no profile yet (" .. tostring(picker.text:GetText()) .. ")")
 local function Geometry(width)
   local pos, grp = p.headerGroups[1], p.headerGroups[2]
   local top = p:GetTop()
@@ -98,7 +98,7 @@ local d = alts.profiles.Default
 check(d ~= nil and alts.default == "Default", "saved as Default, the alts' profile")
 check(d.cvars.raidFramesDisplayClassColor == "1" and d.cvars.lockActionBars == "1" and d.cvars.countdownForCooldowns == "1",
   "the character's own options kept")
-check(d.cvars.autoLootDefault == nil and d.cvars.graphicsQuality == nil, "the account's and the computer's left out (every character's already)")
+check(d.cvars.autoLootDefault == "1" and d.cvars.graphicsQuality == nil, "the account's kept too (another WoW account gets them), the computer's left out")
 check(d.cvars.secureThing == nil and d.cvars.notInOptions == nil and d.cvars.someAddonVar == nil and d.cvars.PROXY_SHOW_ACTIONBAR_2 == nil,
   "nor protected ones, ones outside the game's options, an addon's")
 check(#d.bars == 7 and d.bars[1] and d.bars[2] and not d.bars[3], "the action bars shown")
@@ -106,7 +106,7 @@ check(d.layout and d.layout.kind == 1 and d.layout.name == "Clara", "the Edit Mo
 check(alts.done["Player-1"], "this character done")
 check(d.from == "Lola Rose", "where from: the whole name, as the newer AceDB keys a character on WoW Forever ("
   .. tostring(d.from) .. ")")
-check(printed[#printed] and printed[#printed]:find("2 of 7 action bars shown, 3 game options", 1, true), "what it holds, in the chat: " .. tostring(printed[#printed]))
+check(printed[#printed] and printed[#printed]:find("2 of 7 action bars shown, 4 game options", 1, true), "what it holds, in the chat: " .. tostring(printed[#printed]))
 ns:RefreshOptions()
 check(picker.text:GetText() == "Default", "the list shows it")
 
@@ -117,8 +117,21 @@ local function Items()
   for _, it in ipairs(M.menu and M.menu.items or {}) do t[#t + 1] = it.text or ("<" .. it.kind .. ">") end
   return table.concat(t, " | ")
 end
-check(Items() == 'Profile for new characters | Default | None | <divider> | New profile from this character... | Apply "Default" to this character | Export "Default"... | Export a profile | Import a profile... | Delete "Default"...',
-  "its menu: " .. Items())
+local DEF = "Default  |cff888888(new characters)|r" -- (the alts' one, marked)
+check(Items() == 'Profiles | ' .. DEF .. ' | <divider> | Apply "Default" to this character | Save this character in "Default" | New profile from this character... | Export "Default"... | Import a profile...',
+  "its menu: the profiles (the alts' one marked), then what to do with the one picked: " .. Items())
+-- a profile's cross (its row in the game's menu): delete it, after a question
+local function Cross(label)
+  local item = M.MenuItem(label)
+  local row = CreateFrame("Button", nil, UIParent)
+  for _, f in ipairs(item and item.initializers or {}) do f(row) end
+  local cross = row.claraCross
+  if cross then -- (its click closes the game's menus: Menu.GetManager():CloseMenus(), not in this fake game)
+    local click = cross:GetScript("OnClick")
+    cross:SetScript("OnClick", function(...) if M.menu then M.menu:Close() end click(...) end)
+  end
+  return cross
+end
 
 -- export and import
 do -- (DynamicCam's settings with it: its situations, 5 levels deep)
@@ -133,7 +146,8 @@ M.MenuPick('Export "Default"...')
 local text = ns:ExportAltProfile("Default")
 check(box:IsShown() and text and text:sub(1, 6) == "CCPA1:", "export: the text box, a line of text")
 local ok2, name = ns:ImportAltProfile("  " .. text .. "\n")
-check(ok2 and name == "Default (2)" and alts.default == "Default (2)", "imported under a free name, the alts' one now (" .. tostring(name) .. ")")
+check(ok2 and name == "Default (2)" and alts.default == "Default" and alts.picked == "Default (2)",
+  "imported under a free name, shown in the list; the alts' one kept (" .. tostring(name) .. ")")
 local i = alts.profiles["Default (2)"]
 check(i and i.cvars.lockActionBars == "1" and i.bars[2] == true and i.layout.name == "Clara" and i.from == d.from, "the same settings")
 check(not ns:ImportAltProfile("CCP1:abc") and select(2, ns:ImportAltProfile("nonsense")) == L.ALTS_IMPORT_BAD, "other text: refused")
@@ -142,22 +156,37 @@ M.Press(picker); M.Frame(0.016)
 M.MenuPick("Import a profile...")
 check(box:IsShown() and box.onAction, "import: the text box")
 box.onAction(text)
-check(not box:IsShown() and alts.profiles["Default (3)"] and alts.default == "Default (3)", "pasted and imported from the box")
+check(not box:IsShown() and alts.profiles["Default (3)"] and alts.picked == "Default (3)" and alts.default == "Default", "pasted and imported from the box")
 M.Press(picker); M.Frame(0.016)
-M.MenuPick('Delete "Default (3)"...')
+local cross = Cross("Default (3)")
+check(cross and cross:IsShown(), "each profile: a cross on its row")
+cross:Click()
 M.PopupClick(1)
 M.Press(picker); M.Frame(0.016)
 M.MenuPick("Default (2)")
+check(alts.picked == "Default (2)" and alts.default == "Default", "picked in the list: the alts' one not changed")
 M.Press(picker); M.Frame(0.016)
-M.MenuPick('Delete "Default (2)"...')
+check(M.MenuItem('Apply "Default (2)" to this character') and M.MenuItem('Save this character in "Default (2)"') and M.MenuItem('Export "Default (2)"...'),
+  "the menu acts on the one picked")
+Cross("Default (2)"):Click()
 check(M.popup and M.popup.text:find("Default (2)", 1, true), "deleting asks first")
 M.PopupClick(1)
-check(alts.profiles["Default (2)"] == nil and alts.default == nil, "deleted; no alts' profile then")
+check(alts.profiles["Default (2)"] == nil and alts.default == "Default" and alts.picked == nil, "deleted; the alts' one kept")
 ns:RefreshOptions()
-check(picker.text:GetText() == "None", "the list: None")
+check(picker.text:GetText() == "Default", "the list: back to the alts' one")
 M.Press(picker); M.Frame(0.016)
-M.MenuPick("Default")
-check(alts.default == "Default", "picked again from the list")
+M.MenuPick(DEF)
+check(alts.picked == "Default", "picked again from the list")
+-- this character saved in the profile picked, from the menu: asked first, the alts' one not changed
+CV.lockActionBars.value = "0"
+M.Press(picker); M.Frame(0.016)
+M.MenuPick('Save this character in "Default"')
+check(M.popup and M.popup.text:find("already exists", 1, true), "saving in it asks first (what it held is replaced)")
+M.PopupClick(1)
+check(alts.profiles.Default.cvars.lockActionBars == "0" and alts.default == "Default", "saved in it")
+CV.lockActionBars.value = "1"
+save:Click(); M.Frame(0.016); M.PopupClick(1)
+check(alts.profiles.Default.cvars.lockActionBars == "1", "(the header's button: saved in the alts' one again)")
 
 -- a new profile from the list, named: no profile put on this session yet, nothing waiting for a reload, saved at once
 -- (Timers: every delayed call waiting, in turn; never only the first, which may be another module's)
@@ -168,20 +197,20 @@ M.MenuPick("New profile from this character...")
 check(M.popup and M.popup.info.hasEditBox, "a name asked")
 M.popup.editBox = { GetText = function() return "  Raid setup  " end }
 M.PopupClick(1); Timers()
-check(alts.profiles["Raid setup"] and alts.default == "Raid setup", "made, the alts' one")
+check(alts.profiles["Raid setup"] and alts.default == "Default" and alts.picked == "Raid setup", "made, picked; the alts' one kept")
 M.Press(picker); M.Frame(0.016)
 M.MenuPick("New profile from this character...")
 M.popup.editBox = { GetText = function() return "Raid setup" end }
 M.PopupClick(1); Timers()
 check(M.popup and M.popup.text:find("already exists", 1, true), "a name taken: replace it?")
 M.PopupClick(1)
-check(alts.profiles["Raid setup"] and alts.default == "Raid setup", "replaced")
+check(alts.profiles["Raid setup"] and alts.default == "Default", "replaced")
 check(ns:AltProfileName(("é"):rep(40)) == ("é"):rep(32) and ns:AltProfileName("   ") == nil, "names: 32 letters at most, accents whole; blank: none")
 M.Press(picker); M.Frame(0.016)
-M.MenuPick('Delete "Raid setup"...')
+Cross("Raid setup"):Click()
 M.PopupClick(1)
 M.Press(picker); M.Frame(0.016)
-M.MenuPick("Default")
+M.MenuPick(DEF)
 check(alts.profiles["Raid setup"] == nil and alts.default == "Default", "(deleted; Default the alts' one again)")
 
 -- a new character: its first login
@@ -210,7 +239,7 @@ check(#M.timers == 1, "a new character: its settings a moment after login")
 M.RunTimer()
 check(CV.raidFramesDisplayClassColor.value == "1" and CV.lockActionBars.value == "1" and CV.countdownForCooldowns.value == "1",
   "its options set")
-check(CV.autoLootDefault.value == "0", "the account's own left as it is now")
+check(CV.autoLootDefault.value == "1", "the account's put on too (the profile's: on another WoW account they come with it)")
 check(BARS[1] and BARS[2] and not BARS[3] and barCalls == 1, "its action bars")
 check(EditModeManagerFrame.layoutInfo.activeLayout == 3, "its Edit Mode layout")
 check(alts.done["Player-2"], "done")
