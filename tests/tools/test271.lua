@@ -138,6 +138,7 @@ if ns.Sync then
   check(f.search:GetScript("OnEnter") == nil and f.levelSearch:GetScript("OnEnter") == nil, "no tooltip on the boxes")
   out("== a cross between each slider and its box: that row put back")
   check(f.goldReset and f.levelReset and f.goldReset:IsShown(), "the two crosses")
+  check(f.goldReset._normalTex == "Interface\\Buttons\\UI-GroupLoot-Pass-Up", "the same picture as an account's cross")
   local _, rel = f.minSlider:GetPoint(2)
   local _, rel2 = f.goldReset:GetPoint(1)
   check(rel == f.goldReset and rel2 == f.search, "the gold slider, its cross, its box, from left to right")
@@ -208,5 +209,9 @@ else
 end
 for _, e in ipairs(M.luaErrors or {}) do out("  error: " .. tostring(e):sub(1, 200)) end
 check(#(M.luaErrors or {}) == 0, "no error")
+out("== the window's settings kept through a login (the saved data cleaned then)")
+local kept = G.Clean({ me = "iickstu1", minGold = 50000, minLevel = 30, goldSearch = "lia 5", levelSearch = "40", showMe = true, totalBottom = true })
+check(kept.minGold == 50000 and kept.minLevel == 30 and kept.goldSearch == "lia 5" and kept.levelSearch == "40"
+  and kept.showMe == true and kept.totalBottom == true, "the sliders, the searches, the boxes: kept")
 out("")
 out(fails .. " failure(s)")
