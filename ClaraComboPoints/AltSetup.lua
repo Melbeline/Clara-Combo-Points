@@ -178,7 +178,18 @@ function ns:InitAlts(sv)
     end
     keys = { who = keys.who, list = list, tries = type(keys.tries) == "number" and keys.tries or 0 }
   end
-  sv.alts = { profiles = profiles, done = done, default = default, after = after, picked = picked, keys = keys }
+  local bars = alts.bars
+  if type(bars) ~= "table" or type(bars.who) ~= "string" or type(bars.list) ~= "table" then
+    bars = nil
+  else
+    local list = {}
+    for i = 1, BARS_MAX do
+      if type(bars.list[i]) ~= "boolean" then break end
+      list[i] = bars.list[i]
+    end
+    bars = #list > 0 and { who = bars.who, list = list, tries = type(bars.tries) == "number" and bars.tries or 0 } or nil
+  end
+  sv.alts = { profiles = profiles, done = done, default = default, after = after, picked = picked, keys = keys, bars = bars }
 end
 
 local function Store()
@@ -497,8 +508,9 @@ end
 ---------------------------------------------------------------------------
 -- A profile put on this character
 ---------------------------------------------------------------------------
+-- Its action bars shown; returns the bars wanted (nil: none to set)
 local function ApplyBars(bars)
-  if #bars == 0 or not (SetActionBarToggles and GetActionBarToggles) or BarsForced() then return end
+  if #bars == 0 or not (SetActionBarToggles and GetActionBarToggles) or BarsForced() then return nil end
   local n = max(#bars, select("#", GetActionBarToggles()))
   local set, changed = {}, false
   for i = 1, n do
@@ -507,6 +519,16 @@ local function ApplyBars(bars)
     if set[i] ~= now then changed = true end
   end
   if changed then SetActionBarToggles(unpack(set, 1, n)) end
+  return set
+end
+
+-- Are the bars shown as wanted? (the game's answer: the server's, mirrored back to the game a moment later)
+local function BarsKept(want)
+  if not (want and GetActionBarToggles) then return true end
+  for i, on in ipairs(want) do
+    if ((select(i, GetActionBarToggles())) and true or false) ~= on then return false end
+  end
+  return true
 end
 
 local function ApplyOptions(cvars)
@@ -546,8 +568,31 @@ local function KeysKept(want)
   end
   return kept, n
 end
-local keysWhat = "nothing yet"
-function ns:AltKeysReport() return "alt profile key bindings: " .. keysWhat end
+local keysWhat, barsWhat = "nothing yet", "nothing yet"
+function ns:AltKeysReport() return "alt profile key bindings: " .. keysWhat .. "; action bars: " .. barsWhat end
+
+-- At the login after a profile was put on: its action bars shown looked at again; lost on the way (the server not done
+-- before the reload): put back (twice at most), the reload asked again (bars set by an addon need one)
+function ns:AltBarsCheck()
+  local store, me = Store(), Me()
+  local bars = store and store.bars
+  if not (bars and me and bars.who == me) then return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  if BarsKept(bars.list) then
+    barsWhat = "after the reload: as the profile has them"
+    store.bars = nil
+    return
+  end
+  if bars.tries >= 2 then
+    barsWhat = "after the reload: not as the profile has them, put back twice already"
+    store.bars = nil
+    return
+  end
+  bars.tries = bars.tries + 1
+  ApplyBars(bars.list)
+  barsWhat = "after the reload: not as the profile has them, put back"
+  if ns.AskBarsReload then ns:AskBarsReload(L.ALTS_BARS_BACK) end
+end
 
 -- At the login after a profile was put on: its keys looked at again; lost on the way (the reload): put back, twice at
 -- most, out of combat.
@@ -668,7 +713,7 @@ local function Finish(name, asked)
   local p = ns:AltProfile(name)
   if not p then return end
   ApplyOptions(p.cvars)
-  ApplyBars(p.bars)
+  local barsWant = ApplyBars(p.bars)
   local layoutDone = ApplyLayout(p.layout)
   local keysOk, want = ApplyBindings(p.bindings)
   if keysOk and want and next(want) then
@@ -682,6 +727,8 @@ local function Finish(name, asked)
   ApplyAce(p.ace)
   local store, me = Store(), Me()
   if store and me then store.done[me] = true end
+  -- (the bars, looked at again at the next login: kept by the server, or put back)
+  if store and me and barsWant then store.bars = { who = me, list = barsWant, tries = 0 } end
   if ns.RefreshOptions then ns:RefreshOptions() end
   reloadDue = name
   -- The interface reloaded at once, no choice: the game's own settings put on from an addon's code (its Edit Mode layout,
@@ -703,7 +750,27 @@ local function Finish(name, asked)
     end
     ns:AskBarsReload(L.ALTS_FINISH_ASK:format(name))
   end
-  if C_Timer and C_Timer.After then C_Timer.After(2, Reload) else Reload() end
+  -- Asked once the game kept what was put on: the action bars shown and the key bindings are kept by the server, which
+  -- answers a moment later (the bars mirrored back, UPDATE_BINDINGS); reloaded before it did, they were lost. Two
+  -- seconds at least, ten at most.
+  local checks, keysSaved = 0, not (keysOk and want and next(want))
+  local keyWatch = CreateFrame("Frame")
+  if not keysSaved then
+    keyWatch:RegisterEvent("UPDATE_BINDINGS")
+    keyWatch:SetScript("OnEvent", function(self) keysSaved = true; self:UnregisterAllEvents() end)
+  end
+  local function Settled()
+    checks = checks + 1
+    local ready = checks >= 4 and BarsKept(barsWant) and (keysSaved or checks >= 12)
+    if ready or checks >= 20 or not (C_Timer and C_Timer.After) then
+      keyWatch:UnregisterAllEvents()
+      barsWhat = BarsKept(barsWant) and "put on, kept by the game before the reload" or "put on, not kept yet when the reload was asked"
+      Reload()
+    else
+      C_Timer.After(0.5, Settled)
+    end
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(0.5, Settled) else Reload() end
   ns.AltReload = Reload -- (for the tests)
 end
 
@@ -745,8 +812,8 @@ end
 -- A new character's first login: the alts' profile, once. And a save asked for before the reload.
 function ns:AltsAtLogin()
   local store, me = Store(), Me()
-  if store and store.keys then -- (the keys of a profile put on before the reload: still there?)
-    local function Check() ns:AltKeysCheck() end
+  if store and (store.keys or store.bars) then -- (the keys and bars of a profile put on before the reload: still there?)
+    local function Check() ns:AltKeysCheck(); ns:AltBarsCheck() end
     if C_Timer and C_Timer.After then C_Timer.After(3, Check) else Check() end
   end
   local after = store and store.after
