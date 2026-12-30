@@ -55,31 +55,126 @@ end
 
 local Refresh
 
--- The editing box, over a cell: Enter keeps it (then onDone), Escape leaves it as it was
-local function Edit(cell, text, max, onKeep)
+-- The editing box, over a cell: what is typed kept by Enter (onKeep(text, "enter")) or by a click elsewhere
+-- (onKeep(text, "away")); Escape leaves it as it was (onCancel)
+local SUGGEST_MAX = 6 -- names suggested at once
+local suggest -- the names suggested under the box, while a name is typed
+
+local function Done(how)
+  local keep, cancel = editor.keep, editor.cancel
+  editor.keep, editor.cancel = nil, nil
+  editor.lastKeep = keep -- (a suggested name picked just after: given to it, the click having taken the keyboard)
+  if suggest then suggest:Hide() end
+  local text = editor:GetText() or ""
+  editor:ClearFocus()
+  editor:Hide()
+  if how == "escape" then
+    if cancel then cancel() end
+  elseif keep then
+    keep(text, how)
+  end
+end
+-- The Recipients list's names holding a word that starts with what is typed (2 letters at least), the closest first
+local function Matches(typed)
+  local key = ns.SearchKey and ns:SearchKey(typed) or typed:lower()
+  key = key:gsub("^%s+", "")
+  if #key < 2 or not M.Sorted then return {} end
+  local starts, words = {}, {}
+  for _, r in ipairs(M.Sorted("last") or {}) do
+    local name = r.name
+    local k = ns.SearchKey and ns:SearchKey(name) or name:lower()
+    if k ~= key then
+      if k:sub(1, #key) == key then starts[#starts + 1] = name
+      elseif (" " .. k):find(" " .. key, 1, true) then words[#words + 1] = name end
+    end
+  end
+  for _, name in ipairs(words) do starts[#starts + 1] = name end
+  while #starts > SUGGEST_MAX do table.remove(starts) end
+  return starts
+end
+M.BankMatches = Matches -- (for its test)
+
+local function Pick(name)
+  if editor:IsShown() and editor.keep then
+    editor:SetText(name)
+    Done("enter")
+  elseif editor.lastKeep then -- (the box closed by the click: the name it kept replaced by the one picked)
+    local keep = editor.lastKeep
+    editor.lastKeep = nil
+    keep(name, "enter")
+  end
+end
+
+local function Suggest()
+  if not (editor.suggest and editor:IsShown()) then if suggest then suggest:Hide() end return end
+  local list = Matches(editor:GetText() or "")
+  if #list == 0 then if suggest then suggest:Hide() end return end
+  if not suggest then
+    suggest = CreateFrame("Frame", "ClaraMailBankSuggest", win, "BackdropTemplate")
+    suggest:SetFrameStrata("DIALOG")
+    if suggest.SetBackdrop then
+      suggest:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+      suggest:SetBackdropColor(0, 0, 0, .95)
+    end
+    suggest.rows = {}
+    for i = 1, SUGGEST_MAX do
+      local b = CreateFrame("Button", nil, suggest)
+      b:SetHeight(18)
+      b:SetPoint("TOPLEFT", 5, -4 - (i - 1) * 18)
+      b:SetPoint("TOPRIGHT", -5, -4 - (i - 1) * 18)
+      b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+      b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      b.text:SetPoint("LEFT", 4, 0)
+      b.text:SetJustifyH("LEFT")
+      b:SetScript("OnMouseDown", function(self) Click(); Pick(self.name) end)
+      suggest.rows[i] = b
+    end
+  end
+  suggest:ClearAllPoints()
+  suggest:SetPoint("TOPLEFT", editor, "BOTTOMLEFT", -6, -1)
+  suggest:SetWidth(math.max(160, editor:GetWidth() + 10))
+  for i, b in ipairs(suggest.rows) do
+    b.name = list[i]
+    b.text:SetText(list[i] or "")
+    b:SetShown(list[i] ~= nil)
+  end
+  suggest:SetHeight(8 + #list * 18)
+  suggest:Show()
+end
+M.BankSuggest = function() return suggest end -- (for its test)
+
+local function Edit(cell, text, max, onKeep, onCancel, names)
   if not editor then
     editor = CreateFrame("EditBox", "ClaraMailBankEdit", win, "InputBoxTemplate")
     editor:SetAutoFocus(false)
     editor:SetFrameLevel(win:GetFrameLevel() + 20)
-    editor:SetScript("OnEscapePressed", function(self) self.keep = nil; self:ClearFocus(); self:Hide() end)
-    editor:SetScript("OnEnterPressed", function(self)
-      local keep = self.keep
-      self.keep = nil
-      self:ClearFocus()
-      self:Hide()
-      if keep then keep(self:GetText() or "") end
-    end)
-    editor:SetScript("OnEditFocusLost", function(self) if self:IsShown() then self.keep = nil; self:Hide() end end)
+    editor:SetScript("OnEscapePressed", function() Done("escape") end)
+    editor:SetScript("OnEnterPressed", function() Done("enter") end)
+    editor:SetScript("OnEditFocusLost", function(self) if self:IsShown() and self.keep then Done("away") end end)
+    editor:SetScript("OnTextChanged", function(_, userInput) if userInput then Suggest() end end)
   end
+  if editor:IsShown() and editor.keep then Done("away") end -- (another cell being edited: what it has kept first)
   editor:ClearAllPoints()
   editor:SetPoint("TOPLEFT", cell, "TOPLEFT", 6, -1)
   editor:SetPoint("BOTTOMRIGHT", cell, "BOTTOMRIGHT", -2, 1)
   editor:SetMaxLetters(max)
-  editor.keep = onKeep
+  editor.keep, editor.cancel = onKeep, onCancel
+  editor.suggest, editor.lastKeep = names and true or nil, nil
+  if suggest then suggest:Hide() end
   editor:SetText(text or "")
   editor:Show()
   editor:SetFocus()
   editor:HighlightText()
+  -- (all of it selected, to copy, delete or type over: again once the click that opened it is over, the box taking no
+  -- mouse until then, so that click's release does not put the cursor in it and lose the selection)
+  editor:EnableMouse(false)
+  if C_Timer and C_Timer.After then
+    C_Timer.After(0, function() if editor:IsShown() and editor:HasFocus() then editor:HighlightText() end end)
+    C_Timer.After(0.3, function() editor:EnableMouse(true) end)
+  else
+    editor:EnableMouse(true)
+  end
 end
 M.BankEditor = function() return editor end -- (for its test)
 
@@ -87,7 +182,14 @@ local function Menu(owner, build)
   if UI().ToggleMenu then UI().ToggleMenu(owner, build) end
 end
 
--- A line's name: a click puts it in To; a right click, its menu
+local function EditName(cell, e)
+  Edit(cell, e.row.n, M.BANK_NAME_MAX or 32, function(text) M.BankSetName(e.id, e.i, text); Refresh() end, nil, true)
+end
+local function EditNote(cell, e)
+  Edit(cell, e.row.t, M.NOTE_MAX or 120, function(text) M.BankSetNote(e.id, e.i, text); Refresh() end)
+end
+
+-- A line's name: a click puts it in To; a double click edits it; a right click, its menu
 local function NameClicked(self, button)
   local e = self.entry
   if not (e and e.row) then return end
@@ -102,9 +204,7 @@ local function NameClicked(self, button)
   end
   Menu(self, function(_, root)
     root:CreateTitle(e.row.n ~= "" and e.row.n or L.MAIL_BANK_NO_NAME)
-    root:CreateButton(L.MAIL_BANK_RENAME, function()
-      Edit(self, e.row.n, M.BANK_NAME_MAX or 32, function(text) M.BankSetName(e.id, e.i, text); Refresh() end)
-    end)
+    root:CreateButton(L.MAIL_BANK_RENAME, function() EditName(self, e) end)
     root:CreateButton(L.MAIL_BANK_REMOVE, function() M.BankRemove(e.id, e.i); Refresh() end)
   end)
 end
@@ -116,14 +216,19 @@ local function NoteClicked(self, button)
   if button ~= "RightButton" then return end
   Menu(self, function(_, root)
     root:CreateTitle(e.row.n ~= "" and e.row.n or L.MAIL_BANK_NO_NAME)
-    root:CreateButton(L.MAIL_BANK_EDIT_NOTE, function()
-      Edit(self, e.row.t, M.NOTE_MAX or 120, function(text) M.BankSetNote(e.id, e.i, text); Refresh() end)
-    end)
+    root:CreateButton(L.MAIL_BANK_EDIT_NOTE, function() EditNote(self, e) end)
     root:CreateButton(L.MAIL_BANK_CLEAR_NOTE, function() M.BankSetNote(e.id, e.i, ""); Refresh() end)
   end)
 end
 
--- Add a line: its name typed, then what it holds
+-- A double click on a cell: edited there
+local function CellDoubleClicked(self)
+  local e = self.entry
+  if not (e and e.row) then return end
+  if self.isNote then EditNote(self, e) else EditName(self, e) end
+end
+
+-- Add a note: a new line, its name typed, then (Enter) what it holds; left empty (Escape, or nothing typed): taken out
 local function AddClicked(self)
   local id = self.entry and self.entry.add
   if not id then return end
@@ -143,11 +248,20 @@ local function AddClicked(self)
   for _, line in ipairs(lines) do
     local e = line.entry
     if e and e.id == id and e.i == at then
-      Edit(line.name, "", M.BANK_NAME_MAX or 32, function(name)
+      local function Empty()
+        local row = M.BankRows(id)[at]
+        if row and row.n == "" and row.t == "" then M.BankRemove(id, at) end
+        Refresh()
+      end
+      Edit(line.name, "", M.BANK_NAME_MAX or 32, function(name, how)
         M.BankSetName(id, at, name)
         Refresh()
-        Edit(line.note, "", M.NOTE_MAX or 120, function(note) M.BankSetNote(id, at, note); Refresh() end)
-      end)
+        if how == "enter" then
+          Edit(line.note, "", M.NOTE_MAX or 120, function(note) M.BankSetNote(id, at, note); Empty() end, Empty)
+        else
+          Empty()
+        end
+      end, Empty, true)
       return
     end
   end
@@ -183,6 +297,9 @@ local function Line(i)
   l.note = Cell(win, "GameFontHighlight")
   l.name:SetScript("OnClick", NameClicked)
   l.note:SetScript("OnClick", NoteClicked)
+  l.note.isNote = true
+  l.name:SetScript("OnDoubleClick", CellDoubleClicked)
+  l.note:SetScript("OnDoubleClick", CellDoubleClicked)
   -- (the whole note on the mouse, when it is too long for its cell)
   l.note:SetScript("OnEnter", function(self)
     local e = self.entry
