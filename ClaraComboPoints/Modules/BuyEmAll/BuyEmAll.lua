@@ -1,7 +1,8 @@
 -- Clara Combo Points - BuyEmAll Classic 1.0.4 (by Jordy141), built in (QoL.lua). At a merchant,
 -- Shift + click on an item opens a small window to buy any amount of it: the arrows or the
--- keyboard, Stack (up to the next full stack; right-click: a stack less) and Max (as many as fit
--- in the bags and can be paid for). Buying more than a stack asks first (a box turns that off);
+-- keyboard, Stack (up to the next full stack; right-click: a stack less), Max (as many as fit
+-- in the bags and can be paid for) and Complete stack (Clara: what the stacks of it in the bags lack to be full, the
+-- game's own stack size for that item; none there, or all full: a whole stack). Buying more than a stack asks first (a box turns that off);
 -- the purchase goes one stack at a time, half a second apart.
 -- Rewritten for WoW Forever's merchant code (C_MerchantFrame, C_CurrencyInfo, the game's own
 -- Shift + click); its window is made here, only when the module runs. The standalone's setting
@@ -99,7 +100,7 @@ end
 -- The window
 ---------------------------------------------------------------------------
 local frame = CreateFrame("Frame", "ClaraBuyEmAllFrame", UIParent)
-frame:SetSize(230, 134)
+frame:SetSize(230, 158)
 frame:SetFrameStrata("HIGH")
 frame:SetToplevel(true)
 frame:SetClampedToScreen(true)
@@ -138,11 +139,16 @@ local function Button(label, point, x, y, relative)
 end
 local okay = Button(OKAY or "Okay", "RIGHT", -3, 24)
 local cancel = Button(CANCEL or "Cancel", "LEFT", 5, 24)
-local stack = Button(L.BEA_STACK, "BOTTOM", 0, 2, okay)
-local maxButton = Button(L.BEA_MAX, "BOTTOM", 0, 2, cancel)
+local stack = Button(L.BEA_STACK, "BOTTOM", 0, 26, okay)
+local maxButton = Button(L.BEA_MAX, "BOTTOM", 0, 26, cancel)
 stack:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+-- (Clara) Complete stack, the whole width under Stack and Max
+local complete = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+complete:SetSize(160, 22)
+complete:SetText(L.BEA_COMPLETE)
+complete:SetPoint("CENTER", frame, "BOTTOM", 1, 48)
 -- a dialog box: the game's, or Classic's (Look.lua)
-ns:DressDialog(frame, { fill = true, buttons = { okay, cancel, stack, maxButton } })
+ns:DressDialog(frame, { fill = true, buttons = { okay, cancel, stack, maxButton, complete } })
 
 ---------------------------------------------------------------------------
 -- The amount
@@ -162,8 +168,18 @@ local function Lots(n)
   return n + B.preset - rest
 end
 
+-- The amount Complete stack sets: what the stacks of it in the bags lack to be full (none there, or all full: a whole
+-- stack), as much of it as can be bought
+local function CompleteClick()
+  if not B.itemID then return 0 end
+  B.have = GetItemCount(B.itemID) or 0
+  return min(Lots(B.stack - B.have % B.stack), B.max)
+end
+
 local function Update()
   B.stackClick = StackClick()
+  B.completeClick = CompleteClick()
+  complete:SetEnabled(B.completeClick > 0)
   left:SetEnabled(B.split > (B.alt and B.preset or 1))
   right:SetEnabled(B.split < B.max)
   maxButton:SetEnabled(B.split < B.max)
@@ -248,9 +264,11 @@ local LINES = {
   max = { label = "BEA_MAX_PURCH", field = "max",
     { label = "BEA_AFFORD", field = "afford" }, { label = "BEA_FIT", field = "fit" },
     { label = "BEA_AVAILABLE", field = "available", hide = function() return B.available <= 1 end } },
+  complete = { label = "BEA_COMPLETE_PURCH", field = "completeClick",
+    { label = "BEA_HAVE", field = "have" }, { label = "BEA_STACK_SIZE", field = "stack" } },
 }
 local function Tooltip(button)
-  local lines = LINES[button == maxButton and "max" or "stack"]
+  local lines = LINES[button == maxButton and "max" or button == complete and "complete" or "stack"]
   local total = B[lines.field] or 0
   GameTooltip:SetOwner(button, "ANCHOR_BOTTOMRIGHT")
   GameTooltip:SetText(L[lines.label] .. "|cffffffff - |r" .. GREEN_FONT_COLOR_CODE .. total .. "|r")
@@ -263,7 +281,7 @@ local function Tooltip(button)
   end
   GameTooltip:Show()
 end
-for _, b in ipairs({ stack, maxButton }) do
+for _, b in ipairs({ stack, maxButton, complete }) do
   b:SetScript("OnEnter", Tooltip)
   b:SetScript("OnLeave", GameTooltip_Hide)
 end
@@ -273,6 +291,7 @@ right:SetScript("OnClick", function() B.typing = false; SetSplit(B.split + (B.al
 okay:SetScript("OnClick", function() Verify() end)
 cancel:SetScript("OnClick", function() frame:Hide() end)
 maxButton:SetScript("OnClick", function(self) B.typing = false; SetSplit(B.max); Tooltip(self) end)
+complete:SetScript("OnClick", function(self) B.typing = false; SetSplit(B.completeClick); Tooltip(self) end)
 stack:SetScript("OnClick", function(self, button)
   B.typing = false
   if button == "RightButton" then
@@ -352,6 +371,7 @@ local function Open(button)
     B.fit = most > 0 and max(0, most - have) or 10000000
   else
     local itemID = tonumber(link:match("item:(%d+)"))
+    B.itemID = itemID
     B.stack = max(1, maxStack)
     B.fit = itemID and Fit(itemID, B.stack) or 0
   end
@@ -422,3 +442,5 @@ login:SetScript("OnEvent", function(self)
   self:UnregisterEvent("PLAYER_LOGIN")
   RegisterSettings()
 end)
+ns.BuyEmAllComplete = complete -- (for its test)
+ns.BuyEmAllAmount = function() return B.split end -- (for its test)
