@@ -184,6 +184,7 @@ Modules\Mail\MailData.lua
 Modules\Mail\MailUI.lua
 Modules\Mail\MailItems.lua
 Modules\Mail\MailExtra.lua
+Modules\Mail\MailBank.lua
 Modules\Money\Money.lua
 Modules\Money\MoneyUI.lua
 Modules\Prices\Prices.lua

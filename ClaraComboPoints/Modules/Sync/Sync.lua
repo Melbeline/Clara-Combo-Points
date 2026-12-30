@@ -151,7 +151,7 @@ S.Canon = Canon
 -- another's from its file)
 ---------------------------------------------------------------------------
 local K = {}
-local ORDER = { "c", "r", "i", "o", "h", "s", "a", "p", "n", "g", "v", "f", "m", "x", "w", "k" } -- (categories before the characters in them)
+local ORDER = { "c", "r", "i", "o", "b", "h", "s", "a", "p", "n", "g", "v", "f", "m", "x", "w", "k" } -- (categories before the characters in them)
 
 local function Union(a, b)
   for k in pairs(a or {}) do b[k] = true end
@@ -239,6 +239,40 @@ if M then
     union = function(key, rec)
       if rec and not M.db.own[key] and Id.IsWhole(key) then M.db.own[key] = true end
       return false
+    end,
+  }
+  -- the banks' contents (MailBank.lua): an account's lines, whole
+  K.b = { buckets = 1,
+    keys = function(d, out) for k in pairs(d.mail.bank or {}) do out[k] = true end for k in pairs(d.mail.st.b or {}) do out[k] = true end end,
+    stamp = function(d, key) return (d.mail.st.b or {})[key] or 0 end,
+    get = function(d, key)
+      local rows = (d.mail.bank or {})[key]
+      if not rows then return nil end
+      local out = {}
+      for i, row in ipairs(rows) do out[i] = { n = row.n, t = row.t } end
+      return out
+    end,
+    put = function(key, rec, at)
+      if type(key) ~= "string" then return end
+      local db = M.db
+      db.bank = db.bank or {}
+      if type(rec) == "table" then
+        local rows = {}
+        for _, row in ipairs(rec) do
+          if #rows >= (M.BANK_MAX or 60) then break end
+          if type(row) == "table" and type(row.n) == "string" and type(row.t) == "string" then
+            rows[#rows + 1] = { n = row.n:sub(1, M.BANK_NAME_MAX or 32), t = row.t:sub(1, M.NOTE_MAX or 120) }
+          end
+        end
+        db.bank[key] = rows
+      else
+        db.bank[key] = nil
+      end
+      db.st.b = db.st.b or {}
+      db.st.b[key] = at
+    end,
+    union = function(key, rec) -- (the same time on both sides: theirs taken when none here)
+      return type(rec) == "table" and not (M.db.bank and M.db.bank[key])
     end,
   }
 end

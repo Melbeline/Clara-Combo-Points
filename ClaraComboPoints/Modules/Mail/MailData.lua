@@ -44,6 +44,10 @@ end
 local NOTE_MAX = 120
 M.NOTE_MAX = NOTE_MAX
 
+-- the banks' contents: at most this many lines an account, a name this long
+local BANK_MAX, BANK_NAME_MAX = 60, 32
+M.BANK_MAX, M.BANK_NAME_MAX = BANK_MAX, BANK_NAME_MAX
+
 -- the saved data checked: what is not as it should be is dropped
 local function Clean(db)
   db = type(db) == "table" and db or {}
@@ -82,6 +86,25 @@ local function Clean(db)
       end
     end
   end
+  -- the banks' contents (MailBank.lua): for each WoW account (its id, Money.lua), its characters and what each holds,
+  -- in the player's order
+  local bank = {}
+  if type(db.bank) == "table" then
+    for id, list in pairs(db.bank) do
+      if type(id) == "string" and type(list) == "table" then
+        local rows = {}
+        for _, row in ipairs(list) do
+          if #rows >= BANK_MAX then break end
+          if type(row) == "table" and type(row.n) == "string" then
+            local n = row.n:gsub("[\r\n|]", ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, BANK_NAME_MAX)
+            local t = type(row.t) == "string" and row.t:gsub("[\r\n|]", " "):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, NOTE_MAX) or ""
+            if n ~= "" or t ~= "" then rows[#rows + 1] = { n = n, t = t } end
+          end
+        end
+        bank[id] = rows
+      end
+    end
+  end
   local own = {}
   if type(db.own) == "table" then
     for key, on in pairs(db.own) do if type(key) == "string" and on == true then own[key] = true end end
@@ -93,7 +116,7 @@ local function Clean(db)
   end
   -- when each entry last changed (the sync between the WoW accounts, Modules/Sync): st[kind][key] = time
   local st = {}
-  for _, kind in ipairs({ "r", "c", "i", "o" }) do
+  for _, kind in ipairs({ "r", "c", "i", "o", "b" }) do
     st[kind] = {}
     local from = type(db.st) == "table" and type(db.st[kind]) == "table" and db.st[kind] or {}
     for key, at in pairs(from) do
@@ -132,7 +155,7 @@ local function Clean(db)
   if sort == "custom" then sort = "last" end
   if #order == 0 then orderAt = nil end
   return { categories = categories, recipients = recipients, items = items, own = own, sort = sort, nextId = nextId,
-    open = db.open == true or nil, st = st, guids = guids, order = order, orderAt = orderAt,
+    open = db.open == true or nil, bank = bank, bankOpen = db.bankOpen == true or nil, st = st, guids = guids, order = order, orderAt = orderAt,
     fixed = db.fixed == true or nil }
 end
 
@@ -312,12 +335,96 @@ function M.ClearCategories(name)
   if r then wipe(r.cats); Stamp("r", (Key(name))) end
 end
 
--- The player's note on a name (nil: none); set: written, "" or nil: taken away
+---------------------------------------------------------------------------
+-- The banks' contents (MailBank.lua's window): an account's lines { n = character, t = what it holds }
+---------------------------------------------------------------------------
+local function BankStamp(id) if Stamp then Stamp("b", id) end end -- (no sync in the Light version)
+function M.BankRows(id)
+  if not (M.db and type(id) == "string") then return {} end
+  M.db.bank[id] = M.db.bank[id] or {}
+  return M.db.bank[id]
+end
+local function Trim(text, max, keep)
+  text = type(text) == "string" and text:gsub(keep and "[\r\n|]" or "[\r\n|]", " "):gsub("^%s+", ""):gsub("%s+$", "") or ""
+  return text:sub(1, max)
+end
+-- A line added at the end (its name, its note), or nil past the most
+function M.BankAdd(id, name, note)
+  local rows = M.BankRows(id)
+  if #rows >= BANK_MAX then return nil end
+  rows[#rows + 1] = { n = Trim(name, BANK_NAME_MAX), t = Trim(note, NOTE_MAX) }
+  BankStamp(id)
+  return #rows
+end
+function M.BankSetName(id, i, name)
+  local row = M.BankRows(id)[i]
+  if not row then return false end
+  row.n = Trim(name, BANK_NAME_MAX)
+  BankStamp(id)
+  return true
+end
+function M.BankSetNote(id, i, note)
+  local row = M.BankRows(id)[i]
+  if not row then return false end
+  row.t = Trim(note, NOTE_MAX)
+  BankStamp(id)
+  return true
+end
+function M.BankRemove(id, i)
+  local rows = M.BankRows(id)
+  if not rows[i] then return false end
+  table.remove(rows, i)
+  BankStamp(id)
+  return true
+end
+-- The line of a character (any account's): id, its index, the line
+function M.BankFind(name)
+  local key = type(name) == "string" and name:lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if not (M.db and key and key ~= "") then return nil end
+  for id, rows in pairs(M.db.bank) do
+    for i, row in ipairs(rows) do
+      if row.n:lower() == key then return id, i, row end
+    end
+  end
+end
+-- Lines pasted (one a line: "Name = what it holds", or a tab between them; "[ACCOUNT]" or an account's name alone
+-- starts that account's): added to the accounts given (sections: { name = id }), else to id; the same name in an
+-- account: its note replaced. Returns how many.
+function M.BankImport(text, id, sections)
+  if type(text) ~= "string" then return 0 end
+  local n, at = 0, id
+  for line in (text .. "\n"):gmatch("(.-)\r?\n") do
+    line = line:gsub("^%s+", ""):gsub("%s+$", "")
+    local head = line:match("^%[(.-)%]$") or (not line:find("[=\t]") and line ~= "" and line)
+    local sectionId = head and sections and sections[head:lower()]
+    if sectionId then
+      at = sectionId
+    elseif line ~= "" and at then
+      local name, note = line:match("^(.-)%s*=%s*(.*)$")
+      if not name then name, note = line:match("^(.-)\t+(.*)$") end
+      if name and name ~= "" then
+        local rows, done = M.BankRows(at), false
+        for i, row in ipairs(rows) do
+          if row.n:lower() == name:lower() then M.BankSetNote(at, i, note); done = true break end
+        end
+        if not done and M.BankAdd(at, name, note) then done = true end
+        if done then n = n + 1 end
+      end
+    end
+  end
+  return n
+end
+
+-- The player's note on a name (nil: none): its line in the banks' contents first, else the one on its name in the list
 function M.Note(name)
+  local _, _, row = M.BankFind(name)
+  if row and row.t ~= "" then return row.t end
   local r = M.Recipient(name)
   return r and r.note or nil
 end
 function M.SetNote(name, text)
+  local id, i = M.BankFind(name)
+  if id then return M.BankSetNote(id, i, text) end -- (its line there: the same note)
   local r = M.Recipient(name)
   if not r then return false end
   text = type(text) == "string" and text:gsub("[\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, NOTE_MAX) or ""
