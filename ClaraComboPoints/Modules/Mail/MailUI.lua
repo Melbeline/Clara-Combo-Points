@@ -165,32 +165,12 @@ local function Choose(r)
   if M.Chosen then M.Chosen(r.name) end
 end
 
--- its note: on the name's line, at its right, as big as the name (the tooltip's right text put back as it was once
--- the tooltip hides, for the game's other tooltips)
-local noteFontHooked
-local function NoteBig()
-  local right = _G.GameTooltipTextRight1
-  if not (right and right.SetFontObject and GameTooltipHeaderText) then return end
-  right:SetFontObject(GameTooltipHeaderText)
-  if not noteFontHooked and GameTooltip.HookScript then
-    noteFontHooked = true
-    GameTooltip:HookScript("OnHide", function()
-      if right.GetFontObject and right:GetFontObject() == GameTooltipHeaderText and GameTooltipText then right:SetFontObject(GameTooltipText) end
-    end)
-  end
-end
-
 local function NameTooltip(self)
   local r = self.entry
   if not (r and GameTooltip) then return end
   GameTooltip:SetOwner(self, "ANCHOR_TOP")
-  local note = M.Note and M.Note(r.name)
-  if note then
-    GameTooltip:AddDoubleLine(r.name, note, 1, 1, 1, 1, 1, 1)
-    NoteBig()
-  else
-    GameTooltip:SetText(r.name, 1, 1, 1)
-  end
+  local note = M.Note and M.Note(r.name) -- (its note: after the name, on its line, "Name - note")
+  GameTooltip:SetText(note and (r.name .. " - " .. note) or r.name, 1, 1, 1)
   local names = M.CategoryNames(r.name)
   if #names > 0 then
     GameTooltip:AddLine(table.concat(names, ", "), 1, .82, 0, true)
