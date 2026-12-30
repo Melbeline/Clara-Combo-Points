@@ -26,7 +26,7 @@ local NAME_W = 0.42       -- the names' column, of a part's width
 local COL_W, COL_MIN, COL_MAX = 340, 240, 640 -- a column's width: at first, at least, at most
 local VIEW_MAX, VIEW_MIN = 560, 150 -- how high the parts' view goes at first (taller: scrolled), at least
 
-local win, editor, scroll, child, upButton, downButton, grip, mark
+local win, editor, scroll, child, upButton, downButton, grip
 local parts = {}  -- an account's part: its frames, by its id
 local drag        -- an account's name being dragged: { id, target }
 local sizing      -- the corner being dragged: { x, y, w, h }
@@ -51,7 +51,7 @@ local function Parts()
 end
 M.BankParts = Parts -- (for its test)
 
-local Refresh, AddClicked
+local Refresh, AddClicked, Anchor
 
 -- The editing box, over a cell: what is typed kept by Enter (onKeep(text, "enter")) or by a click elsewhere
 -- (onKeep(text, "away")); Escape leaves it as it was (onCancel)
@@ -237,8 +237,8 @@ local function Layout()
 end
 
 -- The columns: each a list of parts ({ id, name }), as the player arranged them; an account not placed yet: at the end
--- of the last column; one gone: left out
-local function Columns()
+-- of the last column; one gone: left out. (While a name is dragged: as they would be once it is put down there.)
+local function RealColumns()
   local list, byId = Parts(), {}
   for _, part in ipairs(list) do byId[part.id] = part end
   local cols, placed = {}, {}
@@ -256,6 +256,10 @@ local function Columns()
     end
   end
   return cols
+end
+local function Columns()
+  if drag and drag.preview then return drag.preview end
+  return RealColumns()
 end
 M.BankColumns = Columns -- (for its test)
 
@@ -356,6 +360,18 @@ local function Part(id)
   end)
   head:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   part.head = head
+  -- while its name is dragged: a gold frame round it, where it would go
+  part.glow = {}
+  for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
+    { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
+    local edge = f:CreateTexture(nil, "OVERLAY")
+    edge:SetColorTexture(1, .82, 0, .9)
+    edge:SetPoint(side[1], f, side[1], 0, 0)
+    edge:SetPoint(side[2], f, side[2], 0, 0)
+    if side[3] then edge:SetWidth(side[3]) else edge:SetHeight(side[4]) end
+    edge:Hide()
+    part.glow[#part.glow + 1] = edge
+  end
   local add = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
   add:SetHeight(ADD_H - 4)
   add:SetNormalFontObject(GameFontNormalSmall)
@@ -387,7 +403,9 @@ function Refresh()
       f:ClearAllPoints()
       f:SetPoint("TOPLEFT", child, "TOPLEFT", (c - 1) * (colW + COL_GAP), -y)
       f:SetSize(colW, PartH(info.id))
-      f:SetAlpha(drag and drag.id == info.id and .35 or 1)
+      local dragged = drag and drag.id == info.id
+      f:SetAlpha(dragged and .8 or 1)
+      for _, edge in ipairs(part.glow) do edge:SetShown(dragged and true or false) end
       f:Show()
       part.head.text:SetText(info.name)
       local rows = M.BankRows(info.id)
@@ -430,6 +448,7 @@ function Refresh()
   downButton:SetShown(most > 0)
   upButton:SetEnabled(at > 0)
   downButton:SetEnabled(at < most)
+  Anchor() -- (its height known: under the Recipients window, or beside it when there is no room)
   local notes = M.UI and M.UI.Notes and M.UI.Notes() -- (the Notes button: pressed while this is shown)
   if notes then if win:IsShown() then notes:LockHighlight() else notes:UnlockHighlight() end end
 end
@@ -480,7 +499,7 @@ function AddClicked(self)
 end
 
 ---------------------------------------------------------------------------
--- An account's name dragged: its part moved, where the gold mark shows
+-- An account's name dragged: the window shown as it would be (the part framed in gold where it would go), put there
 ---------------------------------------------------------------------------
 local function Cursor()
   local x, y = GetCursorPosition()
@@ -493,7 +512,7 @@ local function Target()
   local x, y = Cursor()
   local left, top = child:GetLeft(), child:GetTop()
   if not (left and top) then return nil end
-  local cols, colW = Columns(), ColW()
+  local cols, colW = drag and drag.base or RealColumns(), ColW() -- (the places as they were when the drag began)
   local cx = x - left
   local c = math.floor(cx / (colW + COL_GAP)) + 1
   if cx < 0 then return { new = 1 } end
@@ -510,75 +529,71 @@ local function Target()
   return { col = c, at = #cols[c] + 1 }
 end
 
-local function Mark(target)
-  if not target then mark:Hide() return end
-  local cols, colW = Columns(), ColW()
-  mark:ClearAllPoints()
-  if target.new then
-    local x = (target.new - 1) * (colW + COL_GAP) - COL_GAP / 2
-    mark:SetSize(3, math.max(40, child:GetHeight()))
-    mark:SetPoint("TOP", child, "TOPLEFT", x, 0)
-  else
-    local yAt = 0
-    for n = 1, target.at - 1 do yAt = yAt + PartH(cols[target.col][n].id) + PART_GAP end
-    mark:SetSize(colW, 3)
-    mark:SetPoint("LEFT", child, "TOPLEFT", (target.col - 1) * (colW + COL_GAP), -(yAt - (target.at > 1 and PART_GAP / 2 or 0)))
+local function Copy(cols)
+  local out = {}
+  for c, col in ipairs(cols) do
+    out[c] = {}
+    for n, part in ipairs(col) do out[c][n] = part end
   end
-  mark:Show()
+  return out
+end
+
+-- The columns once that part is put there: taken out of its own (a column left empty: gone, the places after it one
+-- less), then put in its place
+local function Arrange(cols, id, target)
+  cols = Copy(cols)
+  if not target then return cols end
+  local moved, from
+  for c, col in ipairs(cols) do
+    for n = #col, 1, -1 do if col[n].id == id then moved, from = table.remove(col, n), c end end
+  end
+  if not moved then return cols end
+  target = { col = target.col, at = target.at, new = target.new }
+  if #cols[from] == 0 then
+    table.remove(cols, from)
+    if target.col and target.col > from then target.col = target.col - 1
+    elseif target.col == from then target.col, target.new = nil, from end
+    if target.new and target.new > from then target.new = target.new - 1 end
+  end
+  if target.new then
+    table.insert(cols, math.max(1, math.min(target.new, #cols + 1)), { moved })
+  else
+    local col = cols[target.col]
+    if not col then table.insert(cols, { moved }) else table.insert(col, math.min(target.at, #col + 1), moved) end
+  end
+  return cols
+end
+
+local function Same(a, b)
+  return a and b and a.col == b.col and a.at == b.at and a.new == b.new
 end
 
 function StartDrag(id)
   if editor and editor:IsShown() then editor:Hide() end
   if GameTooltip then GameTooltip:Hide() end
-  drag = { id = id }
+  drag = { id = id, base = RealColumns() }
   Refresh()
+  -- the window shown as it would be, the part where it would go, as the mouse moves
   win:SetScript("OnUpdate", function()
-    drag.target = Target()
-    Mark(drag.target)
+    local target = Target()
+    if target and not Same(target, drag.target) then
+      drag.target = target
+      drag.preview = Arrange(drag.base, id, target)
+      Refresh()
+    end
   end)
 end
 
--- The part put where the mark is (a column left empty: gone)
-local function Move(id, target)
-  local cols = Columns()
-  local moved
-  for _, col in ipairs(cols) do
-    for n = #col, 1, -1 do if col[n].id == id then moved = table.remove(col, n) end end
-  end
-  if not (moved and target) then return end
-  local old = {}
-  for c, col in ipairs(cols) do old[c] = col end
-  if target.new then
-    table.insert(cols, math.min(target.new, #cols + 1), { moved })
-  else
-    local col = cols[target.col]
-    if not col then table.insert(cols, { moved }) else table.insert(col, math.min(target.at, #col + 1), moved) end
-  end
-  local kept = {}
-  for _, col in ipairs(cols) do if #col > 0 then kept[#kept + 1] = col end end
-  SaveColumns(kept)
-end
+local function Move(id, target) SaveColumns(Arrange(RealColumns(), id, target)) end
 M.BankMove = function(id, target) Move(id, target); Refresh() end -- (for its test)
 
 function StopDrag()
   if not drag then return end
   win:SetScript("OnUpdate", nil)
   local d = drag
+  local target = d.target or Target()
   drag = nil
-  mark:Hide()
-  d.target = d.target or Target()
-  -- (a column taken out from before its own: the target column counted without it)
-  local cols = Columns()
-  if d.target and d.target.col then
-    for c, col in ipairs(cols) do
-      if #col == 1 and col[1].id == d.id and c < d.target.col then d.target.col = d.target.col - 1 end
-    end
-  elseif d.target and d.target.new then
-    for c, col in ipairs(cols) do
-      if #col == 1 and col[1].id == d.id and c < d.target.new then d.target.new = d.target.new - 1 end
-    end
-  end
-  Move(d.id, d.target)
+  Move(d.id, target)
   Refresh()
 end
 
@@ -608,17 +623,30 @@ end
 ---------------------------------------------------------------------------
 -- The window
 ---------------------------------------------------------------------------
--- Its place: under the Recipients window when that one is beside the mail window, else beside the mail window
-local function Anchor()
+-- Its place, never over the Recipients window: under it when that one is beside the mail window (beside it, when
+-- there is no room under it), else beside the mail window (the Recipients window being above it). Looked at again each
+-- time either window changes.
+function Anchor()
+  if not win then return end
   local panel = UI().Panel and UI().Panel()
   win:ClearAllPoints()
-  if panel and panel:IsShown() and MailFrame and panel:GetLeft() and MailFrame:GetRight()
-    and panel:GetLeft() >= MailFrame:GetRight() - 1 then
-    win:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -2)
+  local beside = false
+  if panel and panel:IsShown() and MailFrame then
+    local _, rel, relPoint = panel:GetPoint(1)
+    beside = rel == MailFrame and relPoint == "TOPRIGHT"
+  end
+  if beside then
+    local bottom = panel:GetBottom()
+    if bottom and bottom - (win:GetHeight() or 0) - 2 < 0 then
+      win:SetPoint("TOPLEFT", panel, "TOPRIGHT", 4, 0)
+    else
+      win:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -2)
+    end
   elseif MailFrame then
     win:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 4, 0)
   end
 end
+M.BankAnchor = function() if win and win:IsShown() then Anchor() end end
 
 local function Arrow(dir, onClick)
   local b = CreateFrame("Button", nil, win)
@@ -688,10 +716,6 @@ local function Build()
   upButton:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD + 4, -(TITLE_H + 10))
   downButton = Arrow("Down", function() Scroll(-1) end)
   downButton:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD + 4, 22)
-  -- where a dragged part would go: a gold line
-  mark = child:CreateTexture(nil, "OVERLAY")
-  mark:SetColorTexture(1, .82, 0, .9)
-  mark:Hide()
   -- the corner: drag to resize; a right click: the size it had at first
   grip = CreateFrame("Button", "ClaraMailBankGrip", win)
   grip:SetSize(16, 16)
@@ -719,7 +743,7 @@ local function Build()
   win.grip = grip
   win:SetScript("OnHide", function()
     if editor then editor:Hide() end
-    if drag then drag = nil; mark:Hide() end
+    if drag then drag = nil end
     sizing = nil
     win:SetScript("OnUpdate", nil)
   end)

@@ -1849,13 +1849,21 @@ end
 -- @param container An optional container frame to feed the options into
 -- @param ... The path to open after creating the options window (see `:SelectGroup` for details)
 function AceConfigDialog:Open(appName, container, ...)
+	-- Clara: Escape closes the options windows without replacing the game's CloseSpecialWindows (replaced, the
+	-- game's Escape path ran in the addon's name from then on: the game menu it opened, then Edit Mode from it, failed
+	-- on WoW Forever's secret values, "execution tainted"). A named frame in UISpecialFrames instead, shown while an
+	-- options window is open: the game's own CloseSpecialWindows hides it (and counts it as a window closed), and
+	-- hidden it closes them all.
 	if not old_CloseSpecialWindows then
-		old_CloseSpecialWindows = CloseSpecialWindows
-		CloseSpecialWindows = function()
-			local found = old_CloseSpecialWindows()
-			return self:CloseAll() or found
-		end
+		old_CloseSpecialWindows = true
+		local proxy = CreateFrame("Frame", "ClaraAceConfigDialogEscape", UIParent)
+		proxy:Hide()
+		proxy:SetScript("OnHide", function() if next(AceConfigDialog.OpenFrames) then AceConfigDialog:CloseAll() end end)
+		proxy:SetScript("OnUpdate", function(f) if not next(AceConfigDialog.OpenFrames) then f:Hide() end end)
+		if UISpecialFrames then tinsert(UISpecialFrames, "ClaraAceConfigDialogEscape") end
+		AceConfigDialog.claraEscape = proxy
 	end
+	if AceConfigDialog.claraEscape then AceConfigDialog.claraEscape:Show() end
 	local app = reg:GetOptionsTable(appName)
 	if not app then
 		error(("%s isn't registed with AceConfigRegistry, unable to open config"):format(appName), 2)

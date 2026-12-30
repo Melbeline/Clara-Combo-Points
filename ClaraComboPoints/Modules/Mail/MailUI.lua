@@ -836,6 +836,7 @@ function Anchor()
     panel:SetWidth(math.max(338, mail:GetWidth() or 338, need))
   end
   panel:SetHeight(Height())
+  if M.BankAnchor then M.BankAnchor() end -- (the banks' contents kept clear of it)
 end
 
 local function Build()
