@@ -11,6 +11,24 @@ if ACT == "qol" then
   GetBuildInfo = function() return "1.60.1", "70000", "Oct 1 2026", 16001 end
   ClaraComboPointsDB = { qol = { buyemall = false, leatrix = false, nodesight = false, wst = false, dynamiccam = false } }
 end
+if SCENE:find("^mailbank") then -- the banks' contents (Modules/Mail/MailBank.lua), as test288 sets them
+  GetBuildInfo = function() return "1.60.1", "70000", "Oct 1 2026", 16001 end
+  ClaraComboPointsDB = { qol = { lfgforever = false, whatstraining = false, doesitdie = false, enhancedraidframes = false,
+    buyemall = false, leatrix = false, nodesight = false, wst = false, dynamiccam = false, dialogkey = false,
+    xtolevel = false, minimapdrawer = false, classicui = false } }
+  MailFrame = CreateFrame("Frame", "MailFrame", UIParent)
+  MailFrame:SetSize(338, 424)
+  MailFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -60)
+  SendMailFrame = CreateFrame("Frame", "SendMailFrame", MailFrame)
+  SendMailFrame:SetAllPoints(MailFrame)
+  SendMailNameEditBox = CreateFrame("EditBox", "SendMailNameEditBox", SendMailFrame)
+  SendMailNameEditBox:SetSize(109, 25)
+  SendMailNameEditBox:SetPoint("TOPLEFT", SendMailFrame, "TOPLEFT", 90, -30)
+  SendMailCancelButton = CreateFrame("Button", "SendMailCancelButton", SendMailFrame)
+  SendMailCancelButton:SetSize(80, 22)
+  SendMailCancelButton:SetPoint("BOTTOMRIGHT", SendMailFrame, "BOTTOMRIGHT", -7, 4)
+  UnitLevel = function() return 60 end
+end
 if SCENE:find("^craft") then -- Reverse Engineering's panel (Modules/Crafting), as test58 sets it
   GetBuildInfo = function() return "1.60.1", "70000", "Oct 1 2026", 16001 end
   ClaraComboPointsDB = { qol = { buyemall = false, leatrix = false, nodesight = false, wst = false, dynamiccam = false,
@@ -146,6 +164,23 @@ if ACT == "edit" then
   if ClaraComboPointsOptions then ClaraComboPointsOptions:Hide() end
   ns.db.rows.above[1] = { 1943, 6774 }; ns.db.rows.below[1] = { 703 }
   ns:SetIconsLocked(false); ns:ApplyAll()
+end
+if SCENE:find("^mailbank") then
+  if ClaraComboPointsHUD then ClaraComboPointsHUD:Hide() end
+  local Mail, G = ns.Mail, ns.Money
+  G.db.accounts[G.db.me] = { n = "ICKSTU", at = 1 }
+  G.db.accounts.acc2 = { n = "WANJ", at = 1 }
+  G.db.accounts.acc3 = { n = "WoW1", at = 1 }
+  G.db.chars["cara est-"] = { a = "acc2", n = "Cara", s = "Est", m = 0, l = 10, at = 1 }
+  G.db.chars["eli x-"] = { a = "acc3", n = "Eli", s = "X", m = 0, l = 10, at = 1 }
+  if ns.Sync then ns.Sync.OwnAccount = function(id) return id == "acc2" or id == "acc3" end end
+  Mail.BankImport("ICKSTU\nAna Nord = Enchanting reagents\nBea Sud = Rare reagents\nIda Ciel = Herbs\nJo Lac = Engineering and smithing stock\n"
+    .. "Kim Pré = Consumables\nLea Roc = Patterns and plans\nWANJ\nCara Est = Cloth\nDana Vent = Trinkets, rare and random\n"
+    .. "Fay Bois = Leather\nGus Rive = Pearls and gems\nWoW1\nEli Mer = Potions", G.db.me, { ickstu = G.db.me, wanj = "acc2", wow1 = "acc3" })
+  M.Fire("MAIL_SHOW")
+  Mail.toggle:Click()
+  if SCENE == "mailbank_cols" then Mail.BankMove("acc2", { new = 2 }) end
+  Mail.ToggleBank(true)
 end
 if SCENE:find("^craft") then
   if ClaraComboPointsHUD then ClaraComboPointsHUD:Hide() end

@@ -21,9 +21,23 @@ def measure(path, size, text):
     if key not in _FONT_CACHE:
         _FONT_CACHE[key] = _IF.truetype(file, size)
     return _FONT_CACHE[key].getlength(str(text)) * squeeze
+import xml.etree.ElementTree as _ET
+def _xconv(e):
+    t = L.table_from({"tag": e.tag.split("}", 1)[-1], "text": e.text or ""})
+    t["attr"] = L.table_from({k.split("}", 1)[-1]: v for k, v in e.attrib.items()})
+    for i, c in enumerate(e, 1):
+        t[i] = _xconv(c)
+    return t
+def xmltree(path):
+    """an XML file of the addon as the game reads it (None: no such file)"""
+    if not _os.path.isfile(str(path)):
+        return None
+    return _xconv(_ET.parse(str(path)).getroot())
 g = L.globals()
+g.XMLTREE = xmltree
 g.MEASURE = measure
 g.ADDON_DIR, g.SCENE, g.OUT_FILE = addon, scene, ops_file
+g.TOOLS_DIR = tools
 g.LANG, g.SKIN, g.TAB, g.PAGE = extra.get("lang"), extra.get("skin"), extra.get("tab"), extra.get("page")
 g.ACT = extra.get("act")
 L.execute(open(f"{tools}/wowmock.lua").read())
