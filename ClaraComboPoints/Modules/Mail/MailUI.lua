@@ -391,6 +391,36 @@ local function LayChips()
     x = x + w + 4
   end
   for i = #list + 1, #chips do chips[i]:Hide() end
+  -- after them: Notes, the banks' contents (MailBank.lua) opened or shut
+  if M.ToggleBank then
+    local b = chips.notes
+    if not b then
+      b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+      b:SetHeight(CHIP_H - 2)
+      b:SetNormalFontObject(GameFontNormalSmall)
+      b:SetHighlightFontObject(GameFontHighlightSmall)
+      b:SetText(L.MAIL_NOTES)
+      b:SetScript("OnClick", function() ClickSound(); M.ToggleBank() end)
+      b:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L.MAIL_BANK_TITLE)
+        GameTooltip:AddLine(L.MAIL_NOTES_TIP, 1, 1, 1, true)
+        GameTooltip:Show()
+      end)
+      b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+      Skin("button", b)
+      chips.notes = b
+    end
+    local fs = b:GetFontString()
+    local w = math.ceil((fs and fs:GetStringWidth() or 40) + 16)
+    if x > 0 and x + w > width then x, line = 0, line + 1 end
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD + x, -(TITLE_H + SORT_ROW_H + (line - 1) * CHIP_H))
+    b:SetWidth(w)
+    b:Show()
+    if M.BankShown and M.BankShown() then b:LockHighlight() else b:UnlockHighlight() end
+  end
   chipLines = line
   chips.count = #list
 end
@@ -415,6 +445,18 @@ local function Place()
   LayChips()
   panel:SetHeight(Height())
   local w = panel:GetWidth()
+  -- the title: in the middle of the title bar, or of the room left of Export when Export would cover it
+  local tt = panel.TitleContainer and panel.TitleContainer.TitleText
+  if tt and exportButton and exportButton:GetLeft() and panel:GetLeft() then
+    local exportAt = exportButton:GetLeft() - panel:GetLeft()
+    local half = math.ceil((tt:GetStringWidth() or 0) / 2) + 4
+    tt:ClearAllPoints()
+    if w / 2 + half <= exportAt then
+      tt:SetPoint("CENTER", panel.TitleContainer, "CENTER", 0, 0)
+    else
+      tt:SetPoint("CENTER", panel, "TOPLEFT", math.floor((PAD + exportAt) / 2), -(TITLE_H / 2) + 1)
+    end
+  end
   local inner = w - 2 * PAD - ARROWS_W
   local cellW = math.max(math.floor((inner - (COLS - 1) * GAP) / COLS), NeedCell())
   panel.cellW = cellW
@@ -805,10 +847,10 @@ local function Build()
   local title = L.MAIL_TITLE
   if panel.SetTitle then panel:SetTitle(title) elseif panel.TitleContainer then panel.TitleContainer.TitleText:SetText(title) end
   local titleText = panel.TitleContainer and panel.TitleContainer.TitleText
-  if titleText then -- (left: Export and Import take the right of the title bar)
+  if titleText then -- (in the middle of the title bar, as the mail window's own)
     titleText:ClearAllPoints()
-    titleText:SetPoint("LEFT", panel.TitleContainer, "LEFT", PAD, 0)
-    titleText:SetJustifyH("LEFT")
+    titleText:SetPoint("CENTER", panel.TitleContainer, "CENTER", 0, 0)
+    titleText:SetJustifyH("CENTER")
   end
   local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 1, 0)
@@ -1126,3 +1168,7 @@ end
 function M.OnClose()
   if textBox then textBox:Hide() end
 end
+
+-- For the banks' contents (MailBank.lua): this window's look and helpers
+M.UI = { Skin = Skin, ClickSound = ClickSound, ToggleMenu = ToggleMenu, TextBox = TextBox,
+  Panel = function() return panel end, Notes = function() return chips.notes end, Refresh = function() if panel and panel:IsShown() then Refresh() end end }
