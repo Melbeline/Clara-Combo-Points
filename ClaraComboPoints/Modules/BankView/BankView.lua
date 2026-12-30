@@ -186,6 +186,9 @@ local state -- (the window's: below)
 -- The characters listed: the character played, and the player's characters whose bank or bags were seen (the list grows
 -- as each one logs in); only one account's when its menu picked one; sorted as the gear's menu says.
 -- (The others the data knows, mailed to and never logged in here, are not listed.)
+-- WoW Forever's worlds, as Identity.lua names them, and as shown
+local WORLDS = { { "PvE", "PvE" }, { "PvP", "PvP" }, { "RPPvP", "RP-PvP" }, { "RP", "RP" }, { "Hardcore", "Hardcore" } }
+
 local function Characters(all)
   local list, here = {}, false
   for key, c in pairs(C.db and C.db.chars or {}) do
@@ -198,6 +201,17 @@ local function Characters(all)
   if account and AccountsShown() then
     local kept = {}
     for _, key in ipairs(list) do if AccountOf(key) == account then kept[#kept + 1] = key end end
+    list = kept
+  end
+  -- the worlds ticked (a right click on the chest, top left): every one ticked, every character; else only the
+  -- characters of the worlds ticked (one whose world is not known yet: left out), the character played kept whichever
+  local hidden = not all and ns.sv and type(ns.sv.bankViewHide) == "table" and next(ns.sv.bankViewHide) and ns.sv.bankViewHide
+  if hidden and ns.Id and ns.Id.RulesetOf then
+    local kept = {}
+    for _, key in ipairs(list) do
+      local world = ns.Id.RulesetOf(key)
+      if key == Me() or (world and not hidden[world]) then kept[#kept + 1] = key end
+    end
     list = kept
   end
   local sort, me = Sort(), Me()
@@ -953,6 +967,57 @@ local function Build()
   Call(divider, "SetAtlas", "bank-divider", true)
   Call(divider, "SetScale", 0.48)
   divider:SetPoint("BOTTOM", 0, 220)
+
+  -- the chest (the portrait): a right click shows one world's characters only; dragged, it moves the window
+  local portrait = (frame.GetPortrait and frame:GetPortrait()) or (frame.PortraitContainer and frame.PortraitContainer.portrait)
+  if portrait then
+    local chest = CreateFrame("Button", "ClaraBankWorldButton", frame)
+    chest:SetAllPoints(portrait)
+    chest:SetFrameLevel(frame:GetFrameLevel() + 530) -- (over the title bar's frames)
+    chest:RegisterForClicks("RightButtonUp")
+    Call(chest, "RegisterForDrag", "LeftButton")
+    chest:SetScript("OnDragStart", function() frame.moving = true frame:StartMoving() end)
+    chest:SetScript("OnDragStop", function() frame:StopMovingOrSizing() Dropped() end)
+    chest:SetScript("OnClick", function(self, button)
+      if button ~= "RightButton" or not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+      if GameTooltip then GameTooltip:Hide() end
+      MenuUtil.CreateContextMenu(self, function(_, root)
+        root:CreateTitle(L.BV_WORLD_TITLE)
+        local function Hidden() return ns.sv and type(ns.sv.bankViewHide) == "table" and ns.sv.bankViewHide or {} end
+        local function Changed()
+          if ns.sv and ns.sv.bankViewHide and not next(ns.sv.bankViewHide) then ns.sv.bankViewHide = nil end
+          -- (the character shown not of a world ticked: the first one listed)
+          local list, listed = Characters(), false
+          for _, key in ipairs(list) do listed = listed or key == Who() end
+          if not listed and list[1] then state.who, state.page = list[1], 1 end
+          Refresh()
+        end
+        for _, w in ipairs(WORLDS) do
+          root:CreateCheckbox(w[2], function() return not Hidden()[w[1]] end, function()
+            if not ns.sv then return end
+            ns.sv.bankViewHide = ns.sv.bankViewHide or {}
+            ns.sv.bankViewHide[w[1]] = not ns.sv.bankViewHide[w[1]] or nil
+            Changed()
+          end)
+        end
+        root:CreateDivider()
+        root:CreateButton(L.BV_WORLD_ALL, function() if ns.sv then ns.sv.bankViewHide = nil end Changed() end)
+      end)
+    end)
+    chest:SetScript("OnEnter", function(self)
+      if not GameTooltip then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      local hidden = ns.sv and type(ns.sv.bankViewHide) == "table" and ns.sv.bankViewHide or {}
+      local ticked = {}
+      for _, w in ipairs(WORLDS) do if not hidden[w[1]] then ticked[#ticked + 1] = w[2] end end
+      local shown = #ticked == #WORLDS and L.BV_WORLD_ALL or (#ticked == 0 and "-" or table.concat(ticked, ", "))
+      GameTooltip:SetText(L.BV_WORLD_TITLE .. ": " .. shown, 1, 1, 1)
+      GameTooltip:AddLine(L.BV_WORLD_TIP, 0.4, 1, 0.4, true)
+      GameTooltip:Show()
+    end)
+    chest:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    frame.worldButton = chest
+  end
 
   for i = 1, PER_PAGE do buttons[i] = SlotButton(i) end
 
