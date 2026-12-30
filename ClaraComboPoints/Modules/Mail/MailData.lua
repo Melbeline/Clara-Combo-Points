@@ -105,6 +105,20 @@ local function Clean(db)
       end
     end
   end
+  -- the banks' window as the player arranged it (MailBank.lua): its columns (account ids), their width, its height
+  local bankLayout
+  if type(db.bankLayout) == "table" then
+    local cols = {}
+    for _, ids in ipairs(type(db.bankLayout.cols) == "table" and db.bankLayout.cols or {}) do
+      if type(ids) == "table" and #cols < 12 then
+        local col = {}
+        for _, id in ipairs(ids) do if type(id) == "string" then col[#col + 1] = id end end
+        if #col > 0 then cols[#cols + 1] = col end
+      end
+    end
+    local w, h = tonumber(db.bankLayout.w), tonumber(db.bankLayout.h)
+    bankLayout = { cols = cols, w = w and math.floor(w) or nil, h = h and math.floor(h) or nil }
+  end
   local own = {}
   if type(db.own) == "table" then
     for key, on in pairs(db.own) do if type(key) == "string" and on == true then own[key] = true end end
@@ -146,7 +160,7 @@ local function Clean(db)
   if sort == "custom" then sort = "last" end
   if #order == 0 then orderAt = nil end
   return { categories = categories, recipients = recipients, items = items, own = own, sort = sort, nextId = nextId,
-    open = db.open == true or nil, bank = bank, bankOpen = db.bankOpen == true or nil, guids = guids, order = order, orderAt = orderAt, fixed = db.fixed == true or nil }
+    open = db.open == true or nil, bank = bank, bankOpen = db.bankOpen == true or nil, bankLayout = bankLayout, guids = guids, order = order, orderAt = orderAt, fixed = db.fixed == true or nil }
 end
 
 M.Clean = Clean -- (for its test)
