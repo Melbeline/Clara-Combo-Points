@@ -26,6 +26,11 @@ function GetBindingAction(key) return bound[key] or "" end
 function SaveBindings(set) saved[#saved + 1] = set end
 local SET = 1
 function GetCurrentBindingSet() return SET end
+-- the action bars 2 to 8: set by the game's call, kept by the server, which mirrors them back a moment later
+local BARS, sentBars = { true, false, false, false, false, false, false }, nil
+function GetActionBarToggles() return unpack(BARS, 1, 7) end
+function SetActionBarToggles(...) sentBars = { ... } end
+local function Mirror() if sentBars then BARS, sentBars = sentBars, nil end end
 local LEVEL, GUID = 40, "Player-1"
 function UnitLevel() return LEVEL end
 function UnitGUID(u) if u == "player" then return GUID end end
@@ -81,5 +86,22 @@ ns.sv.alts.keys.tries = 2
 ns:AltsAtLogin(); Timers()
 check(ns.sv.alts.keys == nil and ns:AltKeysReport():find("put back twice already", 1, true), ns:AltKeysReport())
 ns.Print = oldPrint
+
+out("== the reload asked only once the game kept the bars and the keys (the server's answer)")
+GUID, LEVEL = "Player-1", 40
+BARS = { true, true, false, false, false, false, true } -- (this character's: bar 8 shown)
+bound = { E = "MOVEFORWARD", SPACE = "JUMP", Q = "ACTIONBUTTON1", B = "TOGGLEBAG" }
+ns:SaveAltProfile("Default")
+BARS = { true, false, false, false, false, false, false }; Defaults()
+GUID, LEVEL = "Player-5", 1
+M.timers = {}; M.popup = nil; sentBars = nil
+ns:AltsAtLogin()
+for _ = 1, 8 do if M.popup then break end M.RunTimer() end
+check(M.popup == nil and sentBars ~= nil and sentBars[7] == true, "bar 8 sent, not mirrored back yet: no question yet")
+Mirror()
+M.Fire("UPDATE_BINDINGS")
+for _ = 1, 30 do if M.popup or not (M.timers and #M.timers > 0) then break end M.RunTimer() end
+check(M.popup ~= nil, "kept: the reload asked")
+check(ns:AltKeysReport():find("kept by the game before the reload", 1, true) ~= nil, "/cl souris: " .. ns:AltKeysReport())
 out("")
 out(fails .. " failure(s)")

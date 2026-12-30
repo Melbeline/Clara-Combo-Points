@@ -191,6 +191,8 @@ check(alts.profiles.Default.cvars.lockActionBars == "1", "(the header's button: 
 -- a new profile from the list, named: no profile put on this session yet, nothing waiting for a reload, saved at once
 -- (Timers: every delayed call waiting, in turn; never only the first, which may be another module's)
 local function Timers() local n = 0 while M.timers and #M.timers > 0 and n < 20 do M.RunTimer(); n = n + 1 end end
+-- (the reload asked once the game kept what was put on: the timers run until the question, or none is left)
+local function Asked() for _ = 1, 40 do if M.popup or not (M.timers and #M.timers > 0) then return end M.RunTimer() end end
 M.timers = {}
 M.Press(picker); M.Frame(0.016)
 M.MenuPick("New profile from this character...")
@@ -245,7 +247,7 @@ check(EditModeManagerFrame.layoutInfo.activeLayout == 3, "its Edit Mode layout")
 check(alts.done["Player-2"], "done")
 check(Said("reload the interface to finish") and reloads == 0, "said in the chat")
 M.blocked = {}
-M.RunTimer()
+Asked()
 check(reloads == 0 and #M.blocked == 0 and M.popup and M.popup.text:find('"Default" was put on this character', 1, true),
   "then asked in the game's dialog box (a reload from a timer is blocked: it needs a click or a key)")
 check(M.popup and M.popup.buttons[2] == nil and not M.popup.info.hideOnEscape, "one button, Reload: no Later, Escape leaves it")
@@ -262,8 +264,17 @@ check(M.popup ~= nil and ns:BarsReloadDue() ~= nil, "and after a loading screen"
 M.PopupClick(1)
 check(reloads == 1 and #M.blocked == 0, "reload: reloaded (the click)")
 Fresh("Player-2", 1)
-ns:AltsAtLogin()
-check(#M.timers == 0, "its next login: nothing again")
+BARS = { true, true, false, false, false, false, false } -- (kept by the game through the reload)
+ns:AltsAtLogin(); Timers()
+check(CV.lockActionBars.value == "0" and M.popup == nil and alts.bars == nil, "its next login: the profile not put on again; its bars looked at once, as they should be, nothing asked")
+out("== its bars lost on the way (the server not done before the reload): put back, the reload asked again")
+alts.bars = { who = "Player-2", list = { true, true, false, false, false, false, true }, tries = 0 }
+ns:AltsAtLogin(); Timers()
+check(BARS[7] == true and M.popup and M.popup.text:find("lost on the way", 1, true), "bar 8 put back, the reload asked")
+check(ns:AltKeysReport():find("put back", 1, true) ~= nil, "/cl souris says so: " .. ns:AltKeysReport())
+M.PopupClick(1) -- (reloaded)
+ns:AltsAtLogin(); Timers()
+check(alts.bars == nil, "the next login: as they should be, let go")
 Fresh("Player-3", 30)
 ns:AltsAtLogin()
 check(#M.timers == 0 and not alts.done["Player-3"], "an older character: left alone")
@@ -279,7 +290,7 @@ local function RunUntil(done) for _ = 1, 10 do if done() or not (M.timers and #M
 M.Fire("PLAYER_REGEN_ENABLED"); RunUntil(function() return alts.done["Player-4"] end)
 check(CV.lockActionBars.value == "1" and alts.done["Player-4"], "out of combat: set")
 S.inCombat = true
-M.RunTimer()
+Asked()
 check(reloads == 0 and M.popup == nil, "a fight begun meanwhile: not asked yet")
 S.inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED")
@@ -312,7 +323,7 @@ M.MenuPick('Apply "Default" to this character')
 check(M.popup and M.popup.text:find("Apply the profile", 1, true), "applying asks first")
 M.PopupClick(1); M.RunTimer()
 check(CV.lockActionBars.value == "1" and alts.done["Player-7"] and Said("reload the interface to finish"), "applied, said")
-M.RunTimer()
+Asked()
 check(M.popup and M.popup.text:find("put on this character", 1, true), "then asked to reload")
 M.popup = nil -- (no Later any more: closed unanswered, by another addon)
 check(reloads == 0, "not answered: not reloaded")
