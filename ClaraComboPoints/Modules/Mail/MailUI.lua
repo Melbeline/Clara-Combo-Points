@@ -165,11 +165,32 @@ local function Choose(r)
   if M.Chosen then M.Chosen(r.name) end
 end
 
+-- its note: on the name's line, at its right, as big as the name (the tooltip's right text put back as it was once
+-- the tooltip hides, for the game's other tooltips)
+local noteFontHooked
+local function NoteBig()
+  local right = _G.GameTooltipTextRight1
+  if not (right and right.SetFontObject and GameTooltipHeaderText) then return end
+  right:SetFontObject(GameTooltipHeaderText)
+  if not noteFontHooked and GameTooltip.HookScript then
+    noteFontHooked = true
+    GameTooltip:HookScript("OnHide", function()
+      if right.GetFontObject and right:GetFontObject() == GameTooltipHeaderText and GameTooltipText then right:SetFontObject(GameTooltipText) end
+    end)
+  end
+end
+
 local function NameTooltip(self)
   local r = self.entry
   if not (r and GameTooltip) then return end
   GameTooltip:SetOwner(self, "ANCHOR_TOP")
-  GameTooltip:SetText(r.name, 1, 1, 1)
+  local note = M.Note and M.Note(r.name)
+  if note then
+    GameTooltip:AddDoubleLine(r.name, note, 1, 1, 1, 1, 1, 1)
+    NoteBig()
+  else
+    GameTooltip:SetText(r.name, 1, 1, 1)
+  end
   local names = M.CategoryNames(r.name)
   if #names > 0 then
     GameTooltip:AddLine(table.concat(names, ", "), 1, .82, 0, true)
@@ -181,8 +202,6 @@ local function NameTooltip(self)
     for _, a in pairs(M.db.items) do if M.ItemGoesTo(a, r.name) then items = items + 1 end end
   end
   if items > 0 then GameTooltip:AddLine(L.MAIL_NAME_ITEMS:format(items), .4, .78, 1, true) end
-  local note = M.Note and M.Note(r.name)
-  if note then GameTooltip:AddLine(note, 1, 1, 1, true) end
   GameTooltip:AddLine(L.MAIL_NAME_TIP, .4, 1, .4, true)
   if not M.db.fixed then GameTooltip:AddLine(L.MAIL_NAME_DRAG_TIP, .4, 1, .4, true) end
   GameTooltip:Show()
