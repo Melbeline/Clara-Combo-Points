@@ -187,19 +187,21 @@ local function EditNote(cell, e)
   Edit(cell, e.row.t, M.NOTE_MAX or 120, function(text) M.BankSetNote(e.id, e.i, text); Refresh() end)
 end
 
+-- A line's name in To (a click on its name or on what it holds)
+local function PutInTo(e)
+  if SendMailNameEditBox and e.row.n ~= "" then
+    SendMailNameEditBox:SetText(e.row.n)
+    SendMailNameEditBox:ClearFocus()
+    if M.Chosen then M.Chosen(e.row.n) end
+  end
+end
+
 -- A line's name: a click puts it in To; a double click edits it; a right click, its menu
 local function NameClicked(self, button)
   local e = self.entry
   if not (e and e.row) then return end
   Click()
-  if button ~= "RightButton" then
-    if SendMailNameEditBox and e.row.n ~= "" then
-      SendMailNameEditBox:SetText(e.row.n)
-      SendMailNameEditBox:ClearFocus()
-      if M.Chosen then M.Chosen(e.row.n) end
-    end
-    return
-  end
+  if button ~= "RightButton" then PutInTo(e) return end
   Menu(self, function(_, root)
     root:CreateTitle(e.row.n ~= "" and e.row.n or L.MAIL_BANK_NO_NAME)
     root:CreateButton(L.MAIL_BANK_RENAME, function() EditName(self, e) end)
@@ -211,7 +213,7 @@ local function NoteClicked(self, button)
   local e = self.entry
   if not (e and e.row) then return end
   Click()
-  if button ~= "RightButton" then return end
+  if button ~= "RightButton" then PutInTo(e) return end -- (what it holds: sent to that character too)
   Menu(self, function(_, root)
     root:CreateTitle(e.row.n ~= "" and e.row.n or L.MAIL_BANK_NO_NAME)
     root:CreateButton(L.MAIL_BANK_EDIT_NOTE, function() EditNote(self, e) end)
