@@ -485,6 +485,35 @@ local function OnThisAccount(name)
 end
 AltFriends.OnThisAccount = OnThisAccount
 
+-- A character Clara takes for one of this account's, seen in the world while this account plays (in the group, aimed
+-- at, under the mouse, heard in the chat): it cannot be on this account (one character at a time): the one of that
+-- name Clara knew here was deleted, another made elsewhere with its name. What Clara kept of the old one let go: its
+-- place among this account's characters, and its gold tracker record (one of this account's, of another GUID, or of
+-- none). guid: the one seen, when known. (A field of AltFriends: the file's main chunk is at Lua's 200 locals.)
+AltFriends.forsaken = {}
+function AltFriends.Forsake(name, guid)
+  if type(name) ~= "string" or IsMe(name) or not OnThisAccount(name) then return false end
+  local key = Key(name)
+  local mine = AccountChars()
+  if mine then mine[key] = nil end
+  local G = ns.Money
+  local db = G and G.db
+  if type(db) == "table" and type(db.chars) == "table" and G.Forget then
+    local me = G.Canon and G.Canon(db.me) or db.me
+    local gone = {}
+    for rkey, rec in pairs(db.chars) do
+      if type(rec) == "table" and type(rec.n) == "string" and type(rec.s) == "string" and rec.s ~= ""
+        and (G.Canon and G.Canon(rec.a) or rec.a) == me and Key(WholeOf(rec)) == key and (rec.g == nil or rec.g ~= guid) then
+        gone[#gone + 1] = rkey
+      end
+    end
+    for _, rkey in ipairs(gone) do G.Forget(rkey) end
+  end
+  index = nil -- (AccountIndex built again)
+  AltFriends.forsaken[#AltFriends.forsaken + 1] = name
+  return true
+end
+
 -- In the player's group (party or raid), by its whole name: true connected, false not connected, nil not in the group.
 -- The game's own word, surer than any other: a character there and connected is online, whatever else says.
 -- (A field of AltFriends: the file's main chunk is at Lua's 200 locals.)
@@ -1532,6 +1561,9 @@ function AltFriends.BnetReport()
   local back = AltFriends.bnetBack
   local out = { ("friends list: the game's own search gave no Battle.net friend %d time(s) this session%s"):format(back.count,
     back.count > 0 and " (put back by Clara each time)" or "") }
+  if #AltFriends.forsaken > 0 then
+    out[#out + 1] = "    taken for this account's but seen in the world (the old one let go): " .. table.concat(AltFriends.forsaken, ", ")
+  end
   -- (the list's characters in the group: what each of Clara's words says of them)
   for _, alt in pairs(List() or {}) do
     local g = AltFriends.InGroup(alt.name)
@@ -2673,6 +2705,11 @@ local function NoteUnit(unit)
   local name = WholeName(unit)
   if not name then return end
   AltFriends.Mend(name)
+  local okG, guid = pcall(UnitGUID, unit)
+  local okC, connected = pcall(UnitIsConnected, unit)
+  if not (okC and connected == false) then -- (seen in the world: not one of this account's)
+    AltFriends.Forsake(name, okG and not issecretvalue(guid) and guid or nil)
+  end
   local alt, own = Listed(Key(name))
   if not alt then return end
   local okSex, sex = pcall(UnitSex, unit)
@@ -2769,6 +2806,8 @@ probeEvents:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, ...)
     if not heardKey then return end
     local whole = Id.Name(heardKey)
     AltFriends.Mend(whole)
+    -- (heard with the game's id of its sender: in the world; a name alone heard may be another realm's)
+    if type(guid) == "string" and not issecretvalue(guid) and guid:find("^Player%-") then AltFriends.Forsake(whole, guid) end
     local heard = Key(whole)
     local alt, own = Listed(heard)
     if alt and own == heard then
