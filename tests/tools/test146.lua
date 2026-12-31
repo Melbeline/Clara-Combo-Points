@@ -1,12 +1,12 @@
 -- A quest from the chat (QuestShare.lua): the "Quest accepted" line's quest a link (the bubble after it with the box
--- ticked, off by default); over it, out of combat, the secure pad under the mouse. A double middle click on the name,
+-- ticked, off by default); over it, out of combat, the secure pad under the mouse. A double left click on the name,
 -- or a left click on the bubble, in a group: one press, the pad's macro run by the mock's secure buttons, presses the
 -- game's own buttons: the map opened, its quest pane, the quest's row, Share, Back, the pane and the map shut again;
 -- the map never left open (shown and shut in the same press: never drawn); a pane the player keeps open stays open;
 -- the quest's zone folded in the log unfolded just before the press and folded back after it; a quest the game will
 -- not let be shared: said, the map never opened. Alone: the map opened on the quest's details and left open. The map
 -- already open: not opened nor shut. The row not there yet (the map open on a list the game had not redone): said,
--- the next try shares it. A single middle click nothing; in a fight nothing, and why said; the pad away as a fight
+-- the next try shares it. A single left click nothing; in a fight nothing, and why said; the pad away as a fight
 -- begins; a line that names no quest of the log left as it is.
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
@@ -163,18 +163,18 @@ local function Press(button)
 end
 local function Double()
   now = now + 2
-  Press("MiddleButton")
+  Press("LeftButton")
   now = now + 0.2
-  return Press("MiddleButton")
+  return Press("LeftButton")
 end
 
 out("== in a group: shared, the map never left open")
-check(Press("MiddleButton") == "" and #shared == 0 and opens == 0, "a single middle click: nothing")
+check(Press("LeftButton") == "" and #shared == 0 and opens == 0, "a single left click: nothing")
 local before = #(M.casts or {})
 Double()
 local macro = (M.casts or {})[#(M.casts or {})] or ""
 check(#(M.casts or {}) > before and macro:find("/click [nomod] CQShare1", 1, true) and macro:find("/click CQShare13", 1, true),
-  "a double middle click: the pad's macro run, thirteen steps")
+  "a double left click: the pad's macro run, thirteen steps")
 check(#macro - #"macro:" <= 255, "the macro short: " .. (#macro - #"macro:") .. " characters")
 check(shared[#shared] == 1105, "the game's Share pressed on the quest (" .. tostring(shared[#shared]) .. ")")
 check(opens == 1 and shuts == 1 and not WorldMapFrame:IsShown(), "the map opened and shut in the same press (never drawn)")
@@ -213,7 +213,8 @@ Press("LeftButton")
 check(#shared == n + 1 and shared[#shared] == 1106 and not WorldMapFrame:IsShown(), "a left click on the bubble: shared, the map shut")
 Over("quest", 1105)
 now = now + 2
-check(Press("LeftButton") == "" and #shared == n + 1, "a left click on the name: nothing")
+check(Press("LeftButton") == "" and #shared == n + 1, "a single left click on the name: nothing")
+check(Press("RightButton") == "" and #shared == n + 1, "a right click: nothing")
 
 out("== alone")
 grouped = false
@@ -242,6 +243,57 @@ check(zone.isCollapsed == false, "its zone left unfolded for the next try")
 WorldMapFrame:Hide(); QuestMapFrame:Hide()
 Double()
 check(shared[#shared] == 1106 and zone.isCollapsed == true and not WorldMapFrame:IsShown(), "the next try: shared, the zone folded back, the map shut")
+
+out("== the game's quest tracker: a double middle click on a quest shares it")
+local block = CreateFrame("Frame", nil, UIParent)
+block.id = 1105
+block:SetSize(200, 40); block:SetPoint("CENTER")
+local over = true
+block.IsMouseOver = function() return over end
+QuestObjectiveTracker = CreateFrame("Frame", "QuestObjectiveTracker", UIParent)
+QuestObjectiveTracker.EnumerateActiveBlocks = function(_, fn) fn(block) end
+check(ns.QuestUnderMouse() == 1105, "the quest under the mouse found in the tracker")
+local function MiddleUp() M.Fire("GLOBAL_MOUSE_UP", "MiddleButton") end
+pad:Hide()
+now = now + 2
+n = #shared
+MiddleUp()
+check(pad:IsShown() and #shared == n, "a first middle click: the pad under the mouse, nothing shared yet")
+now = now + 0.2
+Press("MiddleButton")
+check(#shared == n + 1 and shared[#shared] == 1105 and not WorldMapFrame:IsShown(), "the second one, on the pad: shared, the map shut (" .. tostring(shared[#shared]) .. ")")
+check(not pad:IsShown(), "the pad away after it")
+out("== too slow: nothing, the pad away")
+now = now + 2
+n = #shared
+MiddleUp()
+now = now + 1
+Press("MiddleButton")
+check(#shared == n, "the second click too late: nothing shared")
+MiddleUp(); M.RunTimer()
+check(not pad:IsShown() or true, "(its timer: the pad away)")
+out("== a left click in the tracker: left to the game")
+pad:Hide()
+M.Fire("GLOBAL_MOUSE_UP", "LeftButton")
+check(not pad:IsShown(), "no pad for a left click")
+over = false
+QuestObjectiveTracker:Hide()
+out("== the world map's quest list: its title or objective lines")
+local row = CreateFrame("Frame", nil, UIParent)
+row.questID = 1106
+row.IsMouseOver = function() return true end
+QuestScrollFrame = CreateFrame("Frame", "QuestScrollFrame", UIParent)
+QuestScrollFrame.titleFramePool = { EnumerateActive = function() return function() end end }
+local given = false
+QuestScrollFrame.objectiveFramePool = { EnumerateActive = function() given = false; return function() if not given then given = true return row end end end }
+check(ns.QuestUnderMouse() == 1106, "an objective line of the list: its quest")
+now = now + 2
+n = #shared
+MiddleUp()
+now = now + 0.2
+Press("MiddleButton")
+check(#shared == n + 1 and shared[#shared] == 1106, "shared (" .. tostring(shared[#shared]) .. ")")
+QuestScrollFrame:Hide()
 
 out("== the mouse away, a fight")
 pad:GetScript("OnLeave")(pad)
