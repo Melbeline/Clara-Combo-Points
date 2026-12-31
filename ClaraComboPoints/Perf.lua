@@ -5,7 +5,9 @@
 -- (C_AddOnProfiler, LastTime: the milliseconds the addon's code took in the last frame), and all of them together.
 -- Then in the chat: the worst frames (when, how long the addons took in all, the three that took the most), and each
 -- addon's worst frame and how many of its frames went over 5 ms. Clara's modules count as Clara itself (the game
--- measures by addon). Nothing is kept; only what is asked for is written. Without the game's profiler: said.
+-- measures by addon); then Clara's own parts, the slowest first (each of its frames' events and updates, timed while it
+-- watches: when its worst call came, to set beside the worst frames), and what Clara took outside them (its timers and
+-- hooks). Nothing is kept; only what is asked for is written. Without the game's profiler: said.
 -- /cl perf chargement (load, laden): the next loading screen measured instead (a zone left, a portal, an instance, a
 -- /reload or a login: kept for the next one, through a reload too). From the loading screen shown to a second after it
 -- goes, each addon's time in each frame summed; and at the end the game's own count for the last 60 frames (the
@@ -52,11 +54,75 @@ local function Loaded()
   return out
 end
 
+-- Clara's own parts, while it watches: each frame Clara made (its file and line, as the game tells) with an OnEvent
+-- or an OnUpdate script, the script timed for the time watched (by event), then given back as it was. The game's
+-- protected frames left alone. Its timers and hooks are not frames: what Clara took outside these, given in all.
+local function ClaraFrames(fn)
+  if not (EnumerateFrames and debugprofilestop) then return end
+  local f = EnumerateFrames()
+  while f do
+    local okP, prot = pcall(f.IsProtected, f)
+    local okS, src = pcall(f.GetSourceLocation, f)
+    if okP and not prot and okS and type(src) == "string" and not (issecretvalue and issecretvalue(src)) then
+      local where = src:match("AddOns[/\\]ClaraComboPoints[/\\](.+)$")
+      if where and f ~= frame then fn(f, where) end
+    end
+    f = EnumerateFrames(f)
+  end
+end
+local function TimeParts(w)
+  w.parts, w.wrapped = {}, {}
+  ClaraFrames(function(f, where)
+    for _, script in ipairs({ "OnEvent", "OnUpdate" }) do
+      local okG, fn = pcall(f.GetScript, f, script)
+      if okG and type(fn) == "function" then
+        local function timed(self, a1, ...)
+          local t = debugprofilestop()
+          fn(self, a1, ...)
+          local ms = debugprofilestop() - t
+          local key = script == "OnEvent" and (where .. " " .. tostring(a1)) or (where .. " OnUpdate")
+          local part = w.parts[key]
+          if not part then part = { calls = 0, total = 0, worst = 0, slow = 0 } w.parts[key] = part end
+          part.calls, part.total = part.calls + 1, part.total + ms
+          if ms > part.worst then part.worst, part.at = ms, GetTime() - w.started end
+          if ms > SLOW then part.slow = part.slow + 1 end
+        end
+        if pcall(f.SetScript, f, script, timed) then w.wrapped[#w.wrapped + 1] = { f, script, fn, timed } end
+      end
+    end
+  end)
+end
+local function UntimeParts(w)
+  for _, x in ipairs(w.wrapped or {}) do
+    local f, script, fn, timed = x[1], x[2], x[3], x[4]
+    local ok, now = pcall(f.GetScript, f, script)
+    if ok and now == timed then pcall(f.SetScript, f, script, fn) end
+  end
+  w.wrapped = nil
+end
+local PARTS = 8 -- Clara's parts listed
+local function ReportParts(w)
+  if not w.parts then return end
+  local list, timedAll = {}, 0
+  for key, part in pairs(w.parts) do
+    timedAll = timedAll + part.total
+    if part.worst >= 1 then list[#list + 1] = { key = key, part = part } end
+  end
+  table.sort(list, function(a, b) return a.part.worst > b.part.worst end)
+  for i = 1, math.min(PARTS, #list) do
+    local x = list[i]
+    Say(L.PERF_PART:format(x.key, x.part.worst, x.part.at or 0, x.part.slow, SLOW, x.part.calls, x.part.total))
+  end
+  local all = w.sum[ADDON] or 0
+  if all > 0 then Say(L.PERF_PART_REST:format(all, timedAll, math.max(0, all - timedAll))) end
+end
+
 local function Report()
   local w = watching
   watching = nil
   frame:Hide()
   if not w then return end
+  UntimeParts(w)
   Say(L.PERF_DONE:format(w.frames, w.seconds))
   table.sort(w.worst, function(a, b) return a.total > b.total end)
   if #w.worst == 0 or w.worst[1].total < 1 then Say(L.PERF_QUIET) end
@@ -73,6 +139,7 @@ local function Report()
     local name = list[i]
     Say(L.PERF_ADDON:format(name, w.peak[name], w.slow[name] or 0, SLOW))
   end
+  pcall(ReportParts, w)
 end
 
 frame:SetScript("OnUpdate", function()
@@ -86,6 +153,7 @@ frame:SetScript("OnUpdate", function()
     local ok, ms = pcall(P.GetAddOnMetric, name, LAST)
     if ok and type(ms) == "number" and ms > 0 then
       total = total + ms
+      w.sum[name] = (w.sum[name] or 0) + ms
       if ms > (w.peak[name] or 0) then w.peak[name] = ms end
       if ms > SLOW then w.slow[name] = (w.slow[name] or 0) + 1 end
       if ms >= 1 then
@@ -337,8 +405,10 @@ function ns.PerfWatch(seconds)
   if not Available() then Say(L.PERF_NONE) return end
   seconds = math.max(MIN, math.min(MAX, math.floor(tonumber(seconds) or DEFAULT)))
   pcall(Since)
-  watching = { started = GetTime(), seconds = seconds, names = Loaded(), peak = {}, slow = {}, worst = {}, frames = 0 }
+  watching = { started = GetTime(), seconds = seconds, names = Loaded(), peak = {}, slow = {}, worst = {}, frames = 0, sum = {} }
+  pcall(TimeParts, watching)
   Say(L.PERF_START:format(seconds))
   frame:Show()
 end
 ns.PerfReport, ns.PerfFrame, ns.PerfLoader = Report, frame, loader -- (for the tests)
+ns.PerfWatching = function() return watching end
