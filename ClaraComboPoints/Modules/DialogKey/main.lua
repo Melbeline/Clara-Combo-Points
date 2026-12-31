@@ -41,6 +41,28 @@ function ns.AuctionatorBuyOn()
 end
 function ns.SetAuctionatorBuy(on) DialogKey.db.auctionatorBuy = on and true or false end
 
+-- (Clara Combo Points) The game's auction house, an item's auctions listed (Browse Auctions, its ItemBuyFrame): an
+-- auction picked, the key presses its Buyout button (the game's own confirmation then shown, taken by the key as a
+-- popup). Its button greyed (nothing picked, an auction of one's own): the key left free. On by default on the owner's
+-- own accounts, like Auctionator's purchase; a box in DialogKey's options.
+function ns.AuctionBuyoutOn()
+    local db = DialogKey.db
+    local v = db and db.auctionBuyout
+    if v == nil then return ClaraNS.OwnersAccount and ClaraNS.OwnersAccount() == true or false end
+    return v == true
+end
+function ns.SetAuctionBuyout(on) DialogKey.db.auctionBuyout = on and true or false end
+local function AuctionBuyoutButton()
+    local ah = _G.AuctionHouseFrame
+    local modes = _G.AuctionHouseFrameDisplayMode
+    if not (ns.AuctionBuyoutOn() and type(ah) == "table" and ah.IsVisible and ah:IsVisible() and modes and modes.ItemBuy) then return end
+    if ah.displayMode ~= modes.ItemBuy then return end
+    local buy = ah.ItemBuyFrame
+    local button = buy and buy.BuyoutFrame and buy.BuyoutFrame.BuyoutButton
+    if type(button) == "table" and button.IsVisible and button:IsVisible() and button:IsEnabled() then return button end
+end
+ns.AuctionBuyoutButton = AuctionBuyoutButton -- (for the tests)
+
 local function AuctionatorBuyDialog()
     local f = _G.AuctionatorBuyItemFrame
     local dialog = type(f) == "table" and f.BuyDialog
@@ -693,6 +715,13 @@ function DialogKey:HandleKey(key)
         local customFrame = addonFrames[FrameType.CustomFrame] or self:GetFirstVisibleCustomFrame()
         if customFrame then
             self:SetClickbuttonBinding(customFrame, key)
+            return
+        end
+
+        -- (Clara Combo Points) an auction picked in an item's list: its Buyout
+        local buyout = AuctionBuyoutButton()
+        if buyout then
+            self:SetClickbuttonBinding(buyout, key)
             return
         end
 
