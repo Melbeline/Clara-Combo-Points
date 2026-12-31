@@ -7539,6 +7539,7 @@
 			local historyFrame = CreateFrame("FRAME")
 			historyFrame:RegisterEvent("PLAYER_LOGOUT")
 			historyFrame:SetScript("OnEvent", function()
+				if ClaraNS.ChatStagedFinish then ClaraNS.ChatStagedFinish() end -- (the older lines not put back yet: now, kept)
 				local saved = { time = GetServerTime(), leftOut = 0 }
 				for i = 1, 50 do
 					local chtfrm = _G["ChatFrame" .. i]
@@ -7559,12 +7560,121 @@
 			local stats = { restored = 0, leftOut = 0, leftAtLogout = type(saved) == "table" and tonumber(saved.leftOut) or nil,
 				savedAt = type(saved) == "table" and tonumber(saved.time) or nil }
 			ClaraNS.ChatHistoryStats = stats
+			-- (Clara: the lines put in the window's own buffer in one go, made as the game's AddMessage makes them; added one
+			-- by one, each line went through the buffer's secure counters, and 50 000 lines halted the game more than half a
+			-- second at each login. Kept one line under the window's size: a full buffer rebuilt gets its newest line wrong,
+			-- the game's own bug, ChatWatch.lua)
+			local function Entry(chtfrm, line)
+				local hex, rest = line:match("^|cff(%x%x%x%x%x%x)(.*)$")
+				if hex then
+					return chtfrm:PackageEntry(rest, tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255)
+				end
+				return chtfrm:PackageEntry(line)
+			end
+			-- The window's lines as the game keeps them, the oldest first (its own entries)
+			local function Current(buffer)
+				local list = {}
+				for _, entry in buffer:ReverseEnumerateIndexedEntries() do list[#list + 1] = entry end
+				return list
+			end
+			-- The lines put in the buffer at once, the newest kept when there are more than it holds (one line under its
+			-- size: see above)
+			local function Put(chtfrm, entries)
+				local buffer = chtfrm.historyBuffer
+				local room = (tonumber(buffer:GetMaxNumElements()) or #entries + 1) - 1
+				if #entries > room then
+					local kept = {}
+					for k = #entries - room + 1, #entries do kept[#kept + 1] = entries[k] end
+					entries = kept
+				end
+				ClaraNS.ChatRestoring = true
+				buffer:ReplaceElements(entries)
+				ClaraNS.ChatRestoring = nil
+				chtfrm:MarkDisplayDirty()
+			end
+			-- Put back in two steps: at once, the previous session's newest lines (RECENT) and the notice, before this
+			-- session's; then, a few frames later, all the older ones, made BATCH lines a frame (no frame slowed), put
+			-- over them in one go: in their order, the lines come meanwhile kept after them. A logout before the end:
+			-- ended at once, so that nothing is lost (Finish).
+			local RECENT, BATCH = 2000, 1500
+			local staged = {} -- the windows still to fill: { frame, old, upTo, made }
+			ClaraNS.ChatStaged = staged -- (for the report and the tests)
+			local function Finish(job)
+				for k = job.at, job.upTo do
+					local line = job.old[k]
+					if type(line) == "string" then
+						if Protected(line) then stats.leftOut = stats.leftOut + 1 else job.made[#job.made + 1] = Entry(job.frame, line) end
+					end
+				end
+				job.at = job.upTo + 1
+				local entries = job.made
+				for _, entry in ipairs(Current(job.frame.historyBuffer)) do entries[#entries + 1] = entry end
+				Put(job.frame, entries)
+				stats.restored = stats.restored + #job.made
+				job.done = true
+			end
+			ClaraNS.ChatStagedFinish = function() for _, job in ipairs(staged) do if not job.done then Finish(job) end end end
+			local function Step()
+				local left = false
+				for _, job in ipairs(staged) do
+					if not job.done then
+						local stop = math.min(job.upTo, job.at + BATCH - 1)
+						for k = job.at, stop do
+							local line = job.old[k]
+							if type(line) == "string" then
+								if Protected(line) then stats.leftOut = stats.leftOut + 1 else job.made[#job.made + 1] = Entry(job.frame, line) end
+							end
+						end
+						job.at = stop + 1
+						if job.at > job.upTo then
+							-- (all made: put over the window's lines; job.made already counted as it goes, minus what Finish adds)
+							job.at = job.upTo + 1
+							local entries, n = job.made, #job.made
+							for _, entry in ipairs(Current(job.frame.historyBuffer)) do entries[#entries + 1] = entry end
+							Put(job.frame, entries)
+							stats.restored = stats.restored + n
+							job.done = true
+						else
+							left = true
+						end
+					end
+				end
+				if left and C_Timer and C_Timer.After then C_Timer.After(0, Step) end
+			end
+			local function InOneGo(chtfrm, old, notice, stats)
+				local buffer = chtfrm.historyBuffer
+				if not (type(buffer) == "table" and buffer.ReplaceElements and buffer.GetMaxNumElements and buffer.ReverseEnumerateIndexedEntries
+					and chtfrm.PackageEntry and chtfrm.MarkDisplayDirty) then return false end
+				local total = 0
+				for k = 1, #old do if type(old[k]) == "string" and not Protected(old[k]) then total = total + 1 end end -- (as the notice says: those put back)
+				local from = math.max(1, #old - RECENT + 1)
+				local entries, count = {}, 0
+				for k = from, #old do
+					if type(old[k]) == "string" then
+						if Protected(old[k]) then stats.leftOut = stats.leftOut + 1 else entries[#entries + 1] = Entry(chtfrm, old[k]); count = count + 1 end
+					end
+				end
+				entries[#entries + 1] = chtfrm:PackageEntry(notice(total))
+				for _, entry in ipairs(Current(buffer)) do entries[#entries + 1] = entry end
+				Put(chtfrm, entries)
+				stats.restored = stats.restored + count
+				if from > 1 then
+					staged[#staged + 1] = { frame = chtfrm, old = old, at = 1, upTo = from - 1, made = {} }
+				end
+				return true
+			end
 			if type(saved) == "table" then
 				ClaraNS.ChatRestoring = true
 				for i = 1, 50 do
 					local chtfrm = _G["ChatFrame" .. i]
 					local old = saved[i]
-					if i ~= 2 and chtfrm and type(old) == "table" and #old > 0 and FCF_IsChatWindowIndexActive(i) then
+					local function Notice(count)
+						return restoredMark .. count .. " " .. (count == 1 and L["message from previous session"] or L["messages from previous session"]) .. ".|r"
+					end
+					if i ~= 2 and chtfrm and type(old) == "table" and #old > 0 and FCF_IsChatWindowIndexActive(i)
+						and InOneGo(chtfrm, old, Notice, stats) then
+						-- (put back in one go)
+					elseif i ~= 2 and chtfrm and type(old) == "table" and #old > 0 and FCF_IsChatWindowIndexActive(i) then
 						local raw = RAW ~= nil
 						local now = WindowLines(chtfrm)
 						chtfrm:Clear()
@@ -7587,6 +7697,9 @@
 					end
 				end
 				ClaraNS.ChatRestoring = nil
+				if #staged > 0 then
+					if C_Timer and C_Timer.After then C_Timer.After(0, Step) else ClaraNS.ChatStagedFinish() end
+				end
 			end
 			-- (back in the windows: the saved copy let go, made again as the session ends)
 			ClaraChatHistoryDB = nil
