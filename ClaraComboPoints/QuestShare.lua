@@ -1,4 +1,4 @@
--- Clara Combo Points - a quest from the chat. Its "Quest accepted: <quest>" line: a double middle click on the quest's
+-- Clara Combo Points - a quest from the chat. Its "Quest accepted: <quest>" line: a double left click on the quest's
 -- name shares it with the group, the world map never seen; alone (nothing to share), it opens the map on that quest
 -- (its details, as a click on it in the map's quest list shows them). With the box ticked (off by default; Clara's
 -- page), the quest tracker's bubble (its "..." in progress mark) ends the line, and a left click on it does the same.
@@ -13,12 +13,14 @@
 -- as it opens) and folded back after it. A quest the game will not let be shared: said, nothing opened. The quest's
 -- row not there (the map was open on a list the game had not redone yet): a line asks for the click again. In a
 -- fight, a line says why nothing happens.
+-- The same share from the game's quest tracker and the world map's quest list: a double middle click on a quest (its
+-- title or its objectives). The first middle click on it puts the pad under the mouse, for the second one.
 
 local ADDON, ns = ...
 local L = ns.L
 
 local LINK = "addon:" .. ADDON .. ":qshare:" -- addon:ClaraComboPoints:qshare:<quest|share>:<questID>
-local DOUBLE = 0.5 -- two middle clicks this close: a double one
+local DOUBLE = 0.5 -- two left clicks this close: a double one
 -- The tracker's bubble: its round mark, its "..." over it (Blizzard_POIButton: a quest in progress)
 local BUBBLE = "|A:UI-QuestPoi-QuestNumber:18:18|a|A:Quest-In-Progress-Icon-yellow:12:12:-15:0|a"
 
@@ -210,7 +212,7 @@ end
 ---------------------------------------------------------------------------
 -- The pad: under the mouse over a quest of these lines, out of combat
 ---------------------------------------------------------------------------
-local pad, hovered, lastMiddle
+local pad, hovered, lastClick
 
 local function Pad()
   if pad then return pad end
@@ -228,13 +230,16 @@ local function Pad()
     local target = hovered
     if target then
       local go = false
-      if button == "LeftButton" and target.kind == "share" then
+      if target.kind == "middle" then -- (the quest tracker's, the map's list's: the second middle click)
+        go = button == "MiddleButton" and lastClick ~= nil and lastClick.id == target.id and GetTime() - lastClick.at <= DOUBLE
+        lastClick = nil
+      elseif button == "LeftButton" and target.kind == "share" then
         go = true
-      elseif button == "MiddleButton" then
-        if lastMiddle and lastMiddle.id == target.id and GetTime() - lastMiddle.at <= DOUBLE then
-          go, lastMiddle = true, nil
+      elseif button == "LeftButton" then -- (the quest's name: a double left click)
+        if lastClick and lastClick.id == target.id and GetTime() - lastClick.at <= DOUBLE then
+          go, lastClick = true, nil
         else
-          lastMiddle = { id = target.id, at = GetTime() }
+          lastClick = { id = target.id, at = GetTime() }
         end
       end
       if go then text = Arm(target.id) or "" end
@@ -245,13 +250,14 @@ local function Pad()
     if InCombatLockdown() then return end
     if self:GetAttribute("macrotext") ~= "" then After() end
     SetIf(self, "macrotext", "")
+    if hovered and hovered.kind == "middle" then hovered = nil; self:Hide() end -- (its one click done)
   end)
   pad:SetScript("OnLeave", function(self)
     hovered = nil
     if not InCombatLockdown() then self:Hide() end
   end)
   pad:SetScript("OnEnter", function(self)
-    if not hovered then return end
+    if not hovered or hovered.kind == "middle" then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(hovered.kind == "share" and L.QUEST_SHARE_TIP_BUBBLE or L.QUEST_SHARE_TIP_NAME, 1, 1, 1, 1, true)
     GameTooltip:Show()
@@ -284,11 +290,63 @@ if EventRegistry and EventRegistry.RegisterCallback then
   EventRegistry:RegisterCallback("SetItemRef", function(_, link, _, button)
     local target = Parse(link)
     if not target then return end
-    if InCombatLockdown() and (target.kind == "share" or button == "MiddleButton") and ERR_NOT_IN_COMBAT then
+    if InCombatLockdown() and (target.kind == "share" or button == "LeftButton") and ERR_NOT_IN_COMBAT then
       Say(ERR_NOT_IN_COMBAT)
     end
   end, ns)
 end
+
+---------------------------------------------------------------------------
+-- The game's quest tracker and the world map's quest list: a double middle click on a quest
+---------------------------------------------------------------------------
+-- The quest under the mouse there (the tracker's block, the list's title or objective lines), or nil
+local function QuestUnderMouse()
+  for _, name in ipairs({ "QuestObjectiveTracker", "CampaignQuestObjectiveTracker" }) do
+    local module = rawget(_G, name)
+    if type(module) == "table" and module.EnumerateActiveBlocks and module.IsVisible and module:IsVisible() then
+      local found
+      pcall(module.EnumerateActiveBlocks, module, function(block)
+        if not found and type(block) == "table" and type(block.id) == "number" and block:IsVisible() and block:IsMouseOver() then
+          found = block.id
+        end
+      end)
+      if found then return found end
+    end
+  end
+  local list = rawget(_G, "QuestScrollFrame")
+  if type(list) == "table" and list.IsVisible and list:IsVisible() then
+    for _, pool in ipairs({ list.titleFramePool, list.objectiveFramePool }) do
+      if type(pool) == "table" and pool.EnumerateActive then
+        for f in pool:EnumerateActive() do
+          if type(f.questID) == "number" and f:IsVisible() and f:IsMouseOver() then return f.questID end
+        end
+      end
+    end
+  end
+end
+ns.QuestUnderMouse = QuestUnderMouse -- (for its test)
+
+-- A middle click released over one: the pad under the mouse a moment, for the second
+local mouse = CreateFrame("Frame")
+mouse:RegisterEvent("GLOBAL_MOUSE_UP")
+mouse:SetScript("OnEvent", function(_, _, button)
+  if button ~= "MiddleButton" or InCombatLockdown() then return end
+  if pad and pad:IsShown() and pad:IsMouseOver() then return end -- (the second one, on the pad: its own click)
+  local id = QuestUnderMouse()
+  if not id then return end
+  local target = { kind = "middle", id = id }
+  hovered, lastClick = target, { id = id, at = GetTime() }
+  local p = Pad()
+  local scale = UIParent:GetEffectiveScale()
+  local x, y = GetCursorPosition()
+  p:ClearAllPoints()
+  p:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+  p:Show()
+  -- (no second click in time: the pad away, the tracker and the list as they were)
+  C_Timer.After(DOUBLE + 0.1, function()
+    if hovered == target and not InCombatLockdown() then hovered = nil; p:Hide() end
+  end)
+end)
 
 local hookedFrames = {}
 local function HookChatFrames()
@@ -302,7 +360,7 @@ local function HookChatFrames()
 end
 
 ---------------------------------------------------------------------------
--- The "Quest accepted" lines: the quest's name a link (a double middle click shares it), the bubble after it
+-- The "Quest accepted" lines: the quest's name a link (a double left click shares it), the bubble after it
 ---------------------------------------------------------------------------
 local accepted -- the pattern of the game's line ("Quest accepted: %s")
 local recent = {} -- questIDs just accepted (QUEST_ACCEPTED), their time
