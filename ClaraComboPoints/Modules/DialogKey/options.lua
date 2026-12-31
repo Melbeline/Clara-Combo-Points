@@ -297,6 +297,14 @@ function ns:GetOptionsTable()
                         get = function() return ns.AuctionatorBuyOn() end,
                         set = function(_, value) ns.SetAuctionatorBuy(value) end,
                     },
+                    auctionBuyout = { -- (Clara Combo Points: the auction house's Buyout, on by default on the owner's accounts)
+                        order = increment(),
+                        name = wrapName(ClaraNS.L and ClaraNS.L.DK_AUCTION_BUYOUT or "Auction Buyout"),
+                        desc = ClaraNS.L and ClaraNS.L.DK_AUCTION_BUYOUT_DESC or "",
+                        descStyle = "inline", width = "full", type = "toggle",
+                        get = function() return ns.AuctionBuyoutOn() end,
+                        set = function(_, value) ns.SetAuctionBuyout(value) end,
+                    },
                     handleCraftingOrders = {
                         order = increment(),
                         name = wrapName("Crafting Orders"),
