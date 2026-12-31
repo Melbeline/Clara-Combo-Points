@@ -485,10 +485,34 @@ local function OnThisAccount(name)
 end
 AltFriends.OnThisAccount = OnThisAccount
 
+-- In the player's group (party or raid), by its whole name: true connected, false not connected, nil not in the group.
+-- The game's own word, surer than any other: a character there and connected is online, whatever else says.
+-- (A field of AltFriends: the file's main chunk is at Lua's 200 locals.)
+function AltFriends.InGroup(name)
+  if type(name) ~= "string" or not (IsInGroup and IsInGroup() and GetNumGroupMembers) then return nil end
+  local key = Key(name)
+  local raid = IsInRaid and IsInRaid()
+  for i = 1, GetNumGroupMembers() do
+    local unit = (raid and "raid" or "party") .. i
+    local okE, exists = pcall(UnitExists, unit)
+    if okE and exists == true then
+      local _, _, whole = Id.OfUnit(unit)
+      if whole and Key(whole) == key then
+        local okC, connected = pcall(UnitIsConnected, unit)
+        if okC and not issecretvalue(connected) then return connected == true end
+        return true
+      end
+    end
+  end
+  return nil
+end
+
 -- When it was last surely online, or nil: its own Clara answered or said hello, or it was heard in the chat by its
--- whole name, within the last minute; or the sync hears it. Never the server's silence alone (it may only be late).
+-- whole name, within the last minute; or the sync hears it; or it is in the group, connected. Never the server's
+-- silence alone (it may only be late).
 local HEARD_FOR = 60
 local function SurelyOnline(name)
+  if AltFriends.InGroup(name) == true then return GetTime() end
   local at
   if SyncOnline(name) then
     local S, key = ns.Sync, KeyOf(name)
@@ -533,6 +557,8 @@ end
 -- The newer of the two: the server's answer (or a Clara's hello or goodbye) and the sync's last word
 function AltFriends.Online(name)
   if IsMe(name) then return true end
+  local grouped = AltFriends.InGroup(name)
+  if grouped ~= nil then return grouped end -- (in the group: the game's own word)
   if Elsewhere(name) then return false end
   local p = probes[Key(name)]
   local S = ns.Sync
@@ -545,12 +571,12 @@ end
 -- Battle.net friend playing it. Only such a word is a coming or a going (the "long enough since login" below shows it
 -- offline in the list, but a later word that it is online is no "has come online": it was, already)
 function AltFriends.Heard(name)
-  return IsMe(name) or Elsewhere(name) or SyncOnline(name) or Verdict(name) ~= nil
+  return IsMe(name) or AltFriends.InGroup(name) ~= nil or Elsewhere(name) or SyncOnline(name) or Verdict(name) ~= nil
 end
 
 -- Whether Clara knows yet if it is online: the server answered, or the sync heard it, or long enough since login
 function AltFriends.Known(name)
-  if IsMe(name) or Elsewhere(name) or SyncOnline(name) or Verdict(name) ~= nil then return true end
+  if IsMe(name) or AltFriends.InGroup(name) ~= nil or Elsewhere(name) or SyncOnline(name) or Verdict(name) ~= nil then return true end
   return startedAt ~= nil and GetTime() - startedAt > KNOWN_AFTER
 end
 
@@ -1506,6 +1532,16 @@ function AltFriends.BnetReport()
   local back = AltFriends.bnetBack
   local out = { ("friends list: the game's own search gave no Battle.net friend %d time(s) this session%s"):format(back.count,
     back.count > 0 and " (put back by Clara each time)" or "") }
+  -- (the list's characters in the group: what each of Clara's words says of them)
+  for _, alt in pairs(List() or {}) do
+    local g = AltFriends.InGroup(alt.name)
+    if g ~= nil then
+      local p = probes[Key(alt.name)]
+      out[#out + 1] = ("    in the group: %s, connected %s; shown online %s; this account's %s, its account busy %s, the server's last word %s, the sync %s"):format(
+        alt.name, tostring(g), tostring(AltFriends.Online(alt.name)), tostring(OnThisAccount(alt.name)), tostring(AccountBusy(alt.name)),
+        tostring(p and p.verdict), tostring(SyncOnline(alt.name) and true or false))
+    end
+  end
   if back.last then
     out[#out + 1] = ("    last at %s, %d friends put back; the list built from:"):format(back.last.at, back.last.friends)
     for line in tostring(back.last.stack):gmatch("[^\n]+") do out[#out + 1] = "      " .. line end
@@ -2696,9 +2732,10 @@ probeEvents:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, ...)
     NoteUnit("mouseover")
   elseif event == "WHO_LIST_UPDATE" then
     AltFriends.WhoList()
-  elseif event == "GROUP_ROSTER_UPDATE" then
+  elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
     local raid = IsInRaid and IsInRaid()
     for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do NoteUnit((raid and "raid" or "party") .. i) end
+    if AltFriends.Look then AltFriends.Look(true) end -- (a character of the list joined, left or came back: said)
   else -- heard in the chat: by its GUID, or its whole name (a first name alone may be anyone's)
     if issecretvalue(a2) or type(a2) ~= "string" or a2 == "" then return end
     local guid = select(8, ...)
@@ -2745,7 +2782,7 @@ function AltFriends.StartProbes()
     SocialUIFrame:HookScript("OnShow", function() if GetTime() >= pausedUntil then AskAll() end end)
   end
   probeEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
-  for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "GROUP_ROSTER_UPDATE" }) do probeEvents:RegisterEvent(event) end
+  for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "GROUP_ROSTER_UPDATE", "UNIT_CONNECTION" }) do probeEvents:RegisterEvent(event) end
   C_Timer.NewTicker(1, AskServer)
 end
 
