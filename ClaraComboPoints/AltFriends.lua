@@ -434,6 +434,8 @@ local function AccountIndex()
       if type(rec) == "table" and type(rec.n) == "string" and type(rec.s) == "string" and rec.s ~= "" and type(rec.a) == "string" then
         local whole = WholeOf(rec)
         index.account[Key(whole)] = rec.a
+        index.whole = index.whole or {}
+        index.whole[Key(whole)] = whole
         local list = index.members[rec.a] or {}
         index.members[rec.a] = list
         list[#list + 1] = whole
@@ -517,6 +519,28 @@ end
 -- In the player's group (party or raid), by its whole name: true connected, false not connected, nil not in the group.
 -- The game's own word, surer than any other: a character there and connected is online, whatever else says.
 -- (A field of AltFriends: the file's main chunk is at Lua's 200 locals.)
+-- The group's members now, by key: connected or not (read once for a list of names)
+function AltFriends.GroupNow()
+  local out = {}
+  if not (IsInGroup and IsInGroup() and GetNumGroupMembers) then return out end
+  local raid = IsInRaid and IsInRaid()
+  for i = 1, GetNumGroupMembers() do
+    local unit = (raid and "raid" or "party") .. i
+    local okE, exists = pcall(UnitExists, unit)
+    if okE and exists == true then
+      local _, _, whole = Id.OfUnit(unit)
+      if whole then
+        local k = Key(whole)
+        if out[k] == nil then
+          local okC, connected = pcall(UnitIsConnected, unit)
+          if okC and not issecretvalue(connected) then out[k] = connected == true else out[k] = true end
+        end
+      end
+    end
+  end
+  return out
+end
+
 function AltFriends.InGroup(name)
   if type(name) ~= "string" or not (IsInGroup and IsInGroup() and GetNumGroupMembers) then return nil end
   local key = Key(name)
@@ -540,8 +564,11 @@ end
 -- whole name, within the last minute; or the sync hears it; or it is in the group, connected. Never the server's
 -- silence alone (it may only be late).
 local HEARD_FOR = 60
-local function SurelyOnline(name)
-  if AltFriends.InGroup(name) == true then return GetTime() end
+-- (group: the group's members read once, key -> connected, for a list of names: AltFriends.GroupNow)
+local function SurelyOnline(name, group)
+  if group then
+    if group[Key(name)] == true then return GetTime() end
+  elseif AltFriends.InGroup(name) == true then return GetTime() end
   local at
   if SyncOnline(name) then
     local S, key = ns.Sync, KeyOf(name)
@@ -557,16 +584,31 @@ end
 
 -- Another of the player's WoW accounts playing another of its characters (surely online, and heard since this one
 -- was): this one cannot be online (one character at a time per account), never asked
+-- (the group read once for all the account's characters, their keys once a frame: each of the player's characters
+-- looked at, for every other of its account, the whole group again took tens of milliseconds every second)
 local function AccountBusy(name)
   if type(name) ~= "string" then return false end
   local key = Key(name)
   local ix = AccountIndex()
   local account = ix.account[key]
   if not account or account == ix.me then return false end
-  local mine = SurelyOnline(name)
-  for _, other in ipairs(ix.members[account] or {}) do
-    if Key(other) ~= key then
-      local at = SurelyOnline(other)
+  local group = AltFriends.GroupNow()
+  local mine = SurelyOnline(name, group)
+  -- (only the characters something says are online can be: the group's connected, the sync's heard, the server's
+  -- answered lately; looked at among those, not among every character of the account)
+  local cands = {}
+  for k, connected in pairs(group) do if connected == true then cands[k] = true end end
+  local S = ns.Sync
+  for k in pairs(S and S.seen or {}) do
+    local whole = Id.Name(k)
+    if whole then cands[Key(whole)] = true end
+  end
+  for k, p in pairs(probes) do if p.verdict == true and type(p.heardAt) == "number" then cands[k] = true end end
+  local wholeOf = ix.whole or {}
+  for okey in pairs(cands) do
+    local other = wholeOf[okey]
+    if okey ~= key and other and ix.account[okey] == account then
+      local at = SurelyOnline(other, group)
       if at and (not mine or at > mine) then return true end
     end
   end
