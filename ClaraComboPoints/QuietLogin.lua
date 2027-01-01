@@ -49,9 +49,15 @@ local function FromAddon()
   if not debugstack then return false end
   local ok, stack = pcall(debugstack, 2, 40, 0)
   if not ok or type(stack) ~= "string" then return false end
+  -- (a player's line, the game's chat event handler writing it: never an addon's, whoever hooks it; and Clara's
+  -- own timing wrapper around its hooks, Timing.lua, and ChatWatch's watch are not the line's writer)
+  if stack:find("MessageEventHandler", 1, true) then return false end
   for line in stack:gmatch("[^\n]+") do
     local name = line:match("AddOns[/\\]([^/\\%]]+)[/\\]")
-    if name and not name:find("^Blizzard_") and not line:find("QuietLogin.lua", 1, true) then return true end
+    if name and not name:find("^Blizzard_") and not line:find("QuietLogin.lua", 1, true)
+      and not line:find("ClaraComboPoints[/\\]Timing%.lua") and not line:find("ClaraComboPoints[/\\]ChatWatch%.lua") then
+      return true
+    end
   end
   return false
 end
