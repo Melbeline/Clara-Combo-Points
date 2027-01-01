@@ -469,6 +469,10 @@ diagFrame:SetScript("OnUpdate", function()
     for k, v in pairs(d.prevWin) do parts[k] = v end
     for k, v in pairs(d.win) do parts[k] = (parts[k] or 0) + v end
     local top = TopOf(parts, 3)
+    -- (the sync's work, done in turn: which of its jobs ran in that frame)
+    local Sy = ns.Sync
+    local slice = Sy and Sy.lastSlice
+    if slice and GetTime() - (slice.at or 0) < 1 and slice.ms >= 5 then top[#top + 1] = ("(sync: %s %.0f ms)"):format(tostring(slice.label), slice.ms) end
     local line = L.DIAG_FREEZE:format(Clock(), total, table.concat(TopOf(by, 3), ", "),
       #top > 0 and table.concat(top, ", ") or L.DIAG_OUTSIDE)
     local log = DiagLog()
@@ -530,6 +534,15 @@ local function DiagStop()
   end
   local all = d.sum[ADDON] or 0
   out[#out + 1] = "  " .. L.PERF_PART_REST:format(all, timedAll, math.max(0, all - timedAll))
+  local worst = ns.Sync and ns.Sync.jobWorst
+  if type(worst) == "table" and next(worst) then
+    local list2 = {}
+    for label, ms in pairs(worst) do list2[#list2 + 1] = { label, ms } end
+    table.sort(list2, function(a, b) return a[2] > b[2] end)
+    local bits = {}
+    for i = 1, math.min(8, #list2) do bits[i] = ("%s %.0f ms"):format(list2[i][1], list2[i][2]) end
+    out[#out + 1] = "  sync, its longest job in one frame: " .. table.concat(bits, ", ")
+  end
   local text = table.concat(out, "\n")
   Say(L.DIAG_STOPPED:format(#log))
   if ns.ShowCopyText then ns:ShowCopyText(L.DIAG_TITLE, nil, text) end
