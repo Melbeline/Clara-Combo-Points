@@ -429,7 +429,7 @@ ns.PerfWatching = function() return watching end
 -- addon's time (the game's profiler) and Clara's parts (its frames' events and updates, timed as /cl perf does); a
 -- frame where the addons took DIAG_SLOW ms or more: a freeze, told in the chat at once (when, how long, the addons,
 -- Clara's parts that ran then), kept. Stopped: the whole report in a window, all selected, to copy (its Copy button
--- too). /cl diag shows the button (right click on it: hidden, the diagnostic off); /cl diag on | off.
+-- too). Its button in Clara's window, right of Force sync; /cl diag starts or stops it too (/cl diag on | off).
 ---------------------------------------------------------------------------
 local DIAG_SLOW, DIAG_KEPT = 50, 200
 local diag
@@ -559,52 +559,17 @@ local function DiagStop()
   return text
 end
 local function DiagToggle() if diag then DiagStop() else DiagStart() end end
-local function DiagButton()
-  if diagButton then return diagButton end
-  local b = CreateFrame("Button", "ClaraDiagButton", UIParent, "UIPanelButtonTemplate")
-  b:SetSize(112, 24)
-  b:SetFrameStrata("HIGH")
-  b:SetMovable(true)
-  b:SetClampedToScreen(true)
-  b:RegisterForDrag("LeftButton")
-  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  local pos = ns.sv and ns.sv.perfDiagPos
-  if type(pos) == "table" and pos[1] then b:SetPoint(pos[1], UIParent, pos[1], pos[2] or 0, pos[3] or 0) else b:SetPoint("TOP", UIParent, "TOP", 0, -120) end
-  b:SetScript("OnDragStart", b.StartMoving)
-  b:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    local p, _, _, x, y = self:GetPoint(1)
-    if ns.sv then ns.sv.perfDiagPos = { p, x, y } end
-  end)
-  b:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then
-      if diag then DiagStop() end
-      b:Hide()
-      if ns.sv then ns.sv.perfDiagButton = nil end
-      return
-    end
-    DiagToggle()
-  end)
-  b:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:SetText(L.DIAG_TITLE)
-    GameTooltip:AddLine(L.DIAG_TIP, 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+-- (its button: in Clara's window, right of Force sync, Options.lua; always there, shown only with the window)
+function ns.DiagAttach(b)
   diagButton = b
   DiagButtonState()
-  return b
 end
+ns.DiagToggle = DiagToggle
 function ns.DiagCommand(arg)
   arg = type(arg) == "string" and arg:lower() or ""
-  if arg == "on" then DiagButton():Show() DiagStart()
+  if arg == "on" then DiagStart()
   elseif arg == "off" then DiagStop()
-  else
-    DiagButton():Show()
-    if ns.sv then ns.sv.perfDiagButton = true end
-    Say(L.DIAG_SHOWN)
-  end
+  else DiagToggle() end
 end
 ns.DiagStop, ns.DiagFrame, ns.DiagRunning = DiagStop, diagFrame, function() return diag end -- (for the tests)
 -- (through a reload: the button and the diagnostic as they were, a few seconds after the world appears)
@@ -614,6 +579,5 @@ diagLogin:SetScript("OnEvent", function(self)
   self:UnregisterAllEvents()
   local sv = ns.sv
   if not sv then return end
-  if sv.perfDiagButton or sv.perfDiag then DiagButton():Show() end
   if sv.perfDiag and C_Timer and C_Timer.After then C_Timer.After(3, function() DiagStart(true) if diag then Say(L.DIAG_GOES_ON) end end) end
 end)
