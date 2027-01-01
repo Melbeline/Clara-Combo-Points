@@ -2390,7 +2390,11 @@ end
 
 -- The characters Battle.net friends play now (their whole names and first names, lower-case): online, not asked
 function AltFriends.BNetPlaying()
+  -- (kept five seconds: every Battle.net friend read each time, every two seconds)
+  local kept = AltFriends.bnetKept
+  if kept and GetTime() - kept.at < 5 then return kept.playing end
   local playing = {}
+  AltFriends.bnetKept = { at = GetTime(), playing = playing }
   if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends) then return playing end
   local okN, count = pcall(BNGetNumFriends)
   if not okN or issecretvalue(count) or type(count) ~= "number" then return playing end
