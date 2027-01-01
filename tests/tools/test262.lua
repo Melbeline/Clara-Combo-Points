@@ -2,8 +2,8 @@
 -- entries' times, L; then only the ones asked for, W; then only those, B), its messages compressed (LibDeflate: "~",
 -- the signature, then the deflated message), read only once signed with the key; an older Clara (no z) gets the whole
 -- buckets in base64 as before, and a hello is always in base64; a hello back says r and gets none back; the same
--- entries asked of the same character once in a while only; the prices sent live only when they moved more than 5 %,
--- once the auction house closes
+-- entries asked of the same character once in a while only; the prices never sent live (the files bring them),
+-- not even once the auction house closes
 local M, S = MOCK, MOCK.state
 local out = function(s) io.write(tostring(s), "\n") end
 local fails = 0
@@ -194,7 +194,7 @@ for _, m in ipairs(msgs) do if m.zipped then anyZipped = true end end
 check(#Of(msgs, "B") > 0 and #Of(msgs, "L") == 0, "the whole buckets, as before")
 check(not anyZipped and Sync.zip["Frank Bold-"] == nil, "in base64 only: it would not read the other form")
 
-out("== the prices: only a move of more than 5 %, once the auction house closes")
+out("== the prices: never sent live (the Windows script brings them at logout)")
 local Pr = ns.Prices
 if Pr and Pr.db then
   M.Fire("AUCTION_HOUSE_CLOSED")
@@ -208,7 +208,7 @@ if Pr and Pr.db then
   mark = #M.addonSent + 1
   Pr.Record("106", 1000, 5, "Forever")
   Run()
-  check(PriceSent(mark) == 1000, "a new price of an item a character holds: sent")
+  check(PriceSent(mark) == nil, "a new price of an item a character holds: not sent")
   mark = #M.addonSent + 1
   Pr.Record("106", 1030, 5, "Forever")
   Run()
@@ -217,15 +217,15 @@ if Pr and Pr.db then
   mark = #M.addonSent + 1
   Pr.Record("106", 1200, 5, "Forever")
   for _ = 1, 5 do M.RunTimer() end
-  check(PriceSent(mark) == nil, "16 %, the auction house open: waiting for the scan to end")
+  check(PriceSent(mark) == nil, "16 %, the auction house open: not sent")
   M.Fire("AUCTION_HOUSE_CLOSED")
   Run()
-  check(PriceSent(mark) == 1200, "the auction house closed: sent")
+  check(PriceSent(mark) == nil, "the auction house closed: not sent either")
   M.Fire("AUCTION_HOUSE_SHOW")
   mark = #M.addonSent + 1
   Pr.Record("106", 2000, 5, "Forever")
   Run()
-  check(PriceSent(mark) == 2000, "left open: sent after ten minutes all the same")
+  check(PriceSent(mark) == nil and Pr.db.items["Forever/106"].m == 2000, "left open: kept here, not sent")
   M.Fire("AUCTION_HOUSE_CLOSED")
 else
   out("(no prices in this version)")

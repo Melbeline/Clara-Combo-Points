@@ -1,6 +1,6 @@
 -- The auction house prices shared between the WoW accounts (Modules/Prices, through Modules/Sync): every price an
--- Auctionator scan records is kept here too (its newest per item); live, only the items the player's characters
--- hold go out (in messages of 150 at most); from another account (live or its file), a newer price goes into
+-- Auctionator scan records is kept here too (its newest per item); never sent live (the Windows script brings the
+-- whole scan at logout); from another account (live or its file), a newer price goes into
 -- Auctionator's own records (its price, that day's history), an older one is left; another realm's is kept apart;
 -- at login all of this realm's go into Auctionator's records once they are there. Auctionator stood in for: its
 -- public tables (Auctionator.Database with its records, DatabaseMixin.SetPrice, State, Constants) as in 341.
@@ -100,8 +100,7 @@ local sent = {}
 for _, msg in ipairs(msgs) do
   if msg.t == "B" and msg.k == "v" then for _, e in ipairs(msg.e) do sent[e[1]] = e end end
 end
-check(sent["Forever/2589"] and sent["Forever/2589"][3].m == 120 and sent["Forever/g:2589:5"], "live: the items a character holds (any of their Auctionator keys)")
-check(sent["Forever/12345"] == nil, "not the others (the files bring them)")
+check(next(sent) == nil, "never sent live, not even the items a character holds: the Windows script brings them at logout")
 
 out("== from another account, live")
 -- (each message carries its sender's whole name: the game's sender is its first name alone)
@@ -144,8 +143,7 @@ local total, biggest, parts = 0, 0, 0
 for _, m in ipairs(msgs) do
   if m.msg.k == "v" then total = total + #m.msg.e; biggest = math.max(biggest, #m.msg.e); parts = math.max(parts, m.n) end
 end
-check(total == 400 and biggest <= 150 and #msgs >= 3, "400 prices: in " .. #msgs .. " messages of 150 at most")
-check(parts <= 400, "each within what a receiver takes (" .. parts .. " parts)")
+check(total == 0, "a whole scan: nothing sent live (" .. total .. ")")
 
 out("== the same price seen again: not sent again")
 mark = #M.addonSent + 1
