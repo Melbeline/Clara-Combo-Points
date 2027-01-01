@@ -68,7 +68,7 @@ end
 local function ItemID(dbKey) return tonumber(tostring(dbKey):match("^%a*:?(%d+)")) end
 Pr.ItemID = ItemID
 
--- Held by one of the player's characters (the live sync sends only those)
+-- Held by one of the player's characters (Pr.Held: for the ones that ask; no price is sent live any more)
 local function Held(id)
   if not id then return false end
   local C = ns.Craft
@@ -122,9 +122,9 @@ end
 ---------------------------------------------------------------------------
 -- The prices kept
 ---------------------------------------------------------------------------
--- A price seen here (a scan): kept, and sent live when one of the player's characters holds the item and the price
--- moved more than MOVED (or is new): sent once the auction house closes (the sync waits, Pr.ahOpen); the smaller
--- moves come with the whole scan, by the Windows script
+-- A price seen here (a scan): kept. Shared with the player's other accounts only by the Windows script, as a character
+-- logs out (the whole scan, copied into the other accounts' files): never sent live any more, the player's choice
+-- (Pr.MOVED kept for the ones that read it)
 Pr.MOVED = 0.05
 function Pr.Record(dbKey, price, available, realm)
   realm = realm or Realm()
@@ -135,8 +135,6 @@ function Pr.Record(dbKey, price, available, realm)
   price = math.floor(tonumber(price))
   if old and old.m == price and old.d == day and (old.a or 0) >= (tonumber(available) or 0) then return end
   Pr.db.items[key] = { m = price, d = day, a = tonumber(available), t = time() }
-  local moved = not (old and tonumber(old.m)) or math.abs(price - old.m) > old.m * Pr.MOVED
-  if moved and Pr.Touched and Held(ItemID(dbKey)) then Pr.Touched("v", key) end
 end
 
 -- A price from another account (newer than this one's, the sync says): kept, and into Auctionator's records
