@@ -420,6 +420,27 @@ function ns.OptionsSyncButton(p, qolTab)
   if syncBtn.SetMotionScriptsWhileDisabled then syncBtn:SetMotionScriptsWhileDisabled(true) end -- (its tooltip: how long it is greyed)
   syncBtn:Hide()
   p.syncBtn = syncBtn
+  -- the diagnostic (/cl diag, Perf.lua): on or off, right of Force sync (right of the tabs without it), for anyone
+  local diagBtn = Button(p, function() return ns.DiagRunning and ns.DiagRunning() and L.DIAG_BUTTON_ON or L.DIAG_BUTTON_OFF end, 84, 20, function()
+    if ns.DiagToggle then ns.DiagToggle() end
+  end)
+  local function PlaceDiag()
+    diagBtn:ClearAllPoints()
+    if syncBtn:IsShown() then diagBtn:SetPoint("LEFT", syncBtn, "RIGHT", 6, 0) else diagBtn:SetPoint("LEFT", qolTab, "RIGHT", 8, -1) end
+  end
+  PlaceDiag()
+  syncBtn:HookScript("OnShow", PlaceDiag)
+  syncBtn:HookScript("OnHide", PlaceDiag)
+  diagBtn:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L.DIAG_TITLE, 1, 1, 1)
+    GameTooltip:AddLine(L.DIAG_TIP, nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  diagBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  p.diagBtn = diagBtn
+  if ns.DiagAttach then ns.DiagAttach(diagBtn) end
   -- shown on the player's own accounts only, with the sync built in (none in Clara Light)
   function syncBtn.Wanted()
     local sync = ns.Sync
@@ -3807,7 +3828,7 @@ local function Build()
   -- (narrower than the tab's art allows: at their narrowest, the tabs overlap)
   local function FitTabs()
     local n, gap = #tabs, 4
-    local spare = syncBtn:IsShown() and syncBtn:GetWidth() + 8 or 0 -- (Force sync after the tabs)
+    local spare = (syncBtn:IsShown() and syncBtn:GetWidth() + 8 or 0) + (p.diagBtn and p.diagBtn:GetWidth() + 8 or 0) -- (Force sync, the diagnostic)
     local room = p:GetWidth() - TABS_X - 14 - spare - (n - 1) * gap
     local widest, total = 0, 0
     for _, t in ipairs(tabs) do
