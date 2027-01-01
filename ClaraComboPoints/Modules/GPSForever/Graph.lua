@@ -127,7 +127,7 @@ function Graph.Build(world)
     for _, tp in ipairs(world.teleports or {}) do
       if tp.ready then
         local i = add({ kind = "tele", x = tp.x, y = tp.y, inst = tp.inst, zones = tp.zones, name = tp.city or tp.name })
-        special(1, i, Graph.CAST, "teleport", { spell = tp.name, spellID = tp.spellID })
+        special(1, i, Graph.CAST, "teleport", { spell = tp.name, spellID = tp.spellID, itemID = tp.itemID })
       end
     end
   end

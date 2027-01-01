@@ -117,6 +117,10 @@ local function buildStatic()
     static.teleports[#static.teleports + 1] = { spellID = t[1], inst = t[2], x = t[3], y = t[4],
       zones = Pos.Set(t[5]), city = t[6] }
   end
+  for _, t in ipairs(ns.TELEPORT_ITEMS or {}) do
+    static.teleports[#static.teleports + 1] = { itemID = t[1], inst = t[2], x = t[3], y = t[4],
+      zones = Pos.Set(t[5]), city = t[6], level = t[7] }
+  end
 end
 
 -- learned roads, joined to baked roads they touch
@@ -173,6 +177,25 @@ local function hearthReady()
   end)
   return ok and ready
 end
+
+-- a teleport item: in the bags, usable (the level, the engineers' skill: the game's answer) and off its cooldown
+local function itemName(id)
+  local f = (C_Item and C_Item.GetItemNameByID) or (GetItemInfo and function(i) return (GetItemInfo(i)) end)
+  return f and f(id)
+end
+local function itemTeleportReady(t)
+  if itemCount(t.itemID) == 0 then return false end
+  if (t.level or 0) > 0 and UnitLevel and (UnitLevel("player") or 0) < t.level then return false end
+  local ok, ready = pcall(function()
+    if C_Item and C_Item.IsUsableItem and not C_Item.IsUsableItem(t.itemID) then return false end
+    local f = (C_Container and C_Container.GetItemCooldown) or (C_Item and C_Item.GetItemCooldown)
+    if not f then return true end
+    local start, dur = f(t.itemID)
+    return not start or start == 0 or (start + (dur or 0) - GetTime()) <= 1.5
+  end)
+  return ok and ready
+end
+Core.ItemTeleportReady = itemTeleportReady -- (for the tests)
 
 local function teleportReady(id)
   if not spellKnown(id) then return false end
@@ -244,7 +267,12 @@ function Core.BuildWorld(from)
     world.hearth = { x = h.x, y = h.y, inst = h.inst, zones = Pos.Set(h.zone), name = h.name, ready = hearthReady() }
   end
   for _, t in ipairs(static.teleports) do
-    if teleportReady(t.spellID) then
+    if t.itemID then
+      if itemTeleportReady(t) then
+        world.teleports[#world.teleports + 1] = { itemID = t.itemID, name = itemName(t.itemID) or t.city,
+          city = t.city, x = t.x, y = t.y, inst = t.inst, zones = t.zones, ready = true }
+      end
+    elseif teleportReady(t.spellID) then
       world.teleports[#world.teleports + 1] = { spellID = t.spellID, name = spellName(t.spellID) or t.city,
         city = t.city, x = t.x, y = t.y, inst = t.inst, zones = t.zones, ready = true }
     end
