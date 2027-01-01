@@ -13,7 +13,7 @@ local DEFAULTS = {
   flights = { known = {}, seen = {}, links = {}, times = {}, bad = {} },
   arrow = { straight = true }, ui = {},
   line = { style = "solid", color = { 0.18, 0.55, 1.0 }, width = 6, miniStyle = "solid", miniWidth = 2 },
-  quest = { mode = "off", marks = true, window = true },
+  quest = { mode = "off", marks = false, window = true }, -- (Clara: no marks over quest targets)
   -- your own pin: removed when you arrive; after being logged off longer than `offline` minutes; after `idle`
   -- minutes without moving (0 = never)
   pin = { arrive = true, offline = 30, idle = 60 },
@@ -628,18 +628,18 @@ local function slash(msg)
   elseif cmd == "clear" or cmd == "stop" then
     Core.Stop()
     Core.Print("navigation stopped")
-  elseif cmd == "quest" or cmd == "quests" then
+  elseif (cmd == "quest" or cmd == "quests") and false then -- (Clara: no quest navigation)
     local QN = ns.QuestNav
     local modes = { off = "off", closest = "closest", nearest = "closest", tracked = "tracked", pick = "tracked",
       picked = "tracked", friend = "friend", follow = "friend" }
     if QN and modes[rest] then
       QN.Set(modes[rest], ClaraGPSDB.quest.quest)
-    elseif QN and rest == "marks" then
+    elseif QN and rest == "marks" and false then -- (Clara: the marks removed)
       ClaraGPSDB.quest.marks = not ClaraGPSDB.quest.marks
       Core.Notify("style")
       Core.Print("quest monster marks: " .. (ClaraGPSDB.quest.marks and "on" or "off"))
     end
-    if QN then Core.Print(QN.Status() .. "  (/gps quest closest|tracked|friend|off|marks)") end
+    if QN then Core.Print(QN.Status() .. "  (/gps quest closest|tracked|friend|off)") end
   elseif cmd == "pin" then
     -- /gps pin arrive on|off | /gps pin offline <minutes> | /gps pin idle <minutes> (0 = never)
     local what, val = rest:match("^(%S+)%s*(%S*)")
@@ -711,7 +711,7 @@ local function slash(msg)
     Core.Print(("%s: %s"):format(AVOIDS[rest], on and "avoided" or "allowed"))
   else
     Core.Print("/gps – window | /gps 45 60 – pin in this zone | /gps clear | /gps avoid flight|boat|tram|hearth|teleport"
-      .. " | /gps quest closest|tracked|off | /gps options | /gps flights | /gps road on|off | /gps arrow straight|road | /gps terrain on|off | /gps mapkey F|off | /gps forget | /gps debug")
+      .. " | /gps options | /gps flights | /gps road on|off | /gps arrow straight|road | /gps terrain on|off | /gps mapkey F|off | /gps forget | /gps debug")
   end
 end
 
@@ -744,6 +744,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3)
   if event == "ADDON_LOADED" and a1 == ADDON then
     ClaraGPSDB = ClaraGPSDB or {}
     copyDefaults(ClaraGPSDB, DEFAULTS)
+    ClaraGPSDB.quest.mode = "off" -- (Clara: no quest navigation)
     Core.roads = Roads.New(ClaraGPSDB.roads)
     ClaraGPSDB.pinKey, ClaraGPSDB.pinKeyPos = nil, nil -- the pin key is gone (9 Dec): forget the old setting
     Core.ApplyTerrain()

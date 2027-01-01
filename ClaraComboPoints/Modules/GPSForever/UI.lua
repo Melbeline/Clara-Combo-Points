@@ -430,7 +430,7 @@ function UI.Refresh()
     win.dd.desc:SetText(live and ("GPS live · going where " .. qd.friend .. " goes") or "Their quests, nearest first")
   else
     win.dd.title:SetText(qd.mode == "off" and "Your pin" or ("Quests · " .. (QN and QN.MODE_NAME[qd.mode] or qd.mode)))
-    win.dd.desc:SetText(qd.mode == "off" and "Middle-click the world map to set one" or
+    win.dd.desc:SetText(qd.mode == "off" and "Middle-click the map, then right-click the pin: Set as destination" or
       ({ closest = "The nearest goal of any quest", tracked = "The quests you track",
         quest = "The quest you chose", objective = "The goal you chose" })[qd.mode] or "")
   end
@@ -617,9 +617,9 @@ local function build()
   hl:SetPoint("TOPLEFT", 3, -3)
   hl:SetPoint("BOTTOMRIGHT", -3, 3)
   hl:SetVertexColor(1, 1, 1, 0.04)
-  dd:SetScript("OnClick", function()
-    if menu:IsShown() then menu:Hide(); UI.Refresh() else UI.OpenMenu() end
-  end)
+  -- (Clara: no quest navigation, the player's choice: the "Lead me to" list left out, the line says where you go)
+  chev:Hide()
+  dd:EnableMouse(false)
   win.dd = dd
   UI.dropdown = dd
 
@@ -740,8 +740,6 @@ local function paintOptions()
   opt.arrowStraight:SetText("Line and arrow:  " .. (ClaraGPSDB.arrow.straight == false and "|cff8b95a3Along the road|r"
     or "|cff7fd3a0Straight to the goal|r"))
   opt.terrain:SetText("Go round cliffs (test):  " .. onOff(ClaraGPSDB.terrain))
-  opt.marks:SetText("Arrows over quest targets:  " .. onOff(ClaraGPSDB.quest.marks))
-  opt.goals:SetText("Quest goals window:  " .. onOff(ClaraGPSDB.quest.window ~= false))
   local p = ClaraGPSDB.pin
   local function mins(m) return (m or 0) > 0 and Core.MinutesText(m) or "Never" end
   opt.pinArrive:SetText("Remove my pin when I arrive:  " .. onOff(p.arrive ~= false))
@@ -851,15 +849,6 @@ local function buildOptions()
   end)
   y = y + 6
 
-  section("Quest helpers")
-  opt.marks = row(function()
-    ClaraGPSDB.quest.marks = not ClaraGPSDB.quest.marks
-    Core.Notify("style")
-  end)
-  opt.goals = row(function()
-    ClaraGPSDB.quest.window = not ClaraGPSDB.quest.window
-    Core.Notify("questmode")
-  end)
   y = y + 6
 
   section("Your pin")
