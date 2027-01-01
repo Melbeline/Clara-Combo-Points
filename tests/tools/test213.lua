@@ -27,7 +27,7 @@ S.class = "ROGUE"; S.locale = "enUS"
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
 local Pr, Sync = ns.Prices, ns.Sync
-for _ = 1, 10 do if ClaraSyncDB then break end M.RunTimer() end -- (the sync starts a frame after login)
+for _ = 1, 300 do if ClaraSyncDB then break end M.RunTimer() end -- (the sync starts a frame after login)
 local function Count()
   local n = 0
   for key in pairs(Pr.db.items) do if key:find("^Forever/1%d%d%d%d$") then n = n + 1 end end

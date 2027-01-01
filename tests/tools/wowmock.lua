@@ -3420,6 +3420,43 @@ function Mixin(object, ...)
   return object
 end
 function CreateFromMixins(...) return Mixin({}, ...) end
+-- (a frame pool as the game's: made with createFunc / creationFunc, reset with resetFunc / resetterFunc)
+do
+  local function Pool(kind, parent, template)
+    local pool = { active = {}, free = {}, parent = parent }
+    function pool:Acquire()
+      local f = table.remove(self.free)
+      local new = false
+      if not f then
+        local make = self.createFunc or self.creationFunc
+        f = make and make(self) or CreateFrame(kind or "Frame", nil, self.parent, template)
+        new = true
+      end
+      self.active[f] = true
+      return f, new
+    end
+    function pool:Release(f)
+      if not self.active[f] then return false end
+      self.active[f] = nil
+      local reset = self.resetFunc or self.resetterFunc
+      if reset then reset(self, f) end
+      self.free[#self.free + 1] = f
+      return true
+    end
+    function pool:ReleaseAll() for f in pairs(self.active) do self:Release(f) end end
+    function pool:EnumerateActive() return pairs(self.active) end
+    function pool:GetNumActive() local n = 0 for _ in pairs(self.active) do n = n + 1 end return n end
+    return pool
+  end
+  function CreateFramePool(kind, parent, template) return Pool(kind, parent, template) end
+  function CreateUnsecuredRegionPoolInstance(template) return Pool("Frame", nil, nil) end
+end
+-- (the game's map canvas mixins, as HereBeDragons-Pins takes them: tables of methods here)
+MapCanvasDataProviderMixin = MapCanvasDataProviderMixin or { GetMap = function(self) return self.owningMap end,
+  OnAdded = function(self, map) self.owningMap = map end, OnRemoved = function() end, RemoveAllData = function() end,
+  RefreshAllData = function() end, OnShow = function() end, OnHide = function() end, OnMapChanged = function() end }
+MapCanvasPinMixin = MapCanvasPinMixin or { OnLoad = function() end, OnAcquired = function() end, OnReleased = function() end,
+  SetPosition = function() end, UseFrameLevelType = function() end, GetMap = function(self) return self.owningMap end }
 function CreateAndInitFromMixin(mixin, ...) local o = CreateFromMixins(mixin); o:Init(...); return o end
 -- the game's anchors (Blizzard_SharedXMLBase/AnchorUtil.lua, as it writes them): a point kept to be set on a region
 AnchorMixin = {}
@@ -4412,6 +4449,18 @@ end
 C_Map.GetMapInfo = function(map) return { mapID = map, name = S.map and S.map.name or "Map" } end
 C_Map.CanSetUserWaypointOnMap = C_Map.CanSetUserWaypointOnMap or function() return true end
 C_Map.SetUserWaypoint = C_Map.SetUserWaypoint or function(point) M.waypoint = point end
+-- (a world simple enough for HereBeDragons, GPS Forever's: each map 1000 yards wide and high, its top left at
+-- -1000 * id yards west, in instance 0; the player's map its only child map known)
+C_Map.GetMapWorldSize = function(id) return 1000, 1000 end
+C_Map.GetWorldPosFromMapPos = function(id, v)
+  local x, y = v:GetXY()
+  return 0, CreateVector2D(1000 * (id or 0) - x * 1000, -(y * 1000))
+end
+C_Map.GetMapChildrenInfo = C_Map.GetMapChildrenInfo or function() return {} end
+C_Map.GetMapGroupID = C_Map.GetMapGroupID or function() return nil end
+C_Map.HasUserWaypoint = C_Map.HasUserWaypoint or function() return M.waypoint ~= nil end
+C_Map.GetUserWaypoint = C_Map.GetUserWaypoint or function() return M.waypoint end
+C_Map.ClearUserWaypoint = C_Map.ClearUserWaypoint or function() M.waypoint = nil end
 -- (UiMapPoint: the client's, Blizzard_ObjectAPI, forever_code.lua: { uiMapID, position = a Vector2D, z })
 M.joined, M.addonSent = {}, {}
 function GetChannelList()
@@ -4445,7 +4494,7 @@ end
 
 -- WoW Forever's console variables (C_CVar and the globals over it): the game's defaults for the ones Clara reads, the
 -- ones set kept in M.cvars, CVAR_UPDATE as one changes
-M.cvarDefaults = {
+M.cvarDefaults = { minimapZoom = "0", minimapInsideZoom = "0", rotateMinimap = "0",
   ActionButtonUseKeyDown = "1", CameraKeepCharacterCentered = "1", CameraReduceUnexpectedMovement = "0",
   weatherDensity = "2", RAIDweatherDensity = "2", WeatherDensity = "2", particleDensity = "100",
   Sound_EnableAllSound = "1", Sound_EnableEmoteSounds = "1", Sound_EnableMusic = "1", Sound_MasterVolume = "1.0",

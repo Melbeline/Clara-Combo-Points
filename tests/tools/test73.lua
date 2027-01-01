@@ -48,7 +48,7 @@ S.class = "ROGUE"; S.locale = "enUS"
 M.LoadAddon(ADDON_DIR, ns)
 M.Fire("ADDON_LOADED", "ClaraComboPoints"); M.Fire("PLAYER_LOGIN")
 local Pr, Sync = ns.Prices, ns.Sync
-for _ = 1, 10 do if ClaraSyncDB then break end M.RunTimer() end -- (the sync starts a frame after login)
+for _ = 1, 300 do if ClaraSyncDB then break end M.RunTimer() end -- (the sync starts a frame after login)
 -- (its hidden channel, there to be joined)
 if Sync then S.channels = { "General", "ClaraSync" .. ("%06x"):format(Sync.Hash(ClaraSyncDB.key)) } end
 M.Fire("PLAYER_ENTERING_WORLD")
