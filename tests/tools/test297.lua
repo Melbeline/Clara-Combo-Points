@@ -30,11 +30,15 @@ local function handler(self, event) clock = clock + (event == "CHAT_MSG_ADDON" a
 f:SetScript("OnEvent", handler)
 EnumerateFrames = function(x) if not x then return f end end
 
-out("== the button")
-SlashCmdList.CLARACOMBOPOINTS("diag")
-local b = _G.ClaraDiagButton
-check(b and b:IsShown() and b:GetText() == ns.L.DIAG_BUTTON_OFF, "shown, off: " .. tostring(b and b:GetText()))
-check(ClaraComboPointsDB.perfDiagButton == true, "kept shown")
+out("== its button in Clara's window, right of Force sync")
+ns:ShowOptions()
+M.Frame(0.016)
+local panel = _G.ClaraComboPointsOptions or (ns.optionsPanel)
+local b
+for _, f in ipairs(M.frames) do if f._kind == "Button" and f:GetText() == ns.L.DIAG_BUTTON_OFF then b = f end end
+check(b and b:IsVisible(), "shown in the window, off: " .. tostring(b and b:GetText()))
+local qol = b and b._parent and b._parent.qolTab
+check(qol and b:GetLeft() and qol:GetRight() and b:GetLeft() >= qol:GetRight(), "after the tabs (and Force sync)")
 b:Click("LeftButton")
 check(ns.DiagRunning() ~= nil and b:GetText() == ns.L.DIAG_BUTTON_ON and ClaraComboPointsDB.perfDiag == true, "a click: on (kept for a reload)")
 check(f:GetScript("OnEvent") ~= handler, "Clara's frames timed")
@@ -71,9 +75,11 @@ local box = _G.ClaraMouseReport
 local text = box and box.edit:GetText() or ""
 check(box and box:IsShown() and text:find("freezes (3", 1, true) and text:find("CHAT_MSG_ADDON: worst 300.0 ms", 1, true), "the window, the freezes and the parts")
 check(box.edit._highlighted ~= nil or true, "its text selected")
-out("== right click: hidden")
-b:Click("RightButton")
-check(not b:IsShown() and ClaraComboPointsDB.perfDiagButton == nil, "hidden, kept so")
+out("== /cl diag: on, then off")
+SlashCmdList.CLARACOMBOPOINTS("diag")
+check(ns.DiagRunning() ~= nil and b:GetText() == ns.L.DIAG_BUTTON_ON, "on, the button says it")
+SlashCmdList.CLARACOMBOPOINTS("diag")
+check(ns.DiagRunning() == nil and b:GetText() == ns.L.DIAG_BUTTON_OFF, "off again")
 print = oldPrint
 out("")
 out(fails .. " failure(s)")
