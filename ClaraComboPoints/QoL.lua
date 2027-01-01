@@ -37,6 +37,7 @@ ns.QOL_MODULES = {
   { key = "savedchat", name = "Saved messages", theme = "chat" }, -- (Clara's own: chat lines kept for good)
   { key = "savedprofs", name = "Saved professions", theme = "economy" }, -- (Clara's own: other players' recipes kept, a tab of the professions window)
   { key = "idtip", name = "idTip", standalone = "idTip", theme = "interface" },
+  { key = "itemcompare", name = "Item comparison", theme = "interface" }, -- (Clara's own: the game's alwaysCompareItems in one click)
   { key = "petfeed", name = "Pet feeding", theme = "combat" }, -- (Clara's own: a hunter's Feed Pet time left on the pet frame)
   { key = "reportmute", name = "Permanent Report Mute", theme = "chat" }, -- (Clara's own: a reported player muted for good)
   { key = "chatlook", name = "Chat look", theme = "chat" }, -- (Clara's own: the race's head and the level by the names, a line copied)

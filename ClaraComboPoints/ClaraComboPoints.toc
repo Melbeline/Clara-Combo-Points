@@ -213,6 +213,7 @@ Modules\ReportMute\ReportMute.lua
 Modules\ChatLook\ChatLook.lua
 Modules\ChatFilter\ChatFilter.lua
 Modules\TooltipTarget\TooltipTarget.lua
+ItemCompare.lua
 Modules\WaterShieldTracker\WaterShieldTracker.lua
 Modules\SoloRaidFrame\SoloRaidFrame.lua
 Modules\AggroHighlight\AggroHighlight.lua
