@@ -119,6 +119,8 @@ RunTimers()
 t = Texts(env.ChatFrame1)
 check(#t == 2999 and t[#t] == "Now" and t[#t - 1]:find("Restored", 1, true) and t[#t - 2] == "old 10000",
   ("the newest kept, one under its size (%d)"):format(#t))
+check(t[#t - 1]:find("Restored 2997 messages", 1, true) ~= nil, "the notice counts those put back, not all those kept: " .. tostring(t[#t - 1]))
+check(#env.ClaraNS.ChatStaged == 1 and #env.ClaraNS.ChatStaged[1].made <= 3000, "the older ones beyond its size never made (" .. #env.ClaraNS.ChatStaged[1].made .. " made)")
 
 out("== fewer lines than 2000: all at once, nothing left for later")
 timers = {}
