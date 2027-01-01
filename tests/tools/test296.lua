@@ -64,6 +64,42 @@ local before = native
 Sy.CanZip = function() return true end
 Sy.Send({ t = "B", k = "g", e = { { "x", 1, { big = ("stock "):rep(200) } } } }, "Ana Nord")
 check(native > before, "a message compressed by the game's own (" .. (native - before) .. " time(s))")
+out("== the game's own form: to a Clara whose hello said it (n), read back the same way")
+C_EncodingUtil.EncodeBase64 = function(x) return ns.Encode64(x) end
+C_EncodingUtil.DecodeBase64 = function(x) return ns.Decode64(x) end
+check(Sy.NativeHere() == true, "here: the game's own form known")
+Sy.nativeName["ana nord"] = true
+M.addonSent = {}
+Sy.Send({ t = "B", k = "g", e = { { "x", 1, { big = ("stock "):rep(50) } } } }, "Ana Nord")
+for _ = 1, 50 do if #M.addonSent > 0 then break end M.Frame(0.5) for _ = 1, 20 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end end
+local function AnyNative() for _, m in ipairs(M.addonSent) do if m[2]:match("^%w%w%d%d+/%d+:!") then return true end end return false end
+for _ = 1, 50 do M.Frame(0.5) for _ = 1, 20 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end end
+check(AnyNative(), "sent in the game's form (" .. #M.addonSent .. " part(s) sent)")
+Sy.nativeName["ana nord"] = nil
+M.addonSent = {}
+Sy.Send({ t = "B", k = "g", e = { { "x", 1, { big = ("stock "):rep(50) } } } }, "Ana Nord")
+for _ = 1, 50 do if #M.addonSent > 0 then break end M.Frame(0.5) for _ = 1, 20 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end end
+for _ = 1, 50 do M.Frame(0.5) for _ = 1, 20 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end end
+check(not AnyNative() and #M.addonSent > 0, "to one that did not say it: the older form")
+out("== a hello says it")
+M.addonSent = {}
+Sy.Hello("Ana Nord")
+local said = false
+for _ = 1, 50 do M.Frame(0.5) for _ = 1, 20 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end end
+local whole = {}
+for _, m in ipairs(M.addonSent) do
+  local id, i, n, body = m[2]:match("^(%w%w%d)(%d+)/(%d+):(.*)$")
+  if id and m[4] == "Ana Nord" then
+    whole[id] = whole[id] or { n = tonumber(n), list = {} }
+    whole[id].list[tonumber(i)] = body
+  end
+end
+for _, w in pairs(whole) do
+  local text = table.concat(w.list)
+  local msg = #w.list == w.n and text:sub(1, 1) ~= "~" and text:sub(1, 1) ~= "!" and ns.Deserialize(ns.Decode64(text:sub(7)) or "")
+  if type(msg) == "table" and msg.t == "H" and msg.n == 1 then said = true end
+end
+check(said, "its hello: n = 1")
 out("")
 out(fails .. " failure(s)")
 return fails
