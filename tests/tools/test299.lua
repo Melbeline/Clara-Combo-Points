@@ -68,6 +68,31 @@ check(_G.GPSForeverButton == nil or _G.GPSForeverButton:GetParent() == WorldMapF
 b:GetScript("OnEnter")(b)
 local tip = table.concat(GameTooltip._lines or {}, " | ")
 check(tip:find("GPS Forever", 1, true) and tip:find(ns.L.GPS_NO_ROUTE, 1, true), "its tooltip: " .. tip:sub(1, 80))
+out("== teleport items: the engineers' and WoW Forever's SAF-T / EZ-Thro, in the route's choices when usable")
+M.ITEMS[260820] = { "SAF-T Emergency Ripper: Everlook", 133873 }
+M.ITEMS[18986] = { "Ultrasafe Transporter: Gadgetzan", 133873 }
+local usable = { [260820] = true, [18986] = false }
+C_Item.IsUsableItem = function(i) return usable[i] == true, false end
+S.bags = S.bags or {}
+local saft = { itemID = 260820, level = 55 }
+check(not Core.ItemTeleportReady(saft), "not in the bags: not used")
+S.bags[260820] = 1
+check(Core.ItemTeleportReady(saft), "in the bags, level 60, usable, off cooldown: used")
+S.itemCooldowns = { [260820] = { GetTime() - 10, 14400 } }
+C_Container = C_Container or {}; C_Container.GetItemCooldown = C_Item.GetItemCooldown
+check(not Core.ItemTeleportReady(saft), "on its cooldown: not used")
+S.itemCooldowns = nil
+S.bags[18986] = 1
+check(not Core.ItemTeleportReady({ itemID = 18986, level = 0 }), "an engineer's transporter the game says can't be used (no skill): not used")
+Core.MapMiddleClick(1429, 0.5, 0.5, 1000); Core.SetPinDest(true)
+local world = Core.BuildWorld({ x = 0, y = 0, inst = 1, zone = 1429 })
+local found, foundEngi
+for _, tp in ipairs(world and world.teleports or {}) do
+  if tp.itemID == 260820 and tp.city == "Everlook" and tp.name == "SAF-T Emergency Ripper: Everlook" then found = true end
+  if tp.itemID == 18986 then foundEngi = true end
+end
+check(found, "the SAF-T Ripper: among the teleports the route may take (to Everlook)")
+check(not foundEngi, "the unusable one: not among them")
 out("")
 out(fails .. " failure(s)")
 return fails
