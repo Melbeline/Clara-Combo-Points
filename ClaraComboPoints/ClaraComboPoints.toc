@@ -223,7 +223,6 @@ Modules\GPSForever\Graph.lua
 Modules\GPSForever\Route.lua
 Modules\GPSForever\Roads.lua
 Modules\GPSForever\Follow.lua
-Modules\GPSForever\QuestPick.lua
 Modules\GPSForever\Data\Exits.lua
 Modules\GPSForever\Data\Roads.lua
 Modules\GPSForever\Data\Transports.lua
@@ -235,10 +234,7 @@ Modules\GPSForever\Core.lua
 Modules\GPSForever\Arrow.lua
 Modules\GPSForever\MapLine.lua
 Modules\GPSForever\MiniDots.lua
-Modules\GPSForever\QuestNav.lua
-Modules\GPSForever\Sync.lua
 Modules\GPSForever\UI.lua
-Modules\GPSForever\QuestWindow.lua
 Modules\WaterShieldTracker\WaterShieldTracker.lua
 Modules\SoloRaidFrame\SoloRaidFrame.lua
 Modules\AggroHighlight\AggroHighlight.lua
