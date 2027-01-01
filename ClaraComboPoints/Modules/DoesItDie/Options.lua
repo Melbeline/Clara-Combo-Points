@@ -1,4 +1,4 @@
--- DoesItDie options window (/did).
+local C_Timer = ClaraTimerProxy or C_Timer; -- DoesItDie options window (/did).
 --
 -- Left: a live preview. The addon's real marker and kill icon are attached to a mock target frame here (see
 -- ns.setDisplayHost in DoesItDie.lua) and fed plain numbers from the preview sliders, so the preview runs the

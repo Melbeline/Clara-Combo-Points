@@ -1,4 +1,4 @@
-local _, ClaraNS = ... -- (Clara Combo Points: DynamicCam built in, QoL.lua)
+local C_Timer = ClaraTimerProxy or C_Timer; local _, ClaraNS = ... -- (Clara Combo Points: DynamicCam built in, QoL.lua)
 if not (type(ClaraNS) == "table" and ClaraNS.DynamicCamRuns) then return end
 -------------------------------------------------------------------------------
 -- DynamicCam new settings UI - settings page (category column + setting rows).

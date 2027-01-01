@@ -1,4 +1,4 @@
--- Clara Combo Points - what is known of a player: level, class, race, zone and guild, from every source the game
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - what is known of a player: level, class, race, zone and guild, from every source the game
 -- gives, the newest kept: the units seen (target, mouse, group, raid), /who (its window, and its line in the chat when a
 -- shift-click on a name asks it), the character friends, the Battle.net friends in game, the guild roster, a Clara's
 -- own word (AltFriends.lua). Each change is told to those listening: the chat's recent lines of that player

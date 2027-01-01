@@ -1,4 +1,4 @@
--- Clara Combo Points - what goes out to the chat server, counted: every addon message (Clara's modules and every other
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - what goes out to the chat server, counted: every addon message (Clara's modules and every other
 -- addon's, by their prefix) and every chat line sent, by channel, with its size; the server's "No player named ...
 -- is currently playing" answers too. When the game says "You have been disconnected from the Chat Server", what was
 -- sent in the minute before is kept (the last five times, in the saved file). /cl net: the report, module by module:

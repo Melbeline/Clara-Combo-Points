@@ -1,4 +1,4 @@
--- Clara Combo Points - the professions window's recipe list: how many each recipe makes from the bags, beside its name
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the professions window's recipe list: how many each recipe makes from the bags, beside its name
 -- ("[6] Charred Wolf Meat"), as Classic's trade skill window counts it. The game's row has that count (its Count,
 -- " [%d] ") but asks C_TradeSkillUI.GetCraftableCount, which answers 0 on WoW Forever: it never shows. Counted here
 -- as the game counts its Create All for the recipe picked (ProfessionsCraftingPageMixin:GetCraftableCount: each basic

@@ -1,4 +1,4 @@
--- Clara Combo Points - XP bar text: on the game's experience bar, its own text ("XP: 18970/19400") always shown, with the
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - XP bar text: on the game's experience bar, its own text ("XP: 18970/19400") always shown, with the
 -- level's percent after it ("(98%)"), and a hunter's pet's experience to its right ("Pet XP: 1897/1940 (98%)"), text
 -- only (no bar of its own), each in a color of its own (the player's white, the pet's a light green: both plain on the
 -- bar's purple, on the rested blue and on the rested part still to come), picked with the game's color picker on its

@@ -1,4 +1,4 @@
--- Clara Combo Points - the biome the player is in. In WoW Forever many trinkets, rings and sets work, or work better,
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the biome the player is in. In WoW Forever many trinkets, rings and sets work, or work better,
 -- in a biome: Forest and Grassland, Marsh and Swamp, Wasteland, Desert, Snowy, Mountainous, Haunted, Underground,
 -- Stronghold or City, Volcanic. The game shows none of it, and gives addons no way to ask: the biomes come from a
 -- table of places (zones, dungeons, raids and their rooms, some towns), Wowhead's biome guide as the Biome Ahead addon (formerly BiomeInfo) keeps it (MIT,

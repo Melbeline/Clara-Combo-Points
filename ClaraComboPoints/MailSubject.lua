@@ -1,4 +1,4 @@
--- Clara Combo Points - the mail's subject as in the base game (1.15.9 as every other): the first item put in a mail
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the mail's subject as in the base game (1.15.9 as every other): the first item put in a mail
 -- names it ("Linen Cloth", "Linen Cloth (20)") while its subject is empty or still the name an item gave it; the name
 -- follows the first item (another put first, the first taken off); the items all taken off, it goes. A subject typed,
 -- or a reply's, is kept. WoW Forever's mail does it only while C.O.D. can be used (SendMailFrame_Update: the subject

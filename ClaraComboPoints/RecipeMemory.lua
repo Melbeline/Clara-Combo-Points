@@ -1,4 +1,4 @@
--- Clara Combo Points - the professions window opened again on the recipe picked last: the game forgets it as the window
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the professions window opened again on the recipe picked last: the game forgets it as the window
 -- shuts (its page reset: the first recipe of the list picked as it opens again, the list at its top). The recipe the
 -- player picks is kept for each profession (the character's; through a reload, not a new login); the window opened
 -- again on that profession, it is picked again and the list scrolled to it. The game sets its page up several times as

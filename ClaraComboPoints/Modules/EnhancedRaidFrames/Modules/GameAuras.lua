@@ -1,4 +1,4 @@
--- Clara Combo Points - Enhanced Raid Frames on WoW Forever: the game's aura slots over each indicator.
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - Enhanced Raid Frames on WoW Forever: the game's aura slots over each indicator.
 -- In combat (and in some instances) Forever hides auras from addons; its aura containers, made for
 -- addons, still show them: each indicator gets one of the game's aura buttons for buffs and one for
 -- debuffs, told what to show, and the game fills them itself (icon, swipe, time left, stacks), in

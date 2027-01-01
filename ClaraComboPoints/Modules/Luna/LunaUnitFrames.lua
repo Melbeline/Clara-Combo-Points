@@ -1,4 +1,4 @@
--- Luna Unit Frames 4.0 by Aviana
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Luna Unit Frames 4.0 by Aviana
 
 local _, ClaraNS = ...
 if not (type(ClaraNS) == "table" and ClaraNS.LunaRuns) then return end

@@ -1,4 +1,4 @@
--- DoesItDie display: the damage marker on the target frame's health bar and the kill icon on its portrait, their
+local C_Timer = ClaraTimerProxy or C_Timer; -- DoesItDie display: the damage marker on the target frame's health bar and the kill icon on its portrait, their
 -- look (Marker, Kill icon, Effects, Text tabs), animations, and attaching to Blizzard's, a custom or the options
 -- window's mock target frame. Moved out of DoesItDie.lua, which keeps the DoT tracking and calls this through
 -- ns.display, ns.refresh and ns.playFlash; this file reads the tracking through ns.tracking. Loaded right after it.

@@ -1,4 +1,4 @@
--- This needs a lot more work. It was just thrown together quickly to get it
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- This needs a lot more work. It was just thrown together quickly to get it
 -- working, as a proof of concept.
 --
 -- NodeSight's sparkles on far away herbs and ore (Beta). The map pin is put on

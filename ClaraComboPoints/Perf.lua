@@ -1,4 +1,4 @@
--- Clara Combo Points - /cl perf [seconds]: which addon makes the game halt. First, right away, since the login: Clara's
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - /cl perf [seconds]: which addon makes the game halt. First, right away, since the login: Clara's
 -- average time a frame, over the last 60 frames, its worst frame and its rank among the addons; all the addons and the
 -- whole game; the costliest addons (the game's own count). Then: For the time asked (20 seconds by default,
 -- 5 to 120), every frame, each loaded addon's own time in that frame as the game's addon profiler measures it
@@ -70,8 +70,22 @@ local function ClaraFrames(fn)
     f = EnumerateFrames(f)
   end
 end
+local function Record(w, key, ms)
+  local part = w.parts[key]
+  if not part then part = { calls = 0, total = 0, worst = 0, slow = 0 } w.parts[key] = part end
+  part.calls, part.total = part.calls + 1, part.total + ms
+  if ms > part.worst then part.worst, part.at = ms, GetTime() - w.started end
+  if ms > SLOW then part.slow = part.slow + 1 end
+  if w.win then w.win[key] = (w.win[key] or 0) + ms end
+end
 local function TimeParts(w)
   w.parts, w.wrapped = {}, {}
+  -- (Clara's timers and hooks too: Timing.lua)
+  local T = ClaraTiming
+  if type(T) == "table" then
+    T.Add = function(key, ms) Record(w, key, ms) end
+    T.on = true
+  end
   ClaraFrames(function(f, where)
     for _, script in ipairs({ "OnEvent", "OnUpdate" }) do
       local okG, fn = pcall(f.GetScript, f, script)
@@ -80,13 +94,7 @@ local function TimeParts(w)
           local t = debugprofilestop()
           fn(self, a1, ...)
           local ms = debugprofilestop() - t
-          local key = script == "OnEvent" and (where .. " " .. tostring(a1)) or (where .. " OnUpdate")
-          local part = w.parts[key]
-          if not part then part = { calls = 0, total = 0, worst = 0, slow = 0 } w.parts[key] = part end
-          part.calls, part.total = part.calls + 1, part.total + ms
-          if ms > part.worst then part.worst, part.at = ms, GetTime() - w.started end
-          if ms > SLOW then part.slow = part.slow + 1 end
-          if w.win then w.win[key] = (w.win[key] or 0) + ms end
+          Record(w, script == "OnEvent" and (where .. " " .. tostring(a1)) or (where .. " OnUpdate"), ms)
         end
         if pcall(f.SetScript, f, script, timed) then w.wrapped[#w.wrapped + 1] = { f, script, fn, timed } end
       end
@@ -94,6 +102,8 @@ local function TimeParts(w)
   end)
 end
 local function UntimeParts(w)
+  local T = ClaraTiming
+  if type(T) == "table" then T.on, T.Add = false, nil end
   for _, x in ipairs(w.wrapped or {}) do
     local f, script, fn, timed = x[1], x[2], x[3], x[4]
     local ok, now = pcall(f.GetScript, f, script)

@@ -1,4 +1,4 @@
-local _, ClaraNS = ... -- (Clara Combo Points: DynamicCam built in, QoL.lua)
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; local _, ClaraNS = ... -- (Clara Combo Points: DynamicCam built in, QoL.lua)
 if not (type(ClaraNS) == "table" and ClaraNS.DynamicCamRuns) then return end
 -------------------------------------------------------------------------------
 -- DynamicCam Options - CVar Monitoring

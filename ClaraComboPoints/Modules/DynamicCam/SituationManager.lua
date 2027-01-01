@@ -1,4 +1,4 @@
-local _, ClaraNS = ... -- (Clara Combo Points: DynamicCam built in, QoL.lua)
+local C_Timer = ClaraTimerProxy or C_Timer; local _, ClaraNS = ... -- (Clara Combo Points: DynamicCam built in, QoL.lua)
 if not (type(ClaraNS) == "table" and ClaraNS.DynamicCamRuns) then return end
 local LibCamera = LibStub("LibCamera-1.0")
 local LibEasing = LibStub("LibEasing-1.0")

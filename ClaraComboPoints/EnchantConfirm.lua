@@ -1,4 +1,4 @@
--- Clara Combo Points - an enchant put on in one click: a box beside the professions window's Enchant button (shown
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - an enchant put on in one click: a box beside the professions window's Enchant button (shown
 -- for an enchant), unticked by default, the account's. Ticked, the game's "Do you want to replace X with Y?" is
 -- answered Yes for the player as it opens: the enchant the player chose put on over the one there, by the game's own
 -- call (the one its Yes button makes), its window taken away. For an enchant put on an item from the professions

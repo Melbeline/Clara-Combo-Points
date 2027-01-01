@@ -1,4 +1,4 @@
--- Clara Combo Points - beside LootOptimizer Forever (LOF, by Peter; its own addon, "All Rights Reserved": none of
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - beside LootOptimizer Forever (LOF, by Peter; its own addon, "All Rights Reserved": none of
 -- its code is here, it is changed from outside as it runs, through what it makes public: its LOF table and its
 -- named windows). Nothing happens without it.
 --   * Its "bags full" window, compact: no portrait (the empty band under its title goes), and smaller.

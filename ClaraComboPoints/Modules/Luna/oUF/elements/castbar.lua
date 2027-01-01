@@ -1,4 +1,4 @@
---[[
+local C_Timer = ClaraTimerProxy or C_Timer; --[[
 # Element: Castbar
 
 Handles the visibility and updating of spell castbars.

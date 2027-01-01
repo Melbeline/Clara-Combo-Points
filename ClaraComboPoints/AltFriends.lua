@@ -1073,10 +1073,10 @@ function AltFriends.DressAddFriend()
   end)
   -- (both lines typed: the game's Add Friend or Enter sends the top one, the bottom one added after it)
   accept:HookScript("OnClick", function() AddCharacter(false) end)
-  if AddFriendFrame_Accept then hooksecurefunc("AddFriendFrame_Accept", function() AddCharacter(false) end) end
-  if AddFriendFrame_Show then hooksecurefunc("AddFriendFrame_Show", MirrorLeft) end
+  if AddFriendFrame_Accept then ClaraHookProxy("AddFriendFrame_Accept", function() AddCharacter(false) end) end
+  if AddFriendFrame_Show then ClaraHookProxy("AddFriendFrame_Show", MirrorLeft) end
   if AddFriendEntryFrame_Init then
-    hooksecurefunc("AddFriendEntryFrame_Init", function() accept:SetText(ADD_FRIEND or "Add Friend") end)
+    ClaraHookProxy("AddFriendEntryFrame_Init", function() accept:SetText(ADD_FRIEND or "Add Friend") end)
   end
   if entry:IsVisible() then DressShown() end
   return true
@@ -1307,9 +1307,9 @@ local hooked = false
 local function Hook()
   if hooked or not FriendsFrame then return end
   hooked = true
-  if FriendsList_Update then hooksecurefunc("FriendsList_Update", function() AltFriends.AddToList() end) end
+  if FriendsList_Update then ClaraHookProxy("FriendsList_Update", function() AltFriends.AddToList() end) end
   if FriendsFrame_UpdateFriendButton then
-    hooksecurefunc("FriendsFrame_UpdateFriendButton", function(button, entry) AltFriends.DrawRow(button, entry) end)
+    ClaraHookProxy("FriendsFrame_UpdateFriendButton", function(button, entry) AltFriends.DrawRow(button, entry) end)
   end
   FriendsFrame:HookScript("OnShow", function() AltFriends.LayFoot() end)
   if FriendsListFrame then FriendsListFrame:HookScript("OnShow", function() AltFriends.LayFoot() end) end
@@ -2071,13 +2071,13 @@ function AltFriends.HookSocial()
   if not (view and view.InsertFriendsIntoDataProvider and FriendsListSocialCardMixin) then return false end
   socialView = view
   -- (in the list the game builds, before it lays it out: our sections in it, all in the player's order)
-  hooksecurefunc(view, "InsertFriendsIntoDataProvider", function(self, provider)
+  ClaraHookProxy(view, "InsertFriendsIntoDataProvider", function(self, provider)
     pcall(AltFriends.BnetBack, self, provider)
     Arrange(provider)
   end)
   -- (its search gave nothing at all: the game puts no friend in, and the list reaches the scroll box unarranged)
   if view.ScrollBox and type(view.ScrollBox.SetDataProvider) == "function" then
-    hooksecurefunc(view.ScrollBox, "SetDataProvider", function(_, provider)
+    ClaraHookProxy(view.ScrollBox, "SetDataProvider", function(_, provider)
       if provider == nil or provider == arranged or not provider.GetRootNode then return end
       pcall(AltFriends.BnetBack, view, provider)
       Arrange(provider)
@@ -2085,7 +2085,7 @@ function AltFriends.HookSocial()
   end
   -- (our sections' fold, as the game keeps it for its own: kept here too, for the next times)
   if type(view.SaveHeaderCollapsedState) == "function" then
-    hooksecurefunc(view, "SaveHeaderCollapsedState", function(_, headerType, collapsed)
+    ClaraHookProxy(view, "SaveHeaderCollapsedState", function(_, headerType, collapsed)
       local store = SectionStore()
       if not store then return end
       for key, kind in pairs(OURS) do
@@ -2100,14 +2100,14 @@ function AltFriends.HookSocial()
   -- the game has read it: the game works each size out again when it needs it (cheaply), and finds nothing of ours
   -- in it when it empties it.
   if type(view.GetTemplateExtent) == "function" and type(view.TemplateExtentCache) == "table" then
-    hooksecurefunc(view, "GetTemplateExtent", function(self, name)
+    ClaraHookProxy(view, "GetTemplateExtent", function(self, name)
       local cache = self.TemplateExtentCache
       if type(cache) == "table" and name ~= nil then cache[name] = nil end
     end)
   end
   -- (each card as the game draws it: after its own drawing, ours dressed; the cards are made after this, from the
   -- game's card with this hook in it)
-  hooksecurefunc(FriendsListSocialCardMixin, "Initialize", function(frame, node) SocialCard(nil, frame, node) end)
+  ClaraHookProxy(FriendsListSocialCardMixin, "Initialize", function(frame, node) SocialCard(nil, frame, node) end)
   MakeLock()
   local menus = _G.Menu -- (the game's menus: "Menu" here is the cards' own right-click menu)
   if type(menus) == "table" and menus.ModifyMenu then
@@ -2148,7 +2148,7 @@ local function Announce(alt, online)
   pending = { online = online }
   said[key] = pending
   local wait = AltFriends.Wait and AltFriends.Wait() or 2
-  C_Timer.After(math.max(AltFriends.Withheld.HOLD_MIN or 3, wait + 1), function()
+  ClaraTimerProxy.After(math.max(AltFriends.Withheld.HOLD_MIN or 3, wait + 1), function()
     if said[key] ~= pending then return end
     said[key] = nil
     frame:AddMessage(text, r, g, b)
@@ -2640,7 +2640,7 @@ function AltFriends.Withheld.Hold(key, text, now)
   AltFriends.Withheld.lines[own] = entry
   local p = probes[own]
   if p then p.sent = nil end -- (the server has spoken of it: no silence taken for online)
-  C_Timer.After(math.max(AltFriends.Withheld.HOLD_MIN, Wait() + 1), function() AltFriends.Withheld.Release(own, entry) end)
+  ClaraTimerProxy.After(math.max(AltFriends.Withheld.HOLD_MIN, Wait() + 1), function() AltFriends.Withheld.Release(own, entry) end)
   return entry
 end
 
@@ -2734,7 +2734,7 @@ probeEvents:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, ...)
     pausedUntil = GetTime() + PROBE_SETTLE
     if a1 or a2 then
       HelloClara()
-      C_Timer.After(PROBE_SETTLE, AskAll)
+      ClaraTimerProxy.After(PROBE_SETTLE, AskAll)
     end
   elseif event == "CHAT_MSG_SYSTEM" then
     -- (a /who of one of the list answered: settled at once, above)
@@ -2832,14 +2832,14 @@ function AltFriends.StartProbes()
   probeEvents:RegisterEvent("CHAT_MSG_ADDON")
   probeEvents:RegisterEvent("WHO_LIST_UPDATE")
   if C_FriendList and type(C_FriendList.SendWho) == "function" then
-    hooksecurefunc(C_FriendList, "SendWho", function(text) AltFriends.WhoSent(text) end)
+    ClaraHookProxy(C_FriendList, "SendWho", function(text) AltFriends.WhoSent(text) end)
   end
   for _, event in ipairs(CHAT_PRESENCE) do probeEvents:RegisterEvent(event) end
   local AddFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
   if AddFilter then AddFilter("CHAT_MSG_SYSTEM", HideOurs) end
   probeEvents:RegisterEvent("PLAYER_LOGOUT")
-  if type(ReloadUI) == "function" then hooksecurefunc("ReloadUI", function() reloading = true end) end
-  if C_UI and type(C_UI.Reload) == "function" then hooksecurefunc(C_UI, "Reload", function() reloading = true end) end
+  if type(ReloadUI) == "function" then ClaraHookProxy("ReloadUI", function() reloading = true end) end
+  if C_UI and type(C_UI.Reload) == "function" then ClaraHookProxy(C_UI, "Reload", function() reloading = true end) end
   if FriendsFrame and FriendsFrame.HookScript then
     FriendsFrame:HookScript("OnShow", function() if GetTime() >= pausedUntil then AskAll() end end)
   end
@@ -2848,7 +2848,7 @@ function AltFriends.StartProbes()
   end
   probeEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
   for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "GROUP_ROSTER_UPDATE", "UNIT_CONNECTION" }) do probeEvents:RegisterEvent(event) end
-  C_Timer.NewTicker(1, AskServer)
+  ClaraTimerProxy.NewTicker(1, AskServer)
 end
 
 ---------------------------------------------------------------------------
@@ -3036,7 +3036,7 @@ events:SetScript("OnEvent", function(self)
   List()
   -- (the list of before placed once every module has read its data: the gold tracker's records tell worlds too)
   if C_Timer and C_Timer.After then
-    C_Timer.After(1, function() if AltFriends.Place(true) > 0 and AltFriends.Refresh then AltFriends.Refresh() end end)
+    ClaraTimerProxy.After(1, function() if AltFriends.Place(true) > 0 and AltFriends.Refresh then AltFriends.Refresh() end end)
   end
   Hook()
   local dressed, social = AltFriends.DressAddFriend(), AltFriends.HookSocial()
@@ -3052,8 +3052,8 @@ events:SetScript("OnEvent", function(self)
   end
   Look(false)
   AltFriends.StartProbes()
-  C_Timer.After(20, function() settled = true end)
+  ClaraTimerProxy.After(20, function() settled = true end)
   if ns.Sync and ns.Sync.OnPresence then ns.Sync.OnPresence(function() Look(true) end) end
   -- (one that left without a word: gone once not heard for a while)
-  C_Timer.NewTicker(20, function() Look(true) end)
+  ClaraTimerProxy.NewTicker(20, function() Look(true) end)
 end)

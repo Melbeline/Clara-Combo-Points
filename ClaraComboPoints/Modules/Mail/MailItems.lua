@@ -1,4 +1,4 @@
--- Clara Combo Points - the mail module's items. A middle-click on an item in the bags (the game's,
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - the mail module's items. A middle-click on an item in the bags (the game's,
 -- ClassicUI's, or a bag addon's: the item of the tooltip it shows, when it is in the bags) opens a
 -- small menu by it: the categories that have characters (a category of several: which of them), and
 -- Reset. Dropped on a name of the recipients window, an item goes to that character. Once a character

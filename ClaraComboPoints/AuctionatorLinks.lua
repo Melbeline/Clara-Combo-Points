@@ -1,4 +1,4 @@
--- Clara Combo Points - an item shift-clicked from the chat into Auctionator's Shopping tab: its name alone, in quotes.
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - an item shift-clicked from the chat into Auctionator's Shopping tab: its name alone, in quotes.
 -- Auctionator asks the game for the item's name at once; an item the game has not loaded yet gives none, and Auctionator
 -- then searches the whole link ("[Bolt of Silk Cloth]" with its brackets: nothing found). Clara changes nothing of
 -- Auctionator's: (1) the items linked in the chat are asked of the game as they come, so their names are there by the

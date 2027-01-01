@@ -1,4 +1,4 @@
--- Clara Combo Points - the Improvements tab of Clara's window (Options.lua): Clara's pages of the game's options
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the Improvements tab of Clara's window (Options.lua): Clara's pages of the game's options
 -- (Esc > Options > AddOns > Clara) shown in Clara's own window, as the game shows them. Its panel's size and place,
 -- under Clara's header (portrait, title, position, class tabs): its Game and AddOns tabs, its search box on their row,
 -- the list of the pages on the left (Clara's only, and those of Clara's own standalone addons that run instead of a

@@ -1,4 +1,4 @@
--- Clara Combo Points - the minimap's tracking, as ClassicUI Forever has it (Clara with ClassicUI): the active tracking
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the minimap's tracking, as ClassicUI Forever has it (Clara with ClassicUI): the active tracking
 -- spell's icon (Find Herbs, Find Minerals, Track Beasts...) on the minimap's tracking button, round, over its glass (on
 -- by default); and, a box away (off by default), that spell's buff out of the buff bar, the buffs after it moved up
 -- one slot each so that no gap is left. Only the buttons' places change (the game's own data and clicks untouched): the

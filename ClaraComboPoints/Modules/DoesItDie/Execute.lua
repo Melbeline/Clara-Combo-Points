@@ -1,4 +1,4 @@
--- DoesItDie execute range: the probe (/did exec) for showing when the target is below a health percentage
+local C_Timer = ClaraTimerProxy or C_Timer; -- DoesItDie execute range: the probe (/did exec) for showing when the target is below a health percentage
 -- (Execute and Hammer of Wrath: 20%). Target health is secret, so two ways are tested side by side:
 --
 --  A. Geometry, like the kill icon: a very long invisible StatusBar with max = max health and value = health.

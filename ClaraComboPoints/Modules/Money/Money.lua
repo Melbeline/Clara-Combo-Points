@@ -1,4 +1,4 @@
--- Clara - the gold of all the player's characters, on every WoW account: each character's money, level and
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara - the gold of all the player's characters, on every WoW account: each character's money, level and
 -- class, kept as it logs in and as its money or level changes; the other accounts' come through the sync
 -- (Sync.lua: live while both are online, the Windows script between sessions). Each WoW account has an id
 -- of its own (its saved data being its own) and a name: the one the Windows script knows it by (its WTF

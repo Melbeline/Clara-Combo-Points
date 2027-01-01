@@ -1,4 +1,4 @@
--- Clara Combo Points - the chat searched: a search box in a chat window's tab menu (right-click on its tab), under
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the chat searched: a search box in a chat window's tab menu (right-click on its tab), under
 -- the menu's first line (Edit Mode, or Lock). What is typed is looked for in every line the window holds (colors,
 -- links and icons read as the text they show; capitals, accents and punctuation ignored), and the window scrolled to
 -- the newest line holding it, that line in the middle. Its arrows: the match before (up: older) or after (down:

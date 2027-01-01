@@ -1,4 +1,4 @@
--- Compact list shared by the Era/TBC spellbook and Forever's floating window.
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Compact list shared by the Era/TBC spellbook and Forever's floating window.
 
 local _, ClaraNS = ... -- (Clara Combo Points: What's Training built in; its own shared table, Bootstrap.lua)
 if not ClaraNS.WhatsTrainingRuns then return end

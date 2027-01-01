@@ -1,4 +1,4 @@
--- Clara Combo Points - a spell just learned is taken from its chat line ("You have learned a new
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - a spell just learned is taken from its chat line ("You have learned a new
 -- ability: [Stealth].") with the mouse: pressed on the spell's name, it comes on the cursor, to
 -- put on an action bar or on the HUD. Any spell taken on the cursor (from the spellbook, an
 -- action bar...), the same. While it is held, the HUD's icon rows open for it, even locked; they close again once it is placed - 5

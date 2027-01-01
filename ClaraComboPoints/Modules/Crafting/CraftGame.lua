@@ -1,4 +1,4 @@
--- Clara Combo Points - Reverse Engineering in the game's own professions window (ClassicUI's calls
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Reverse Engineering in the game's own professions window (ClassicUI's calls
 -- CraftUI.lua itself): the panel under the reagents, a chest on the reagents the bank holds, the search
 -- (by name or reagent, "Name" in quotes for that recipe alone) and the filter on what is in reach (its
 -- menu's last entries). The list is the game's: what does not match is taken out of it each time the

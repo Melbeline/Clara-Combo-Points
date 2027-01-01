@@ -1,4 +1,4 @@
--- Clara Combo Points - the mail module's extra slots. Once the mail's twelve slots are full, two
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the mail module's extra slots. Once the mail's twelve slots are full, two
 -- slots more end their second row, then a row more under them each time the last is full (up to six
 -- rows), the window taller. What is put there goes in the next mails, sent by themselves once Send is
 -- clicked: 12 a mail, to the same character, the subject followed by (2/3); the money and the C.O.D.

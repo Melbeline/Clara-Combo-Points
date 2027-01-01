@@ -1,4 +1,4 @@
--- Clara Combo Points - saved professions. A profession opened from a player's link in the chat (the game's window,
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - saved professions. A profession opened from a player's link in the chat (the game's window,
 -- "Tailoring [Yuna]") gets a Save button right of its rank bar: Yuna's recipes kept for good, with her rank and the
 -- date; opened again later, her list is brought up to date by itself. The player's own windows are kept the same way,
 -- by themselves; the recipes Reverse Engineering knows of the player's characters come in too.

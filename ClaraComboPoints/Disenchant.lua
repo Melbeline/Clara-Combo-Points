@@ -1,4 +1,4 @@
--- Clara Combo Points - Alt + left click on an item in the bags disenchants it, for an enchanter:
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Alt + left click on an item in the bags disenchants it, for an enchanter:
 -- one click, one Disenchant, on that item. The game's own secure button does it (its spell, and
 -- the item it aims at: target-bag, target-slot), laid over the item while Alt is held and it can
 -- be disenchanted (a weapon or armour, uncommon to epic). Over the game's bags and ClassicUI's

@@ -1,4 +1,4 @@
--- Clara Combo Points - Luna's frames tied to Clara's own features (the module's last file; Luna turned off, none of it
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Luna's frames tied to Clara's own features (the module's last file; Luna turned off, none of it
 -- runs and Clara's features stay on the game's frames, as they were):
 --  * a double left click on Luna's target frame follows the target, as on the game's portrait (TargetMacro.lua: the
 --    frame's own click, armed by the first; Shift + double clicks, the ClaraFollow macro);

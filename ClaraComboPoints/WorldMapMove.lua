@@ -1,4 +1,4 @@
--- Clara Combo Points - the world map moved and resized (its windowed size; the full-screen map is left to the game).
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the world map moved and resized (its windowed size; the full-screen map is left to the game).
 -- Dragged by its title bar; resized by the grip at its bottom right corner (its scale, 50% to 150%); a right click on
 -- the grip puts it back (the game's place and size). Kept for the account.
 -- As Leatrix Maps does it, so that the map still opens and closes in a fight: the game's window manager is never

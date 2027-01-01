@@ -1,4 +1,4 @@
--- Clara Combo Points - the group's and the raid's members above everything on the world map. The game draws them on
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the group's and the raid's members above everything on the world map. The game draws them on
 -- one layer of its map (GroupMembersPinTemplate) at its own place in the map's order, under what other addons put on
 -- the map at a fixed height (Questie's quest icons: from 2016 up), so a member under a quest's icons could hardly be
 -- seen. That layer is set above all the map holds (its highest frame level, plus one, kept as the map changes), in the

@@ -1,4 +1,4 @@
--- Clara Combo Points - a sniper for the auction house: a tab beside Auctionator's (Buy, Sell, Cancel...), in its
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - a sniper for the auction house: a tab beside Auctionator's (Buy, Sell, Cancel...), in its
 -- tab strip at the bottom of the auction house, laid out as Auctionator's Shopping tab is. At its top, a search box (an
 -- item's name; shift-click an item to put it there) with Auctionator's own Search Options (its dialog: exact name, item
 -- class, level, item level, price, crafted level, rarity): what the sniper looks for; empty, the whole auction house. On

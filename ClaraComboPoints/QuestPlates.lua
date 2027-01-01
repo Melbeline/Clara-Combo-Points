@@ -1,4 +1,4 @@
--- Clara Combo Points - on a nameplate, a small quest mark and its progress (3/8) when the creature
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - on a nameplate, a small quest mark and its progress (3/8) when the creature
 -- is part of a quest of yours not done yet: read from the game's own tooltip for it (the objective
 -- lines under the quest's title). Nameplates the game keeps to itself (in dungeons) are left alone.
 -- On by default; a box turns it off (Leatrix Plus's Interface page, or the game's options for

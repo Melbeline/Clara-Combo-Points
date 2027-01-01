@@ -1,4 +1,4 @@
--- Clara Combo Points - a reagent Shift-clicked in the professions window while the auction house is open searches in
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - a reagent Shift-clicked in the professions window while the auction house is open searches in
 -- both: the auction house (the game's search, or Auctionator's) and the professions window's own recipe search.
 -- The game fills that recipe search only when nothing else took the link (Blizzard_Professions.lua,
 -- Professions.HandleItemReagentLink, then TriggerReagentClickedEvent): with the auction house open, its search took

@@ -1,4 +1,4 @@
--- Clara Combo Points - idTip 12.1.4 (by silverwind), built in (QoL.lua): the ids of what a tooltip
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - idTip 12.1.4 (by silverwind), built in (QoL.lua): the ids of what a tooltip
 -- shows, on a line of their own (SpellID, ItemID, NpcID, QuestID, CurrencyID, EnchantID, IconID...),
 -- each kind on or off. Its page in Esc > Options > AddOns > Clara Combo Points, its theme's page (its own: a box
 -- per kind, in its four groups), its main boxes on its theme's page, /idtip. Saved in

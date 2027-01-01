@@ -1,4 +1,4 @@
--- Clara Combo Points - /who cooldown: after a /who the server refuses another for a while ("You must wait a moment
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - /who cooldown: after a /who the server refuses another for a while ("You must wait a moment
 -- longer before using /who again."). The time left shows on the Who list's search button: a line crossing it from
 -- left to right over a faint fill (default), or the seconds left in place of its text; a light flash when /who is
 -- ready again, as the game's buttons at the end of a cooldown. Its two boxes on its card: neither, nothing shown.

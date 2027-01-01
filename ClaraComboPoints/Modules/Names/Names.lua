@@ -1,4 +1,4 @@
--- Clara Combo Points - Names: WoW Forever characters have a surname; this hides it where one
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Names: WoW Forever characters have a surname; this hides it where one
 -- chooses, each place with a box of its own: the target and focus frames (and their targets), the
 -- party and raid frames, the pets (their frame, their owner in their tooltip), the players'
 -- tooltips, the nameplates, the chat (the name shown only: its link still whispers the right

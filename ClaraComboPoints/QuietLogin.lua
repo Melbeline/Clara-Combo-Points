@@ -1,4 +1,4 @@
--- Clara Combo Points - a quiet chat while the character logs in: every line an addon writes to
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - a quiet chat while the character logs in: every line an addon writes to
 -- the chat from the loading screen until 10 seconds after the world shows is taken out again
 -- at once; the game's own lines stay. On by default; a box in the game's options (Esc >
 -- Options > AddOns > Clara Combo Points) turns it off.

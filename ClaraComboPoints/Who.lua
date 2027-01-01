@@ -1,4 +1,4 @@
--- Clara Combo Points - /who by first name or surname: after a search of one word in quotes
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - /who by first name or surname: after a search of one word in quotes
 -- (/who "lea", or n-"lea"; in the Who window's search line too), the Who list shows only the
 -- players whose first name or surname (WoW Forever's names: "First Surname") is that word, without
 -- case or accents: "lea" finds Lea, Léa and Lëa, not Leah nor Leafrunner. Without the quotes (/who

@@ -1,4 +1,4 @@
--- Clara Combo Points - in the tooltip of the clock under the minimap: the layer you are on; in the
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - in the tooltip of the clock under the minimap: the layer you are on; in the
 -- tooltip of "Reset all instances" (the portrait's menu): the dungeons and raids entered (5 an hour,
 -- 30 a day). A creature's GUID carries the number of the
 -- world copy it stands in (Creature-0-server-map-copy-npc-spawn): the copies seen on a continent,

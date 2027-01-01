@@ -1,4 +1,4 @@
--- NodeSight's sparkles on the herb or ore in front of you. They sit on the
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- NodeSight's sparkles on the herb or ore in front of you. They sit on the
 -- nameplate of the game's soft interact target, so while sparkles are on the
 -- interact CVars are turned on and Blizzard's object plates are hidden.
 --

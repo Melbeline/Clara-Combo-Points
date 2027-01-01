@@ -1,4 +1,4 @@
--- LFGForever -- core/filterpanel.lua
+local C_Timer = ClaraTimerProxy or C_Timer; -- LFGForever -- core/filterpanel.lua
 --
 -- The right-hand column: filters that narrow the list of groups and players.
 --

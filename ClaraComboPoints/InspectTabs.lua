@@ -1,4 +1,4 @@
--- Clara Combo Points - The inspect window's tabs at its foot again: Character, PvP and Talents, as the window had them
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - The inspect window's tabs at its foot again: Character, PvP and Talents, as the window had them
 -- before WoW Forever moved them to the side (Character, PvP, Guild there), and Guild after them while the player is in a
 -- guild. The game's own foot tabs (Blizzard_InspectUI/Camelot: InspectFrameTab1 to 3, still in the window, hidden) are
 -- shown and laid out on the game's own step between foot tabs (PanelTemplates_AnchorTabs), in the game's own look; the

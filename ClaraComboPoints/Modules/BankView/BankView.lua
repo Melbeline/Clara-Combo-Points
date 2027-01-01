@@ -1,4 +1,4 @@
--- Clara Combo Points - the bank seen from anywhere: the micro menu's Shop button (Clara's) opens a window drawn as WoW
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the bank seen from anywhere: the micro menu's Shop button (Clara's) opens a window drawn as WoW
 -- Forever's own bank (Blizzard_UIPanels_Game: Camelot/BankFrame.xml and .lua on Mainline/BankFrameTemplates), the
 -- bank of one of the player's characters as it was when that character last stood at it, read-only:
 --   * its frame: the portrait frame, 480 wide, 460 high and 47 more for each row past the sixth; its tiled background,

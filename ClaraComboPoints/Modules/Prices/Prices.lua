@@ -1,4 +1,4 @@
--- Clara Combo Points - the auction house prices, shared between the player's WoW accounts. A layer of its own, on
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the auction house prices, shared between the player's WoW accounts. A layer of its own, on
 -- no scanner of its own: it takes every price a scan sees (Auctionator's, as it records it; Auctionator is its own
 -- addon, "All Rights Reserved": none of its code is here, its price records are read and written as it runs), keeps
 -- the latest of each item (ClaraPricesDB: price, the scan's day, how many were up, when), and gives the others':

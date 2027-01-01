@@ -1,4 +1,4 @@
--- Clara Combo Points - Chat blacklist: the chat lines holding a word or a phrase of its list hidden, from everyone but
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - Chat blacklist: the chat lines holding a word or a phrase of its list hidden, from everyone but
 -- you, your friends and the game's staff. A word added with "every variant" (on by default) hides it whatever its
 -- accents, case, look-alike letters (Cyrillic or Greek ones in a Latin word, full-width letters), digits for letters
 -- (0 o, 3 e, 4 a, 5 s, 7 t, 1 i, @ a, $ s) and symbols put inside it ("rested", "rêstéd", "reStEd", "r.e.s.t.e.d",

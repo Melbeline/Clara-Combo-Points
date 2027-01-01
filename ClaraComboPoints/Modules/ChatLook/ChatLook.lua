@@ -1,4 +1,4 @@
--- Clara Combo Points - Chat look: in a player's chat line, the small head of their race in their sex after their name
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Chat look: in a player's chat line, the small head of their race in their sex after their name
 -- (a night elf woman's, a dwarf man's...), their level before it in its difficulty color ([40]), and the line's time,
 -- level and head clickable: a click (right or left) shows the whole line selected in the small copy box (time, channel,
 -- level, name and what they wrote). Each part has its box on the module's card (Interface; in Clara's Improvements tab
