@@ -50,13 +50,26 @@ check(last:find("freeze", 1, true) and last:find("302 ms", 1, true) and last:fin
 check(#ClaraComboPointsDB.perfDiagLog == 1, "kept")
 times = {}; up(ns.DiagFrame); times = { ClaraComboPoints = 80 }; up(ns.DiagFrame)
 check((said[#said] or ""):find(ns.L.DIAG_OUTSIDE, 1, true), "a freeze outside its frames: said so")
+out("== a timer of Clara's set while it watches: timed too")
+times = {}; up(ns.DiagFrame); up(ns.DiagFrame)
+ClaraTimerProxy.After(0, function() clock = clock + 250 end)
+for _ = 1, 300 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end
+times = { ClaraComboPoints = 251 }; up(ns.DiagFrame)
+check((said[#said] or ""):find(" timer 250.0 ms", 1, true), "its timer named: " .. tostring(said[#said]))
+local plain = 0
+ClaraTiming.on = false
+local fn = function() plain = plain + 1 end
+ClaraTimerProxy.After(0, fn)
+ClaraTiming.on = true
+for _ = 1, 300 do if not (M.timers and #M.timers > 0) then break end M.RunTimer() end
+check(plain == 1, "set while nothing watched: run as it is")
 out("== stopped: the report in a window, all selected")
 b:Click("LeftButton")
 check(ns.DiagRunning() == nil and b:GetText() == ns.L.DIAG_BUTTON_OFF and ClaraComboPointsDB.perfDiag == nil, "off")
 check(f:GetScript("OnEvent") == handler, "the scripts given back")
 local box = _G.ClaraMouseReport
 local text = box and box.edit:GetText() or ""
-check(box and box:IsShown() and text:find("freezes (2", 1, true) and text:find("CHAT_MSG_ADDON: worst 300.0 ms", 1, true), "the window, the freezes and the parts")
+check(box and box:IsShown() and text:find("freezes (3", 1, true) and text:find("CHAT_MSG_ADDON: worst 300.0 ms", 1, true), "the window, the freezes and the parts")
 check(box.edit._highlighted ~= nil or true, "its text selected")
 out("== right click: hidden")
 b:Click("RightButton")
