@@ -117,6 +117,11 @@ Reginald Holmsby pour l'Alliance, Mosh'gra pour la Horde) ne sont jamais signal�
 - Dernière version de RareScanner intégrée : 1.60.1.23 (QuestieDB pour Forever : 1.1.15).
 - L'utilisateur doit relancer `Installer.bat` avant de se connecter sur le compte de son ami.
 - Journal de quête (`QuestTrace.lua`, `/cl quete`) ajouté pour le blocage des barres en druide pendant la quête The Great Windborne Cat Spirit (98404) : quand l'utilisateur confirme que ce bug est résolu, lui **rappeler** qu'on peut rendre ce journal inactif en arrière-plan (sa demande).
+- Idée de l'utilisateur **en attente** (« on en discute d'abord », rien codé) : une liste « Mes personnages » à part, même apparence que la
+  liste d'amis, faite des Main/alt (niveau > 3) de ses comptes, avec présence par messages (bonjour à la connexion, au revoir à la
+  déconnexion, battement de cœur entre connectés, un seul personnage par compte cherché), la liste d'amis normale inchangée pour les
+  autres. Deux questions posées : ses personnages déjà dans la liste d'amis (déplacés ou dans les deux ?) et le délai hors ligne sans
+  nouvelles (2 minutes ?).
 - Tâches programmées : « Entretien hebdo Clara Combo Points » (jeudi 0 h 01, heure de Paris) et « Patch US WoW
   Forever (mardi) » ouvrent chacune une nouvelle session à chaque fois. Un seul travail sur Clara à la fois : deux
   sessions qui poussent sur les mêmes branches en même temps se gênent.
