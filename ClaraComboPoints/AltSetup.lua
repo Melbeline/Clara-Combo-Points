@@ -1,4 +1,4 @@
--- Clara Combo Points - the game's own settings handed down to alts. A profile holds all of a character's interface:
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - the game's own settings handed down to alts. A profile holds all of a character's interface:
 -- the action bars shown (2 to 8), every game setting the game keeps on its servers (the character's own and the
 -- account's: the Options window's and the others, so a profile taken to another WoW account brings them all), the Edit
 -- Mode layout in use, its key bindings, the per-character settings of Clara's modules, and the profile each addon

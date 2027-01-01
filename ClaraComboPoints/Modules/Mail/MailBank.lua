@@ -1,4 +1,4 @@
--- Clara Combo Points - the banks' contents: beside the Recipients window, a small sheet of what each bank character
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - the banks' contents: beside the Recipients window, a small sheet of what each bank character
 -- holds, so the player knows whom to mail what without the notes' tooltips. One part a WoW account, its name over it
 -- (ICKSTU, WANJ, WoW1...), then its lines: the character on the left, what it holds on the right. A click on a name:
 -- in To. A right click on a name: rename it or take the line out; on what it holds: edit it or clear it. Under each

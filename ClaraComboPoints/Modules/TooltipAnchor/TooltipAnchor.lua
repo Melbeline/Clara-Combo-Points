@@ -1,4 +1,4 @@
--- Clara Combo Points - Tooltip Anchor: where the tooltips the game puts in its corner open (those
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Tooltip Anchor: where the tooltips the game puts in its corner open (those
 -- of the world's units and of the frames that leave it to the game: GameTooltip_SetDefaultAnchor):
 -- in the game's place, at the mouse (following it), or at an anchor one moves. The tooltip is held
 -- by the corner one picks: its bottom right one by default, or top right, bottom left, top left.

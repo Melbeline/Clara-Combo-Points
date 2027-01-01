@@ -1,4 +1,4 @@
--- Luna's aura icons for oUF (SimpleAuras), from LunaUnitFrames 4330 (WTFPL), rewritten for WoW
+local C_Timer = ClaraTimerProxy or C_Timer; -- Luna's aura icons for oUF (SimpleAuras), from LunaUnitFrames 4330 (WTFPL), rewritten for WoW
 -- Forever. The layout is Luna's own; the aura data comes from the game's aura instance API,
 -- which can hide an aura's details from addons in combat: the icon, its count and its timer are
 -- then drawn as hidden values, and what can't be known (the debuff type, stealable) is skipped.

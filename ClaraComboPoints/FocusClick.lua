@@ -1,4 +1,4 @@
--- Clara Combo Points - the focus by Alt + double left click. On a member's raid or party frame, the target frame, the
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the focus by Alt + double left click. On a member's raid or party frame, the target frame, the
 -- target of target's, or a player or creature in the world: Alt + double left click sets it as the focus; on the focus
 -- frame (and its target of target), Alt + double left click clears the focus (/clearfocus).
 -- The game refuses FocusUnit to an addon, not to a frame's own click: the frames are given, out of a fight, an Alt +

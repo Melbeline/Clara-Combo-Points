@@ -1,4 +1,4 @@
--- Clara Combo Points - the classic quest log's window: the 1.x quest log on the game's quest API, or the 3.x double
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the classic quest log's window: the 1.x quest log on the game's quest API, or the 3.x double
 -- pane (its radio, or its card's box). Moved by its top; Escape closes it; a quest giver's window closes it, as in 1.x.
 
 local ADDON, ns = ...

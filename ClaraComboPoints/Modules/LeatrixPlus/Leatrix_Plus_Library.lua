@@ -1,4 +1,4 @@
-----------------------------------------------------------------------
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; ----------------------------------------------------------------------
 -- L00: Leatrix Plus Library for Forever
 ----------------------------------------------------------------------
 

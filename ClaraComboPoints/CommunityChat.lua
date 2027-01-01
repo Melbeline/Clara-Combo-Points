@@ -1,4 +1,4 @@
--- Clara Combo Points - the community chats back after a login: a bug of the game's (WoW's own for years, WoW Forever's
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the community chats back after a login: a bug of the game's (WoW's own for years, WoW Forever's
 -- too): a community whose chat a window shows (Guild & Communities > Add to Chat Window, its box ticked) is at times
 -- not joined as the game starts: its lines never come and it has no /number, though its box stays ticked (unticking
 -- it and ticking it again brought it back). Looked at as early as the game allows: as the communities are loaded

@@ -1,4 +1,4 @@
--- LFGForever -- core/main.lua
+local C_Timer = ClaraTimerProxy or C_Timer; -- LFGForever -- core/main.lua
 --
 -- The addon table every other file reads from: identity, the shared helpers,
 -- and the row-button factory with its shared action cooldown. Plus the one

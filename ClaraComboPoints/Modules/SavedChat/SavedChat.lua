@@ -1,4 +1,4 @@
--- Clara Combo Points - saved messages. A right click on a player's name in a chat line opens the game's menu: Keep
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - saved messages. A right click on a player's name in a chat line opens the game's menu: Keep
 -- message (under Copy Chat Message) keeps that line for good, with who wrote it, when, where (guild, a whisper, /4...)
 -- and the character it was kept on. Its page (Esc > Options > AddOns > Clara > Interface, or Clara's Improvements tab;
 -- also the General chat tab's right-click menu): the authors on the left with their counts (All on top; a cross

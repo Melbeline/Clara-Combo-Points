@@ -1,4 +1,4 @@
---[[
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; --[[
     MinimapDrawer
     Rassemble les boutons d'addons de la minimap dans un menu contextuel.
 

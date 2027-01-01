@@ -1,4 +1,4 @@
--- Luna's indicator extensions for oUF, from LunaUnitFrames 4330 (WTFPL), rewritten for WoW
+local C_Timer = ClaraTimerProxy or C_Timer; -- Luna's indicator extensions for oUF, from LunaUnitFrames 4330 (WTFPL), rewritten for WoW
 -- Forever: ClassIndicator, StatusIndicator, EliteIndicator, StatusPortrait, CombatText,
 -- SimpleFader, Highlight, BorderHighlight and RaidStatusIndicators.
 -- WoW Forever can hide a unit's details from addons (its class, threat, auras, health...): a hidden

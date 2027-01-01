@@ -1,4 +1,4 @@
--- Clara Combo Points - the sync between the WoW accounts of one Battle.net: the mail module's lists (the
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the sync between the WoW accounts of one Battle.net: the mail module's lists (the
 -- characters, the categories, the items given, the account's own characters) and Reverse Engineering's
 -- stock (each character's bags, bank and mailbox, the mails sent between them, the account bank, the
 -- recipes known), the gold tracker's characters (their gold, level and class; the accounts' names), the

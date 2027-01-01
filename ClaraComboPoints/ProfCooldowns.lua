@@ -1,4 +1,4 @@
--- Clara Combo Points - profession cooldowns in the Professions micro button's tooltip: the Salt Shaker (leatherworking),
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - profession cooldowns in the Professions micro button's tooltip: the Salt Shaker (leatherworking),
 -- Mooncloth (tailoring) and every transmute (alchemy: Classic's, and WoW Forever's own found by their name), each with
 -- the time left or "ready". This character's; Shift held (pressed or let go while it shows: drawn again), every one of
 -- the player's characters that has one, its WoW account named: those of this WoW account, and those of the player's

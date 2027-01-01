@@ -1,4 +1,4 @@
--- Clara Combo Points - the mail module's data (MailUI.lua shows it): the characters mail was sent
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the mail module's data (MailUI.lua shows it): the characters mail was sent
 -- to, newest first (the names the player dragged kept where they were put, each mail sent putting
 -- its name first again), and the categories each is
 -- in (several at once); the account's own characters join the list as Main/alt once they reach

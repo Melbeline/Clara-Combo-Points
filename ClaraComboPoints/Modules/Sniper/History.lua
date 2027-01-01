@@ -1,4 +1,4 @@
--- Clara Combo Points - the auction house prices over time, for the sniper (Sniper.lua): each item's lowest price
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the auction house prices over time, for the sniper (Sniper.lua): each item's lowest price
 -- of each day, from 24 hours to all time. Every price Auctionator records (its scans, and every search of the
 -- auction house, the sniper's too; Auctionator is its own addon, none of its code here: its records are read as it
 -- runs) is added; so are the prices the other accounts send (Prices.lua), and at the first run Auctionator's own

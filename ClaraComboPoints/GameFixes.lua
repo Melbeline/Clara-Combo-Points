@@ -1,4 +1,4 @@
--- Clara Combo Points - two of the game's own behaviours set right, for every class.
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - two of the game's own behaviours set right, for every class.
 --   The raid frames kept where they are. After a raid update (a member or a pet coming or going,
 --   a group change...) the game sizes their container 3000 x 3000 for a frame, then to its frames'
 --   bounds, measured on the frames shown; Edit Mode keeps it on the screen, so meanwhile it stands

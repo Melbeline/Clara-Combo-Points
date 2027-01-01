@@ -1,4 +1,4 @@
--- Clara Combo Points - copying from the chat. A right click on a player's name in a chat line opens
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - copying from the chat. A right click on a player's name in a chat line opens
 -- the game's menu, with Copy Chat Message: that very line's message (the game keeps each line's
 -- text by its number). Web addresses in the chat are links: a click on one, the same. The game lets
 -- no addon write to the clipboard, so the text comes up selected in a small box at the mouse, the

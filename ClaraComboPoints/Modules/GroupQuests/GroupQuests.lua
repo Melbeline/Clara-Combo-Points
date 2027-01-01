@@ -1,4 +1,4 @@
--- Clara Combo Points - group quest progress: each group member's progress on a quest, in the tooltip of what it
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - group quest progress: each group member's progress on a quest, in the tooltip of what it
 -- needs (an item, a creature, an object), as Questie shows it for the members who have Questie. The members who have
 -- Clara send each other their quest log (an unseen addon message to the group: each quest's objectives, their counts,
 -- and their names without the counts); the tooltip then gets one line per member and objective, "Name: 12/24 Thing",

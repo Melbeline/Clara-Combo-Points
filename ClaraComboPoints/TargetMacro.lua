@@ -1,4 +1,4 @@
--- Clara Combo Points - the target's name into a macro, and following it, by a double click on the target frame.
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the target's name into a macro, and following it, by a double click on the target frame.
 -- On its name: the macro "ClaraTarget" (made the first time, the account's: "/tm 8" then "/tar <name>"): its "/tar"
 -- (or "/target") line takes the name, every other line of the macro (a "/cast" added by the player...) left as it is.
 -- A double left click writes the whole name ("Hatefury Felsworn"); a double middle click, its first word only

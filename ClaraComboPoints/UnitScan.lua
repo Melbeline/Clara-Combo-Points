@@ -1,4 +1,4 @@
--- Clara Combo Points - UnitScan: an alert as soon as a creature looked for is around. Looked for: the
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - UnitScan: an alert as soon as a creature looked for is around. Looked for: the
 -- rares of WoW Forever (Rares.lua, by NPC ID), the names added (any creature or player of that name,
 -- accents and case aside), the hunted mob, and enemy players if asked. Seen through the game's own
 -- means only: your target, the mouseover, the nameplates as they come, your group's targets. Then a

@@ -1,4 +1,4 @@
--- Clara Combo Points - the professions window's rank bars ("Tailoring 230/300") in 1.15.9's skin: the bar of Classic
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the professions window's rank bars ("Tailoring 230/300") in 1.15.9's skin: the bar of Classic
 -- Era's trade skill window (its blue fill on the skill bar texture, its dark blue backing, its rounded silver border),
 -- in place of WoW Forever's (its background, animated fill, flare and frame are hidden): the recipes' page's bar and
 -- the Professions tab's (the two primary professions, Cooking, Fishing, First Aid). Each over the very span the

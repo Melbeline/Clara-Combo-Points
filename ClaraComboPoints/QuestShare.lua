@@ -1,4 +1,4 @@
--- Clara Combo Points - a quest from the chat. Its "Quest accepted: <quest>" line: a double left click on the quest's
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - a quest from the chat. Its "Quest accepted: <quest>" line: a double left click on the quest's
 -- name shares it with the group, the world map never seen; alone (nothing to share), it opens the map on that quest
 -- (its details, as a click on it in the map's quest list shows them). With the box ticked (off by default; Clara's
 -- page), the quest tracker's bubble (its "..." in progress mark) ends the line, and a left click on it does the same.

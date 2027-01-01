@@ -1,4 +1,4 @@
--- Clara Combo Points - FriendsXP: the group members' experience in the experience bar's tooltip. The members who have
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - FriendsXP: the group members' experience in the experience bar's tooltip. The members who have
 -- Clara (and this module on) send each other their level, their experience on it and their rested experience (an
 -- unseen addon message to the group, at most one every 5 seconds); hovering the experience bar (or its rest tick), the
 -- tooltip gets, under its first line, one line per member, yourself first: the name in the class's color and the

@@ -1,4 +1,4 @@
--- Clara Combo Points - the chat windows: the general chat (and the windows docked with it) is placed and sized
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the chat windows: the general chat (and the windows docked with it) is placed and sized
 -- in Edit Mode only, as the game does (a place kept apart from it, Leatrix Plus's easy resizing, pulled the chat
 -- and Edit Mode each their way: both are gone). A window taken out of the dock: Reset chat position, the last line
 -- of its tab's right-click menu, puts it back in the middle of the screen. The chat channels: their order the game's

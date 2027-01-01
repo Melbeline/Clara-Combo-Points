@@ -1,4 +1,4 @@
--- Clara Combo Points - Alt over the character window's ammo slot: the arrows and bullets in the bags, in a list drawn as
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Alt over the character window's ammo slot: the arrows and bullets in the bags, in a list drawn as
 -- the game's own for the other slots (the game leaves the ammo slot out of it), one button per kind of ammo with its
 -- count in the bags; a click (Alt held, as on the game's list) puts that ammo in the slot. The ammo the slot holds is
 -- left out, as the game leaves out what a slot holds; with a bow or a crossbow, only arrows, with a gun, only bullets.

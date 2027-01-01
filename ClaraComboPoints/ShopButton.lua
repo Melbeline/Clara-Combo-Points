@@ -1,4 +1,4 @@
--- Clara Combo Points - the game's Shop buttons open Clara instead: the micro menu's Shop button (its tooltip "Clara",
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the game's Shop buttons open Clara instead: the micro menu's Shop button (its tooltip "Clara",
 -- its "new" mark never shown, enabled whatever the store's state) and the Escape menu's Shop button (named "Clara").
 -- A click opens Clara's options, as /clara does; the game's store itself is never opened from them. Only those two
 -- buttons are touched: the Escape menu makes its buttons again each time it opens, each with its own click, so the

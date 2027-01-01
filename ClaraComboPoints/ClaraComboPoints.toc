@@ -12,6 +12,7 @@
 ## Category: UI
 ## IconTexture: Interface\Icons\Ability_Rogue_Eviscerate
 
+Timing.lua
 Libs\LibStub\LibStub.lua
 Libs\LibDeflate\LibDeflate.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua

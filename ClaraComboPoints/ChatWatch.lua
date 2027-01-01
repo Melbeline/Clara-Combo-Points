@@ -1,4 +1,4 @@
--- Clara Combo Points - the chat watched for an old line coming back. The user saw, twice, a line hours or days old
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the chat watched for an old line coming back. The user saw, twice, a line hours or days old
 -- (its time "[23:16:52]", a player not online for days) appear among the newest lines, right after "Left Channel"
 -- lines, the previous session's lines put back long before. Each chat window's lines (the game's history buffer) are
 -- looked at after each change the game makes to them (a line added, the lines replaced or changed: post-hooks only,

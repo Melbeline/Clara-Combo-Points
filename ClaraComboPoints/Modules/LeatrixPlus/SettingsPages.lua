@@ -1,4 +1,4 @@
--- Clara Combo Points - Leatrix Plus's options among Clara's own, on Clara's pages by subject (QoL.lua: the themes'
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Leatrix Plus's options among Clara's own, on Clara's pages by subject (QoL.lua: the themes'
 -- pages), with the game's controls: its check boxes, sliders and dropdowns. No page of its own and no window of its
 -- own: its quest and gossip automations on Quests and progress, its vendors on Economy and professions, its chat and
 -- social options on Chat, its minimap, tooltip, text and frames on Interface, its graphics, sound and game options on

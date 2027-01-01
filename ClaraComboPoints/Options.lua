@@ -401,7 +401,7 @@ function ns.OptionsSyncButton(p, qolTab)
     table.sort(names)
     ns.Print(L.FORCE_SYNC_SENT:format(#names > 0 and table.concat(names, ", ") or L.MONEY_UPDATE_NOONE,
       askedNow.channel and L.SYNC_CHANNEL_YES or L.SYNC_CHANNEL_NO))
-    C_Timer.After(SYNC_LOCK, function()
+    ClaraTimerProxy.After(SYNC_LOCK, function()
       self.lockedUntil = nil
       self:Enable()
     end)
@@ -3249,7 +3249,7 @@ local function ProfilesPage(p, prof, OnRefresh)
     else
       local token = {} -- each confirmation has its own 3 s, untouched by an earlier one
       resetAll.armed = token
-      C_Timer.After(3, function()
+      ClaraTimerProxy.After(3, function()
         if resetAll.armed ~= token then return end
         resetAll.armed = nil
         if p:IsShown() then p:Refresh() end
@@ -3363,7 +3363,7 @@ local function HeaderGroup(p)
 end
 
 local function Later(fn)
-  if C_Timer and C_Timer.After then C_Timer.After(0, fn) else fn() end -- (once the dialog asking is gone)
+  if C_Timer and C_Timer.After then ClaraTimerProxy.After(0, fn) else fn() end -- (once the dialog asking is gone)
 end
 
 -- This character's settings into a profile; what it holds, once, in the chat. keep: the alts' profile left as it is
@@ -4256,7 +4256,7 @@ function ns:ShowQolPage(category)
   self:ShowOptions()
   if panel and panel.qolTab and not panel.qolActive then panel.qolTab:Click() end
   if category and not self:ShowInQolView(category) then
-    C_Timer.After(0, function() self:ShowInQolView(category) end)
+    ClaraTimerProxy.After(0, function() self:ShowInQolView(category) end)
   end
 end
 
@@ -4269,7 +4269,7 @@ function ns:ShowOptions()
     panel:HookScript("OnHide", function()
       local page = ns.corePage
       if host or not (page and page:IsVisible()) then return end
-      C_Timer.After(0, function()
+      ClaraTimerProxy.After(0, function()
         if not host and page:IsVisible() and not panel:IsShown() then Embed(page) end
       end)
     end)

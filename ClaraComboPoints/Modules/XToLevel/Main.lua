@@ -1,4 +1,4 @@
-local _, ClaraNS = ... -- (Clara Combo Points: XToLevel built in, QoL.lua)
+local C_Timer = ClaraTimerProxy or C_Timer; local _, ClaraNS = ... -- (Clara Combo Points: XToLevel built in, QoL.lua)
 if not (type(ClaraNS) == "table" and ClaraNS.XToLevelRuns) then return end
 local addonTable = ClaraNS.XToLevelPrivate -- (its own table: Clara's is the one `...` gives)
 ---

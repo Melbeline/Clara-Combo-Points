@@ -1,4 +1,4 @@
--- Clara Combo Points - Reverse Engineering, its data (CraftUI.lua shows it, CraftGame.lua puts it in the
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Reverse Engineering, its data (CraftUI.lua shows it, CraftGame.lua puts it in the
 -- game's professions window, ClassicUI's window calls it). Kept for the account (ClaraCraftDB), and
 -- shared with the other WoW accounts (Modules/Sync):
 --   the account's characters' bags, bank and mailbox, read when each is open (each with when, the newer

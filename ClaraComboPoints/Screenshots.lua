@@ -1,4 +1,4 @@
--- Clara Combo Points - screenshots of a character's milestones, taken a moment after (the game's own
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - screenshots of a character's milestones, taken a moment after (the game's own
 -- Screenshot, as its key): each level gained, and the first kill, for this character, of a raid boss,
 -- of a boss of a dungeon at level 54 or more, and of a leveling dungeon's last boss (later kills of
 -- the same boss: none). The level one is left to Leatrix Plus (Cheese's) when that one is on, or to

@@ -1,4 +1,4 @@
--- Clara Combo Points - the character window's equipment flyout (Alt over a slot, or the arrow by it while the
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the character window's equipment flyout (Alt over a slot, or the arrow by it while the
 -- equipment manager is open): the right column's (hands to trinkets) opens to its right, as the left column's does,
 -- rather than over the model; the weapons' opens under them rather than above. Its first button (into the bags) sits
 -- level with the slot, or right under it. The game's items and their order are kept. With the game's own window and

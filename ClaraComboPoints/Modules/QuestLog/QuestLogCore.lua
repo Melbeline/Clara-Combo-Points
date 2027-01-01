@@ -1,4 +1,4 @@
--- Clara Combo Points - the classic quest log (ClassicUI Forever's, as a module of Clara's own): the 1.x quest log window
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - the classic quest log (ClassicUI Forever's, as a module of Clara's own): the 1.x quest log window
 -- on the game's quest API, or the 3.x double pane, opened by the quest log key and the micro button in place of the
 -- map's quest panel. Turned off on its card (from the next reload), nothing of it runs and the game's own quest log
 -- is back. This file: its shared table, its art (Era's own sheets, bundled: the client's are near-black stand-ins), the

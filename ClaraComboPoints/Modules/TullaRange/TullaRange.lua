@@ -1,4 +1,4 @@
--- Clara Combo Points - tullaRange 11.1.0 (Tuller; MIT, LICENSE), built in (QoL.lua): the action
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - tullaRange 11.1.0 (Tuller; MIT, LICENSE), built in (QoL.lua): the action
 -- buttons' icons colored while their action is out of range, lacks mana or cannot be used, in a
 -- color, an opacity and a desaturation of one's own for each (tullaRange's look and settings), each
 -- with a box to turn it off: the game's own look then. Out of range at 75 % opacity, out of mana

@@ -1,4 +1,4 @@
--- LFGForever -- core/window.lua
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- LFGForever -- core/window.lua
 --
 -- The window /lfg opens, shaped after Blizzard's own Group Finder.
 --

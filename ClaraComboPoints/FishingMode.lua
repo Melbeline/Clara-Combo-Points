@@ -1,4 +1,4 @@
--- Clara Combo Points (the same file in Easy Fishing, the standalone addon) - fishing mode: while it is on, the game's music, ambience, dialogue and the
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points (the same file in Easy Fishing, the standalone addon) - fishing mode: while it is on, the game's music, ambience, dialogue and the
 -- other voices (pets, emotes, error speech) are off, and its reverb and distance filtering; its sound
 -- effects at 100 % (the bobber's splash is one of them: heard with them alone), the master volume
 -- louder (x2 by default, up to x10, never past 100 %), and the sound kept when the game is in the
