@@ -2667,6 +2667,8 @@ SlashCmdList.CLARACOMBOPOINTS = function(msg)
     Print(L.HELP)
   elseif cmd == "souris" or cmd == "mouse" or cmd == "maus" then
     ns:MouseReportSoon()
+  elseif (cmd == "diag" or cmd == "diagnostic") and ns.DiagCommand then
+    ns.DiagCommand(arg)
   elseif (cmd == "perf" or cmd == "lag") and ns.PerfWatch then
     ns.PerfWatch(arg)
   elseif (cmd == "quete" or cmd == "quête") and ns.QuestTraceCommand then

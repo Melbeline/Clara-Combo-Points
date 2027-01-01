@@ -7647,9 +7647,14 @@
 				local buffer = chtfrm.historyBuffer
 				if not (type(buffer) == "table" and buffer.ReplaceElements and buffer.GetMaxNumElements and buffer.ReverseEnumerateIndexedEntries
 					and chtfrm.PackageEntry and chtfrm.MarkDisplayDirty) then return false end
+				-- (only what the window holds: its size, less the notice and this session's lines; the older ones never made.
+				-- The notice counts those put back)
+				local current = Current(buffer)
+				local keep = math.max(0, (tonumber(buffer:GetMaxNumElements()) or #old + 2) - 2 - #current)
+				local first = math.max(1, #old - keep + 1)
 				local total = 0
-				for k = 1, #old do if type(old[k]) == "string" and not Protected(old[k]) then total = total + 1 end end -- (as the notice says: those put back)
-				local from = math.max(1, #old - RECENT + 1)
+				for k = first, #old do if type(old[k]) == "string" and not Protected(old[k]) then total = total + 1 end end
+				local from = math.max(first, #old - RECENT + 1)
 				local entries, count = {}, 0
 				for k = from, #old do
 					if type(old[k]) == "string" then
@@ -7657,11 +7662,11 @@
 					end
 				end
 				entries[#entries + 1] = chtfrm:PackageEntry(notice(total))
-				for _, entry in ipairs(Current(buffer)) do entries[#entries + 1] = entry end
+				for _, entry in ipairs(current) do entries[#entries + 1] = entry end
 				Put(chtfrm, entries)
 				stats.restored = stats.restored + count
-				if from > 1 then
-					staged[#staged + 1] = { frame = chtfrm, old = old, at = 1, upTo = from - 1, made = {} }
+				if from > first then
+					staged[#staged + 1] = { frame = chtfrm, old = old, at = first, upTo = from - 1, made = {} }
 				end
 				return true
 			end
@@ -7681,7 +7686,9 @@
 						local now = WindowLines(chtfrm)
 						chtfrm:Clear()
 						local count = 0
-						for k = 1, #old do
+						local size = chtfrm.GetMaxLines and tonumber(chtfrm:GetMaxLines())
+						local first = size and math.max(1, #old - math.max(0, size - 1 - #now) + 1) or 1
+						for k = first, #old do
 							if type(old[k]) == "string" then
 								-- (a line kept before such lines were left out: left out now)
 								if Protected(old[k]) then

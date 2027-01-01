@@ -86,6 +86,7 @@ local function TimeParts(w)
           part.calls, part.total = part.calls + 1, part.total + ms
           if ms > part.worst then part.worst, part.at = ms, GetTime() - w.started end
           if ms > SLOW then part.slow = part.slow + 1 end
+          if w.win then w.win[key] = (w.win[key] or 0) + ms end
         end
         if pcall(f.SetScript, f, script, timed) then w.wrapped[#w.wrapped + 1] = { f, script, fn, timed } end
       end
@@ -412,3 +413,184 @@ function ns.PerfWatch(seconds)
 end
 ns.PerfReport, ns.PerfFrame, ns.PerfLoader = Report, frame, loader -- (for the tests)
 ns.PerfWatching = function() return watching end
+
+---------------------------------------------------------------------------
+-- /cl diag: the diagnostic that runs until stopped (a small button, on / off; through reloads too). Every frame, each
+-- addon's time (the game's profiler) and Clara's parts (its frames' events and updates, timed as /cl perf does); a
+-- frame where the addons took DIAG_SLOW ms or more: a freeze, told in the chat at once (when, how long, the addons,
+-- Clara's parts that ran then), kept. Stopped: the whole report in a window, all selected, to copy (its Copy button
+-- too). /cl diag shows the button (right click on it: hidden, the diagnostic off); /cl diag on | off.
+---------------------------------------------------------------------------
+local DIAG_SLOW, DIAG_KEPT = 50, 200
+local diag
+local diagFrame = CreateFrame("Frame")
+diagFrame:Hide()
+local diagButton
+local function Clock() return date and date("%H:%M:%S") or "?" end
+local function DiagLog()
+  local sv = ns.sv
+  if not sv then return {} end
+  if type(sv.perfDiagLog) ~= "table" then sv.perfDiagLog = {} end
+  return sv.perfDiagLog
+end
+local function TopOf(map, n)
+  local list = {}
+  for k, v in pairs(map) do if v >= 0.5 then list[#list + 1] = { k, v } end end
+  table.sort(list, function(a, b) return a[2] > b[2] end)
+  local out = {}
+  for i = 1, math.min(n, #list) do out[i] = ("%s %.1f ms"):format(list[i][1], list[i][2]) end
+  return out
+end
+local function DiagButtonState()
+  local b = diagButton
+  if not b then return end
+  b:SetText(diag and L.DIAG_BUTTON_ON or L.DIAG_BUTTON_OFF)
+  local fs = b.GetFontString and b:GetFontString()
+  if fs then if diag then fs:SetTextColor(.3, 1, .3) else fs:SetTextColor(1, .35, .3) end end
+end
+diagFrame:SetScript("OnUpdate", function()
+  local d = diag
+  if not d then diagFrame:Hide() return end
+  local P, LAST = C_AddOnProfiler, Enum.AddOnProfilerMetric.LastTime
+  local total, by = 0, {}
+  for _, name in ipairs(d.names) do
+    local ok, ms = pcall(P.GetAddOnMetric, name, LAST)
+    if ok and type(ms) == "number" and ms > 0 then
+      total = total + ms
+      by[name] = ms
+      d.sum[name] = (d.sum[name] or 0) + ms
+      if ms > (d.peak[name] or 0) then d.peak[name] = ms end
+    end
+  end
+  d.frames = d.frames + 1
+  if total >= DIAG_SLOW then
+    -- (Clara's parts: those that ran since the update before, and in the one before it: the frame measured)
+    local parts = {}
+    for k, v in pairs(d.prevWin) do parts[k] = v end
+    for k, v in pairs(d.win) do parts[k] = (parts[k] or 0) + v end
+    local top = TopOf(parts, 3)
+    local line = L.DIAG_FREEZE:format(Clock(), total, table.concat(TopOf(by, 3), ", "),
+      #top > 0 and table.concat(top, ", ") or L.DIAG_OUTSIDE)
+    local log = DiagLog()
+    log[#log + 1] = line
+    while #log > DIAG_KEPT do table.remove(log, 1) end
+    d.freezes = d.freezes + 1
+    Say(line)
+  end
+  d.prevWin, d.win = d.win, {}
+end)
+local function DiagStart(quiet)
+  if diag then return end
+  if watching then Say(L.PERF_BUSY) return end
+  if not Available() then Say(L.PERF_NONE) return end
+  diag = { started = GetTime(), names = Loaded(), sum = {}, peak = {}, frames = 0, freezes = 0, win = {}, prevWin = {} }
+  pcall(TimeParts, diag)
+  if ns.sv then
+    if not ns.sv.perfDiag then ns.sv.perfDiagLog = {} ; ns.sv.perfDiagFrom = Clock() end
+    ns.sv.perfDiag = true
+  end
+  diagFrame:Show()
+  DiagButtonState()
+  if not quiet then Say(L.DIAG_STARTED:format(DIAG_SLOW)) end
+end
+local function DiagStop()
+  local d = diag
+  diag = nil
+  diagFrame:Hide()
+  if ns.sv then ns.sv.perfDiag = nil end
+  DiagButtonState()
+  if not d then return end
+  UntimeParts(d)
+  local out = {}
+  out[#out + 1] = L.DIAG_REPORT_HEAD:format(ns.sv and ns.sv.perfDiagFrom or "?", Clock(), d.frames, math.floor(GetTime() - d.started + .5), DIAG_SLOW)
+  local log = DiagLog()
+  out[#out + 1] = ""
+  out[#out + 1] = L.DIAG_REPORT_FREEZES:format(#log)
+  for _, line in ipairs(log) do out[#out + 1] = "  " .. line end
+  out[#out + 1] = ""
+  out[#out + 1] = L.DIAG_REPORT_ADDONS
+  local names = {}
+  for name in pairs(d.peak) do names[#names + 1] = name end
+  table.sort(names, function(a, b) return (d.sum[a] or 0) > (d.sum[b] or 0) end)
+  for i = 1, math.min(12, #names) do
+    local name = names[i]
+    out[#out + 1] = ("  %s: %.0f ms in all, %.2f ms a frame, its worst frame %.1f ms"):format(name, d.sum[name] or 0,
+      (d.sum[name] or 0) / math.max(1, d.frames), d.peak[name] or 0)
+  end
+  out[#out + 1] = ""
+  out[#out + 1] = L.DIAG_REPORT_PARTS
+  local list, timedAll = {}, 0
+  for key, part in pairs(d.parts or {}) do timedAll = timedAll + part.total list[#list + 1] = { key = key, part = part } end
+  table.sort(list, function(a, b) return a.part.worst > b.part.worst end)
+  for i = 1, math.min(15, #list) do
+    local x = list[i]
+    if x.part.worst >= 1 then
+      out[#out + 1] = ("  %s: worst %.1f ms, %d over %d ms, %d calls, %.0f ms in all"):format(x.key, x.part.worst, x.part.slow, SLOW, x.part.calls, x.part.total)
+    end
+  end
+  local all = d.sum[ADDON] or 0
+  out[#out + 1] = "  " .. L.PERF_PART_REST:format(all, timedAll, math.max(0, all - timedAll))
+  local text = table.concat(out, "\n")
+  Say(L.DIAG_STOPPED:format(#log))
+  if ns.ShowCopyText then ns:ShowCopyText(L.DIAG_TITLE, nil, text) end
+  return text
+end
+local function DiagToggle() if diag then DiagStop() else DiagStart() end end
+local function DiagButton()
+  if diagButton then return diagButton end
+  local b = CreateFrame("Button", "ClaraDiagButton", UIParent, "UIPanelButtonTemplate")
+  b:SetSize(112, 24)
+  b:SetFrameStrata("HIGH")
+  b:SetMovable(true)
+  b:SetClampedToScreen(true)
+  b:RegisterForDrag("LeftButton")
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  local pos = ns.sv and ns.sv.perfDiagPos
+  if type(pos) == "table" and pos[1] then b:SetPoint(pos[1], UIParent, pos[1], pos[2] or 0, pos[3] or 0) else b:SetPoint("TOP", UIParent, "TOP", 0, -120) end
+  b:SetScript("OnDragStart", b.StartMoving)
+  b:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local p, _, _, x, y = self:GetPoint(1)
+    if ns.sv then ns.sv.perfDiagPos = { p, x, y } end
+  end)
+  b:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then
+      if diag then DiagStop() end
+      b:Hide()
+      if ns.sv then ns.sv.perfDiagButton = nil end
+      return
+    end
+    DiagToggle()
+  end)
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L.DIAG_TITLE)
+    GameTooltip:AddLine(L.DIAG_TIP, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  diagButton = b
+  DiagButtonState()
+  return b
+end
+function ns.DiagCommand(arg)
+  arg = type(arg) == "string" and arg:lower() or ""
+  if arg == "on" then DiagButton():Show() DiagStart()
+  elseif arg == "off" then DiagStop()
+  else
+    DiagButton():Show()
+    if ns.sv then ns.sv.perfDiagButton = true end
+    Say(L.DIAG_SHOWN)
+  end
+end
+ns.DiagStop, ns.DiagFrame, ns.DiagRunning = DiagStop, diagFrame, function() return diag end -- (for the tests)
+-- (through a reload: the button and the diagnostic as they were, a few seconds after the world appears)
+local diagLogin = CreateFrame("Frame")
+diagLogin:RegisterEvent("PLAYER_ENTERING_WORLD")
+diagLogin:SetScript("OnEvent", function(self)
+  self:UnregisterAllEvents()
+  local sv = ns.sv
+  if not sv then return end
+  if sv.perfDiagButton or sv.perfDiag then DiagButton():Show() end
+  if sv.perfDiag and C_Timer and C_Timer.After then C_Timer.After(3, function() DiagStart(true) if diag then Say(L.DIAG_GOES_ON) end end) end
+end)

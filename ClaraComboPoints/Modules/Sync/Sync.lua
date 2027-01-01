@@ -558,6 +558,41 @@ local function Keys(kind, d)
   return out
 end
 
+-- The heavy work (a hello's comparison of every entry, the entries taken in): done a few milliseconds a frame, in
+-- turn, one message after another, not all at once: at each hello of another account's character it held the game
+-- more than half a second. A job runs at once; past its time (S.SLICE ms) it goes on in the frames after.
+S.SLICE = 5
+local jobs, jobNow, sliceAt = {}, nil, 0
+local function Clock() return debugprofilestop and debugprofilestop() or 0 end
+local function Pause()
+  if jobNow and coroutine.running() == jobNow and Clock() - sliceAt > S.SLICE then coroutine.yield() end
+end
+local jobFrame = CreateFrame("Frame")
+jobFrame:Hide()
+local function RunJobs()
+  sliceAt = Clock()
+  while jobs[1] do
+    local co = jobs[1]
+    jobNow = co
+    local ok, err = coroutine.resume(co)
+    jobNow = nil
+    if not ok or coroutine.status(co) == "dead" then
+      table.remove(jobs, 1)
+      if not ok and geterrorhandler then geterrorhandler()(err) end
+    else
+      break -- (its time used: on in the next frame)
+    end
+    if Clock() - sliceAt > S.SLICE then break end
+  end
+  if jobs[1] then jobFrame:Show() else jobFrame:Hide() end
+end
+jobFrame:SetScript("OnUpdate", RunJobs)
+local function Job(fn)
+  jobs[#jobs + 1] = coroutine.create(fn)
+  if #jobs == 1 and not jobNow then RunJobs() else jobFrame:Show() end
+end
+S.Job, S.Jobs = Job, function() return #jobs end -- (for the tests and the report)
+
 -- An entry from elsewhere: kept if newer (an older one: left as it is)
 local function Apply(kind, key, rec, at)
   local k = K[kind]
@@ -620,6 +655,7 @@ function S.Digests(full)
     if k and (not k.live or (full and not k.heavy)) then
       local lists = {}
       for key in pairs(Keys(kind, d)) do
+        Pause()
         local b = Bucket(key, k.buckets)
         lists[b] = lists[b] or {}
         table.insert(lists[b], Print(key, kind, d))
@@ -639,6 +675,7 @@ end
 function S.BucketEntries(kind, b)
   local d, k, list = Dbs(), K[kind], {}
   for key in pairs(Keys(kind, d)) do
+    Pause()
     if Bucket(key, k.buckets) == b then list[#list + 1] = { key, k.stamp(d, key), k.get(d, key) or false } end
   end
   return list
@@ -735,6 +772,40 @@ local Peers -- (below)
 -- for the addon channel; a half to a third of the base64 form. Only for the characters whose Clara reads it (its hello
 -- said so: z): an older Clara drops it (not base64) and gets the base64 form as before
 local Deflate = LibStub and LibStub("LibDeflate", true)
+-- The game's own compression (C_EncodingUtil, the same raw Deflate as LibDeflate's: checked once on a sample, read back
+-- by LibDeflate): hundreds of times faster than LibDeflate's, which is written in Lua. A character's stock with its
+-- bank seen (tens of kilobytes) held the game more than a second each time it was sent (every half minute while its
+-- bags change, at once as the bank closes). Either side reads the other's: the same format.
+local EU = C_EncodingUtil
+local nativeZip
+local function NativeZip()
+  if nativeZip ~= nil then return nativeZip end
+  nativeZip = false
+  if Deflate and EU and type(EU.CompressString) == "function" and type(EU.DecompressString) == "function" then
+    local sample = ("Clara Combo Points: the sync's compression checked once. "):rep(12)
+    local ok, packed = pcall(EU.CompressString, sample)
+    if ok and type(packed) == "string" then
+      local ok2, back = pcall(Deflate.DecompressDeflate, Deflate, packed)
+      nativeZip = ok2 and back == sample or false
+    end
+  end
+  return nativeZip
+end
+local function Compress(raw)
+  if NativeZip() then
+    local ok, packed = pcall(EU.CompressString, raw)
+    if ok and type(packed) == "string" then return packed end
+  end
+  return Deflate:CompressDeflate(raw)
+end
+local function Decompress(packed)
+  if NativeZip() then
+    local ok, raw = pcall(EU.DecompressString, packed)
+    if ok and type(raw) == "string" then return raw end
+  end
+  return Deflate:DecompressDeflate(packed)
+end
+S.NativeZip = NativeZip -- (for the tests and the report)
 local ZIP = "~"
 S.zip = {}     -- character -> true: its Clara reads the compressed form (its last hello said so)
 S.zipName = {} -- the same, by the lower-case name whispered to
@@ -771,7 +842,7 @@ local function Send(msg, to, unsigned)
   -- (a hello always in the base64 form: any Clara reads it, an older one too, and learns this one is here)
   local zipped = not unsigned and raw and msg.t ~= "H" and S.CanZip(to)
   if zipped then
-    local ok, packed = pcall(function() return Deflate:EncodeForWoWAddonChannel(Deflate:CompressDeflate(raw)) end)
+    local ok, packed = pcall(function() return Deflate:EncodeForWoWAddonChannel(Compress(raw)) end)
     if ok and type(packed) == "string" then text = ZIP .. Hex(Hash(sdb.key .. packed)) .. packed else zipped = false end
   end
   if not text then
@@ -982,7 +1053,7 @@ end
 
 local function Hello(to)
   if not S.On() then return end
-  Send({ t = "H", d = S.Digests(), z = 1 }, to)
+  Job(function() if S.On() then Send({ t = "H", d = S.Digests(), z = 1 }, to) end end)
 end
 S.Hello = Hello
 
@@ -994,6 +1065,7 @@ S.Hello = Hello
 function S.Stamps(kind, b)
   local d, k, list = Dbs(), K[kind], {}
   for key in pairs(Keys(kind, d)) do
+    Pause()
     if Bucket(key, k.buckets) == b then
       local rec = k.get(d, key)
       list[#list + 1] = { key, k.stamp(d, key), Hash(rec and Canon(rec) or "-") }
@@ -1041,6 +1113,7 @@ local function OnStamps(sender, msg, chatType)
   local to = chatType == "WHISPER" and WhisperTo(sender) or nil
   local d, want, now = Dbs(), {}, GetTime()
   for _, e in ipairs(msg.s) do
+    Pause()
     local key, at, hash = type(e) == "table" and e[1], type(e) == "table" and e[2], type(e) == "table" and e[3]
     if key ~= nil and type(at) == "number" then
       local mineAt, take = k.stamp(d, key), false
@@ -1089,6 +1162,7 @@ end)
 local function OnEntries(list, kind)
   local any = false
   for _, e in ipairs(type(list) == "table" and list or {}) do
+    Pause()
     if type(e) == "table" and Apply(kind, e[1], e[2] ~= nil and e[3] or nil, e[2]) then any = true end
   end
   if any then Changed() end
@@ -1147,7 +1221,7 @@ local function Handle(sender, chatType, text)
     if not (Deflate and myKey) or tag ~= Hex(Hash(myKey .. payload)) then return end
     local ok, raw = pcall(function()
       local packed = Deflate:DecodeForWoWAddonChannel(payload)
-      return packed and Deflate:DecompressDeflate(packed)
+      return packed and Decompress(packed)
     end)
     msg = ok and type(raw) == "string" and ns.Deserialize(raw) or nil
   else
@@ -1196,15 +1270,17 @@ local function Handle(sender, chatType, text)
     local whole = WhisperTo(key)
     if whole then S.zipName[whole:lower()] = reads end
   end
-  if msg.t == "H" then
-    OnHello(key, msg, chatType)
-  elseif msg.t == "B" and K[msg.k] then
-    OnEntries(msg.e, msg.k)
-  elseif msg.t == "L" then
-    OnStamps(key, msg, chatType)
-  elseif msg.t == "W" then
-    OnWanted(msg, chatType, key)
-  end
+  Job(function()
+    if msg.t == "H" then
+      OnHello(key, msg, chatType)
+    elseif msg.t == "B" and K[msg.k] then
+      OnEntries(msg.e, msg.k)
+    elseif msg.t == "L" then
+      OnStamps(key, msg, chatType)
+    elseif msg.t == "W" then
+      OnWanted(msg, chatType, key)
+    end
+  end)
 end
 
 local function OnAddon(prefix, text, chatType, sender)
