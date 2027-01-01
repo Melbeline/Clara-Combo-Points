@@ -16,7 +16,17 @@ local function Readable(v) return type(v) == "string" and not issecretvalue(v) a
 local function Trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 
 -- WoW Forever's names have surnames (its regional unique names)
+-- (these are asked thousands of times a second by the sync and the friends list, for every character known: each
+-- answer kept while what it comes from stays the same; recomputed each time, they cost tens of milliseconds)
+local surnamesKept
 function Id.Surnames()
+  local k = surnamesKept
+  if k and k.b == GetBuildInfo and k.r == RegionalUniqueNamesEnabled then return k.v end
+  local v = Id.SurnamesNow()
+  surnamesKept = { b = GetBuildInfo, r = RegionalUniqueNamesEnabled, v = v }
+  return v
+end
+function Id.SurnamesNow()
   local toc = GetBuildInfo and select(4, GetBuildInfo()) or 0
   if type(toc) == "number" and toc >= 16000 and toc < 20000 then return true end
   if RegionalUniqueNamesEnabled then
@@ -54,8 +64,19 @@ function Id.Realmless() return Id.Realm() == "" end
 
 -- A name as the game or a person writes it ("Lia Moon-Realm", "Lia Moon", "Lia-Realm", a link's colours around it):
 -- its name part, spaces made one, and its realm without spaces (nil when not given)
+local parsed, parsedSep, parsedN = {}, nil, 0
 function Id.Parse(text)
   if not Readable(text) then return nil end
+  local sep = Id.Sep()
+  if sep ~= parsedSep or parsedN > 20000 then parsed, parsedSep, parsedN = {}, sep, 0 end
+  local kept = parsed[text]
+  if kept then return kept[1], kept[2] end
+  local name, realm = Id.ParseNow(text)
+  parsed[text] = { name, realm }
+  parsedN = parsedN + 1
+  return name, realm
+end
+function Id.ParseNow(text)
   text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
   local name, realm = text:match("^([^%-]*)%-(.*)$")
   if not name then name = text end
@@ -67,7 +88,16 @@ function Id.Parse(text)
 end
 
 -- Is this a whole name, first name and surname ("Lia Moon")? Anywhere without surnames, any name is.
+local wholeKept, wholeSep, wholeSur, wholeN = {}, nil, nil, 0
 function Id.IsWhole(text)
+  if not Readable(text) then return false end
+  local sep, sur = Id.Sep(), Id.Surnames()
+  if sep ~= wholeSep or sur ~= wholeSur or wholeN > 20000 then wholeKept, wholeSep, wholeSur, wholeN = {}, sep, sur, 0 end
+  local v = wholeKept[text]
+  if v == nil then v = Id.IsWholeNow(text); wholeKept[text] = v; wholeN = wholeN + 1 end
+  return v
+end
+function Id.IsWholeNow(text)
   local name = Id.Parse(text)
   if not name then return false end
   if not Id.Surnames() then return true end
