@@ -1,4 +1,4 @@
--- Clara Combo Points - a new rank of a spell, just learned, takes the place of the rank just below
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - a new rank of a spell, just learned, takes the place of the rank just below
 -- it on the action bars: only the buttons holding that rank (the highest known until then), and
 -- only at that moment. A lower rank put on a bar on purpose (downranking) is never touched, nor a
 -- button changed afterwards. Out of combat (the game moves no action then: done when it ends),

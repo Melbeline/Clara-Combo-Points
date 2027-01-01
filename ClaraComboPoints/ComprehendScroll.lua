@@ -1,4 +1,4 @@
--- Clara Combo Points - a right click on a scroll to comprehend, in the bags, casts Comprehend Scroll on it: mages only
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - a right click on a scroll to comprehend, in the bags, casts Comprehend Scroll on it: mages only
 -- (no other class has the spell), one click, one cast, on that scroll. The game's own secure button does it (its spell,
 -- and the item it aims at: target-bag, target-slot), laid over the scroll while its tooltip shows and no modifier is
 -- held. Every other click goes through it to the bag's own button: a left click picks the scroll up (or drags it), a

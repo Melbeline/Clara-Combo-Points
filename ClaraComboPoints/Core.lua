@@ -1,4 +1,4 @@
--- Clara Combo Points
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points
 -- HUD for every class of WoW Forever: combo points on the top row (rogues, druids), energy or
 -- rage (rogues, druids, warriors), mana and health bars, and up to three rows of icons above
 -- and below.

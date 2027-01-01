@@ -1,4 +1,4 @@
-local _, ClaraNS = ... -- (Clara Combo Points: DialogKey built in, QoL.lua)
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; local _, ClaraNS = ... -- (Clara Combo Points: DialogKey built in, QoL.lua)
 if not (type(ClaraNS) == "table" and ClaraNS.DialogKeyRuns) then return end
 --- @class DialogKeyNS
 local ns = ClaraNS.DialogKeyPrivate -- (its own table: Clara's is the one `...` gives)

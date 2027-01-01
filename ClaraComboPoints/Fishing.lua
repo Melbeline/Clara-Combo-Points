@@ -1,4 +1,4 @@
--- Clara Combo Points (the same file in Easy Fishing, the standalone addon) - one key to fish, with the keyboard and
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points (the same file in Easy Fishing, the standalone addon) - one key to fish, with the keyboard and
 -- mouse (no gamepad mode): its key binding (Esc > Options > Keybindings > Clara Combo Points, or Easy Fishing: Fish /
 -- Reel in) casts Fishing; while
 -- the line is out, the same key is the game's own Interact Key (INTERACTTARGET), which reels in

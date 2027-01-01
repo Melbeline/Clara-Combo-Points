@@ -1,4 +1,4 @@
-local _, ClaraNS = ... -- (Clara Combo Points: DialogKey built in, QoL.lua)
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; local _, ClaraNS = ... -- (Clara Combo Points: DialogKey built in, QoL.lua)
 if not (type(ClaraNS) == "table" and ClaraNS.DialogKeyRuns) then return end
 local name = "DialogKey_Numy" -- (its own addon's name: only one of the two runs)
 --- @class DialogKeyNS

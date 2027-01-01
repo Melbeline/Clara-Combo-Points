@@ -12,6 +12,7 @@
 ## IconTexture: Interface\Icons\Ability_Rogue_Eviscerate
 # (ClaraLeaPlusDB, ClaraNodeSightDB, ClaraDynamicCamDB, ClaraXToLevelDB: not built in here, kept for the full version)
 
+Timing.lua
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
 Libs\AceDB-3.0\AceDB-3.0.lua

@@ -1,4 +1,4 @@
--- Clara Combo Points - a recipe on the action bars. The made item's icon at the top of a recipe in the professions
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - a recipe on the action bars. The made item's icon at the top of a recipe in the professions
 -- window (and, with ClassicUI, the icon of its old trade skill window), dragged, puts the recipe's own spell on the
 -- cursor, as Classic 1.15.9's macro does it (/run C_Spell.PickupSpell(<recipe>)): dropped on a bar, it is the game's
 -- own button for that spell (its icon, its tooltip, its cooldown), and a click casts it: the item made, as the

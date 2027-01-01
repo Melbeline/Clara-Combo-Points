@@ -1,4 +1,4 @@
--- Clara Combo Points - in the game's group finder (Looking For Group, right click on the eye by the
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - in the game's group finder (Looking For Group, right click on the eye by the
 -- minimap), the zone where each listed player (a group's leader) is, on a third line under the
 -- name and the activity: the name and the activity lifted a little so the three fit in the row. As
 -- the game gives it with the listing. On by default; a box turns it off (Leatrix Plus's Interface

@@ -1,4 +1,4 @@
--- Clara Combo Points - poisons for rogues.
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - poisons for rogues.
 --   * In the professions window, on a Poisons recipe: two buttons with the poison's icon at the foot of the recipe, the
 --     main hand's and the off hand's; dragged to an action bar, each becomes a macro of the character's ("/use" the
 --     poison, "/use 16" or "/use 17") that puts that poison on that hand. Out of combat (the game makes no macro in one).

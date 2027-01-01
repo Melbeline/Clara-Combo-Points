@@ -1,4 +1,4 @@
--- Clara Combo Points - ClassicAggroHighlight (1.3.3, by dev7355608, MIT), built in (QoL.lua): who has aggro, on the
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - ClassicAggroHighlight (1.3.3, by dev7355608, MIT), built in (QoL.lua): who has aggro, on the
 -- game's raid-style frames (party and raid, their pets too), in the threat color: yellow (about to take it), orange
 -- (has it, not first), red (has it). Only in a group: alone (Solo Raid Frame's frame), none.
 --

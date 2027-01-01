@@ -1,4 +1,4 @@
--- Clara Combo Points - Free for All at the group's forming, between Clara players: as a group forms (the player
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - Free for All at the group's forming, between Clara players: as a group forms (the player
 -- alone before), once it holds only the player's own characters and players who have Clara, the group's leader's
 -- Clara sets Group Loot to Free for All. Once: then the loot method is the player's, and Clara changes it no more in
 -- this group, whoever comes or goes (a player without Clara joining later: the player decides), through reloads and

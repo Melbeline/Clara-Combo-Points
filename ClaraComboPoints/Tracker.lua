@@ -1,4 +1,4 @@
--- Clara Combo Points - buff, debuff and spell icons
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - buff, debuff and spell icons
 -- Up to three rows above the HUD (growing upward) and three below the bar (growing downward),
 -- 20 icons each. Warriors start with one row where the combo points would be: Sunder Armor,
 -- Demoralizing Shout, Hamstring, Battle Shout, Bloodrage.

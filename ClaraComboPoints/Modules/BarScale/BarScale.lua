@@ -1,4 +1,4 @@
--- Clara Combo Points - Bar scale: one slider for the action bars, the micro menu and the bags, all at
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Bar scale: one slider for the action bars, the micro menu and the bags, all at
 -- once (50 to 200 %). The game's frames keep their own scale (Edit Mode's size) times this one: each
 -- scaled from the point it is placed by, so the bars standing together stay together. With ClassicUI's
 -- classic bar, its band (bars, micro menu, bags) is sized by it instead (Modules/ClassicUI/Bar/Band.lua).

@@ -1,4 +1,4 @@
--- Clara Combo Points - a quest's log, to send it as it is: from the quest accepted to the quest handed in, everything
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - a quest's log, to send it as it is: from the quest accepted to the quest handed in, everything
 -- that tells the state of the action bars, the spells and the fights is written down, each line with its time. Asked
 -- by the user after the druid's Skyborne cat form quest (The Great Windborne Cat Spirit, 98404, at Moonglade): in a
 -- fight there the bars stayed on their page, only the bar shown worked, the spell book hid most spells and the bags'

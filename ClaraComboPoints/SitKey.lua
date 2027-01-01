@@ -1,4 +1,4 @@
--- Clara Combo Points - Shift+Space sits down (or stands up): the game's own Sit/Stand key (its binding command, as
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - Shift+Space sits down (or stands up): the game's own Sit/Stand key (its binding command, as
 -- Esc > Options > Keybindings > Movement has it), through an override binding of this addon's: the player's own
 -- bindings left as they are (an override wins over them). On by default, and kept on whatever is bound to the key at
 -- login. A key the player binds to Shift+Space themselves, in the game's key bindings (its settings open), wins: the

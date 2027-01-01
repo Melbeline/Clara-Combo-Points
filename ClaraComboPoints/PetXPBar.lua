@@ -1,4 +1,4 @@
--- Clara Combo Points - the pet's experience bar once the player's is gone. At the level cap (the game hides the
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the pet's experience bar once the player's is gone. At the level cap (the game hides the
 -- player's experience bar) with a pet that still earns experience (a hunter's below its own cap), the same bar as the
 -- player's (the game's experience bar look: its fill, its background, its size and place, its text shown as the game's
 -- "xpBarText" option says) shows the pet's experience instead, its text the pet's only ("Pet XP: 20/52450 (0%)").

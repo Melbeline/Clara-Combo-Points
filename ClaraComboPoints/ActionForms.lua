@@ -1,4 +1,4 @@
--- Clara Combo Points - on the game's own action bars, a spell that needs a form, a stance or stealth (Enrage: Bear
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - on the game's own action bars, a spell that needs a form, a stance or stealth (Enrage: Bear
 -- Form; Revenge: Defensive Stance; Ambush: Stealth; Pounce: Cat Form, then Prowl) takes what it needs first, as the
 -- HUD's icons do (Clicks.lua: the same reading of what a spell needs, from its tooltip): a press casts the form, the
 -- next one the spell (one press, one action: the game's rule). When all is there, the button is the game's own as it

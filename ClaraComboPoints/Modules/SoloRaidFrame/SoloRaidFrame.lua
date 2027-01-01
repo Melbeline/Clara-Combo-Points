@@ -1,4 +1,4 @@
--- Clara Combo Points - Solo Raid Frame NV 2.6 (by Spridan), built in (QoL.lua): the game's raid-style
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - Solo Raid Frame NV 2.6 (by Spridan), built in (QoL.lua): the game's raid-style
 -- party frame (CompactPartyFrame) kept shown while not in a group, so one's own frame is there solo
 -- too. In a group, the game's own rule (left alone). No setting of its own. Solo Raid Frame's standalone
 -- addon is turned off for the character while this one runs.

@@ -1,4 +1,4 @@
--- Clara Combo Points - the rares on the world map. An icon (a skull) on each rare's main spot on the map shown (its
+local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - the rares on the world map. An icon (a skull) on each rare's main spot on the map shown (its
 -- spots: RareSpots.lua; the rares: Rares.lua), its other spots (where it walks) as small marks while the mouse is on it;
 -- its tooltip (name, level, map, coordinates); a click puts the game's map pin there and tracks it, a right-click hides
 -- that rare. A button on the map, under the game's own round ones at its top right: a click shows the rares or not, a

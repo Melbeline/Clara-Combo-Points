@@ -1,4 +1,4 @@
--- Clara Combo Points - the main action bar's page arrows and number on its right, as in Classic 1.15.9 (after the 12th
+local C_Timer = ClaraTimerProxy or C_Timer; -- Clara Combo Points - the main action bar's page arrows and number on its right, as in Classic 1.15.9 (after the 12th
 -- button), instead of on its left where WoW Forever's bar has them. A box on Clara's page switches between the two (on
 -- the right by default). Moved out of combat only (the bar's frames are the game's: never touched in a fight), again
 -- after Edit Mode lays the bar out, and back to the game's own place when unticked. ClassicUI's bar (its own arrows,

@@ -1,4 +1,4 @@
--- Clara Combo Points - WoW Forever's blue dots.
+local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points - WoW Forever's blue dots.
 --   The Legacy Challenges window's categories: a dot on each category holding a challenge earned and not viewed yet,
 --   and on its parents (a folded category shows its children's), as the Legacy button's dot says one is waiting. The
 --   game works its categories out once, as it loads (Blizzard_LegacyChallengeTracker), when the parents of a category
