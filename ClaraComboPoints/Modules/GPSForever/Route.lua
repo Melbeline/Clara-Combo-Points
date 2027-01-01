@@ -50,7 +50,7 @@ local function legText(leg, last, info)
   elseif m == "hearth" then
     return "Use your Hearthstone (" .. (info and info.place or last.name) .. ")"
   elseif m == "teleport" then
-    return "Cast " .. (info and info.spell or last.name)
+    return ((info and info.itemID) and "Use " or "Cast ") .. (info and info.spell or last.name)
   end
   return last.name
 end

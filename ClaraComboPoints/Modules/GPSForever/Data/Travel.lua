@@ -124,10 +124,17 @@ ns.TELEPORTS = {
 	{ 3566, 1, 283.4, -965.0, 1456, "Thunder Bluff" },
 	{ 3567, 1, -4221.5, 1469.8, 1454, "Orgrimmar" },
 	{ 18960, 1, -2679.8, 7991.9, 1450, "Nighthaven" },
-	{ 23442, 1, -4658.1, 6755.3, 1452, "Everlook" },
-	{ 23442, 1, -4658.1, 6755.3, 1452, "Everlook" },
-	{ 23453, 1, -3825.2, -7109.1, 1446, "Gadgetzan" },
-	{ 23453, 1, -3825.2, -7109.1, 1446, "Gadgetzan" },
+}
+
+-- teleport items (Clara): { itemID, inst, x, y, zone, city, level }. The engineers' two (their skill asked by the
+-- game: C_Item.IsUsableItem says no without it) and WoW Forever's own, for everyone from level 55; the places are the
+-- engineers' teleports' (spells 23442 and 23453). Mt. Hyjal's (260821, 260823) and the SAF-T Teleport (260830) left
+-- out: where they lead is not in this data.
+ns.TELEPORT_ITEMS = {
+	{ 18984, 1, -4658.1, 6755.3, 1452, "Everlook", 0 },    -- Dimensional Ripper - Everlook
+	{ 260820, 1, -4658.1, 6755.3, 1452, "Everlook", 55 },  -- SAF-T Emergency Ripper: Everlook
+	{ 18986, 1, -3825.2, -7109.1, 1446, "Gadgetzan", 0 },  -- Ultrasafe Transporter: Gadgetzan
+	{ 260819, 1, -3825.2, -7109.1, 1446, "Gadgetzan", 55 }, -- EZ-Thro Field Transporter: Gadgetzan
 }
 
 ns.ZONE_NAMES = {
