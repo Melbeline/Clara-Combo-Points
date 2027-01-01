@@ -5,10 +5,10 @@
 ## Notes-deDE: Clara Combo Points (Combopunkte, Energie, Wut, Mana und Gesundheit mit Buff-/Debuff-Symbolen, für alle Klassen) und eingebaute Funktionen anderer Addons (WoW Forever). /clara oder /cl
 ## Author: Melbeline
 ## Version: 1.7.0
-## SavedVariables: ClaraComboPointsDB, ClaraLeaPlusDB, ClaraWSTDB, ClaraNodeSightDB, ClaraDynamicCamDB, ClaraDialogKeyDB, ClaraXToLevelDB, ClaraMinimapDrawerDB, ClaraMailDB, ClaraClassicUIDB, ClaraTullaRangeDB, ClaraNamesDB, ClaraTooltipAnchorDB, ClaraIdTipDB, ClaraEnhancedRaidFramesDB, ClaraDoesItDieDB, WT_WeaponGrouping, WT_ShowKnownWeaponSkills, WT_SpellDisplay, WT_SideBySide, WT_ScrollTwoPages, WT_FloatingFramePoint, WT_WaypointProvider, WT_ProfessionTabPosition, ClaraCraftDB, ClaraSyncDB, ClaraSyncIncoming, ClaraMoneyDB, ClaraLFGForeverDB, ClaraPricesDB, ClaraPriceHistoryDB, ClaraWaterShieldDB, ClaraLunaDB, ClaraSavedChatDB, ClaraSavedProfsDB
+## SavedVariables: ClaraComboPointsDB, ClaraLeaPlusDB, ClaraWSTDB, ClaraNodeSightDB, ClaraDynamicCamDB, ClaraDialogKeyDB, ClaraXToLevelDB, ClaraMinimapDrawerDB, ClaraMailDB, ClaraClassicUIDB, ClaraTullaRangeDB, ClaraNamesDB, ClaraTooltipAnchorDB, ClaraIdTipDB, ClaraEnhancedRaidFramesDB, ClaraDoesItDieDB, WT_WeaponGrouping, WT_ShowKnownWeaponSkills, WT_SpellDisplay, WT_SideBySide, WT_ScrollTwoPages, WT_FloatingFramePoint, WT_WaypointProvider, WT_ProfessionTabPosition, ClaraCraftDB, ClaraSyncDB, ClaraSyncIncoming, ClaraMoneyDB, ClaraLFGForeverDB, ClaraPricesDB, ClaraPriceHistoryDB, ClaraWaterShieldDB, ClaraLunaDB, ClaraSavedChatDB, ClaraSavedProfsDB, ClaraGPSDB
 ## SavedVariablesPerCharacter: ClaraClassicUICharDB, WT_LearnedPetAbilities, WT_NeedsToOpenBeastTraining, WT_IgnoredSpells, WT_PriceFaction, WT_HideWeaponSkillSwitcher, WT_Crafting, ClaraLFGForeverCharDB, ClaraChatHistoryDB
 ## LoadSavedVariablesFirst: true
-## OptionalDeps: Leatrix_Plus, TipTac, Cheese, WeaponSwingTimer, BuyEmAllClassic, NodeSight, DynamicCam, DialogKey_Numy, XToLevel, MinimapDrawer, tullaRange, idTip, SoloRaidFrameNV, ClassicAggroHighlight, EnhancedRaidFrames, DoesItDie, WhatsTraining, LFGForever, LOF, Auctionator, ReverseEngineering, ClassicUIForever, ElvUI, EasyFrames, Glass, WaterShieldTracker, LunaUnitFrames
+## OptionalDeps: Leatrix_Plus, TipTac, Cheese, WeaponSwingTimer, BuyEmAllClassic, NodeSight, DynamicCam, DialogKey_Numy, XToLevel, MinimapDrawer, tullaRange, idTip, SoloRaidFrameNV, ClassicAggroHighlight, EnhancedRaidFrames, DoesItDie, WhatsTraining, LFGForever, LOF, Auctionator, ReverseEngineering, ClassicUIForever, ElvUI, EasyFrames, Glass, WaterShieldTracker, LunaUnitFrames, GPSForever
 ## Category: UI
 ## IconTexture: Interface\Icons\Ability_Rogue_Eviscerate
 
@@ -500,6 +500,31 @@ Modules\ChatLook\ChatLook.lua
 Modules\ChatFilter\ChatFilter.lua
 Modules\TooltipTarget\TooltipTarget.lua
 ItemCompare.lua
+Modules\GPSForever\Bootstrap.lua
+Modules\GPSForever\Libs\HereBeDragons\HereBeDragons-2.0.lua
+Modules\GPSForever\Libs\HereBeDragons\HereBeDragons-Pins-2.0.lua
+Modules\GPSForever\Geo.lua
+Modules\GPSForever\Terrain.lua
+Modules\GPSForever\Graph.lua
+Modules\GPSForever\Route.lua
+Modules\GPSForever\Roads.lua
+Modules\GPSForever\Follow.lua
+Modules\GPSForever\QuestPick.lua
+Modules\GPSForever\Data\Exits.lua
+Modules\GPSForever\Data\Roads.lua
+Modules\GPSForever\Data\Transports.lua
+Modules\GPSForever\Data\Travel.lua
+Modules\GPSForever\Data\Terrain.lua
+Modules\GPSForever\Pos.lua
+Modules\GPSForever\Flights.lua
+Modules\GPSForever\Core.lua
+Modules\GPSForever\Arrow.lua
+Modules\GPSForever\MapLine.lua
+Modules\GPSForever\MiniDots.lua
+Modules\GPSForever\QuestNav.lua
+Modules\GPSForever\Sync.lua
+Modules\GPSForever\UI.lua
+Modules\GPSForever\QuestWindow.lua
 Modules\WaterShieldTracker\WaterShieldTracker.lua
 Modules\SoloRaidFrame\SoloRaidFrame.lua
 Modules\AggroHighlight\AggroHighlight.lua
