@@ -11,7 +11,7 @@ local C_Timer = ClaraTimerProxy or C_Timer; local hooksecurefunc = ClaraHookProx
 --   live, between characters online at the same time: a hidden chat channel only the player's characters join
 --   (its name from a key they share), and whispers to the ones online it does not reach (the friends list's, and
 --   the player's own on their other accounts, which the friends list checks for it). A change goes out at
---   once (a character's bags at most every half minute); when two meet, each sends what the other lacks,
+--   once (a character's bags at most every two minutes); when two meet, each sends what the other lacks,
 --   their entries compared in small batches. Every message is signed with the key;
 --   between sessions: the Windows script (Synchro\ClaraSync.ps1) writes the other WoW accounts' data
 --   into this one's saved file (ClaraSyncIncoming), merged here at login.
@@ -37,7 +37,7 @@ local floor, max = math.floor, math.max
 local PREFIX = "ClaraSync"
 local PART = 230              -- a message's text, at most (the game takes 255 with our marks)
 local HELLO_AGAIN = 60        -- the same character greeted at most this often
-local CHAR_EVERY = 30         -- a character's bags sent at most this often
+local CHAR_EVERY = 120        -- a character's bags sent at most this often (the bank closed: at once)
 local SEND_EVERY = 0.12       -- between two messages
 local CHUNK = 150             -- entries in one message, at most (a scan's prices: several messages)
 local THROTTLED = { [3] = true, [8] = true, [11] = true } -- (the game's SendAddonMessageResult: throttled, locked)
@@ -370,7 +370,7 @@ if Gd then
       if Gd.Changed then Gd.Changed() end
     end,
   }
-  K.g = { buckets = 4, every = 30, -- (gold changes often: sent at most every half minute)
+  K.g = { buckets = 4, every = 120, -- (gold changes often: sent at most every two minutes)
     keys = function(d, out)
       for key in pairs(d.money.chars) do out[key] = true end
       for key in pairs(d.money.gone) do out[key] = true end
@@ -833,7 +833,34 @@ S.NativeZip = NativeZip -- (for the tests and the report)
 local ZIP = "~"
 S.zip = {}     -- character -> true: its Clara reads the compressed form (its last hello said so)
 S.zipName = {} -- the same, by the lower-case name whispered to
-function S.CanZip(to)
+-- The game's own form (NATIVE): compressed and written out by the game itself (C_EncodingUtil's CompressString and
+-- EncodeBase64), read back the same way: microseconds where LibDeflate's Lua took a second for a character's stock.
+-- Said in each hello (n); sent only to Claras that said it, the others get LibDeflate's form as before.
+local NATIVE = "!"
+S.native = {}     -- character -> true: its Clara reads the game's own form
+S.nativeName = {} -- the same, by the lower-case name whispered to
+local function NativeHere()
+  return EU and type(EU.CompressString) == "function" and type(EU.DecompressString) == "function"
+    and type(EU.EncodeBase64) == "function" and type(EU.DecodeBase64) == "function" or false
+end
+S.NativeHere = NativeHere
+local function Reads(to, byKey, byName, peers)
+  if to then return byName[tostring(to):lower()] == true end
+  local any = false
+  for key, at in pairs(S.seen or {}) do
+    if type(at) == "number" and GetTime() - at < (S.PRESENT or 150) then
+      if not byKey[key] then return false end
+      any = true
+    end
+  end
+  for _, peer in ipairs(peers or (Peers and Peers()) or {}) do
+    if not byName[tostring(peer):lower()] then return false end
+    any = true
+  end
+  return any
+end
+function S.CanNative(to, peers) return NativeHere() and Reads(to, S.native, S.nativeName, peers) end
+function S.CanZip(to, peers)
   if not Deflate then return false end
   if to then return S.zipName[tostring(to):lower()] == true end
   -- (the hidden channel and the characters whispered with it: each one heard online must read it, and each one
@@ -845,7 +872,7 @@ function S.CanZip(to)
       any = true
     end
   end
-  for _, peer in ipairs(Peers and Peers() or {}) do
+  for _, peer in ipairs(peers or (Peers and Peers()) or {}) do
     if not S.zipName[tostring(peer):lower()] then return false end
     any = true
   end
@@ -862,10 +889,20 @@ local function Send(msg, to, unsigned)
   Id.Stamp(msg)
   if not unsigned then msg.a = msg.a or (Gd and Gd.db and Gd.db.me) or nil end
   local text
+  if msg.t == "H" and NativeHere() then msg.n = 1 end -- (this one reads the game's own form)
   local raw = ns.Serialize(msg)
   -- (a hello always in the base64 form: any Clara reads it, an older one too, and learns this one is here)
-  local zipped = not unsigned and raw and msg.t ~= "H" and S.CanZip(to)
-  if zipped then
+  -- (the characters whispered with the channel: looked for once a message, through every character of the gold tracker)
+  local peers = not to and Peers and Peers() or nil
+  local zipped = not unsigned and raw and msg.t ~= "H" and S.CanZip(to, peers)
+  if not unsigned and raw and msg.t ~= "H" and S.CanNative(to, peers) then
+    local ok, packed = pcall(function() return EU.EncodeBase64(EU.CompressString(raw)) end)
+    if ok and type(packed) == "string" and packed ~= "" then
+      text = NATIVE .. Hex(Hash(sdb.key .. packed)) .. packed
+      zipped = true
+    end
+  end
+  if zipped and not text then
     local ok, packed = pcall(function() return Deflate:EncodeForWoWAddonChannel(Compress(raw)) end)
     if ok and type(packed) == "string" then text = ZIP .. Hex(Hash(sdb.key .. packed)) .. packed else zipped = false end
   end
@@ -884,7 +921,7 @@ local function Send(msg, to, unsigned)
       Push(part, "WHISPER", to)
     else
       if channelId then Push(part, "CHANNEL", tostring(channelId)) end
-      for _, peer in ipairs(Peers and Peers() or {}) do Push(part, "WHISPER", peer) end
+      for _, peer in ipairs(peers or {}) do Push(part, "WHISPER", peer) end
     end
   end
 end
@@ -1192,7 +1229,7 @@ local function OnEntries(list, kind)
   if any then Changed() end
 end
 
--- A change here: out at once (a character's stock at most every half minute)
+-- A change here: out at once (a character's stock at most every two minutes)
 local pending, timers, waiting = {}, {}, {}
 S.WAIT_AT_MOST = 600
 local FlushNow
@@ -1240,9 +1277,18 @@ S.Touched = Touched
 local parts = {}   -- sender .. id -> { n, got, list }
 
 local function Handle(sender, chatType, text)
-  local zipped = text:sub(1, 1) == ZIP
+  local native = text:sub(1, 1) == NATIVE
+  local zipped = native or text:sub(1, 1) == ZIP
   local tag, payload, msg
-  if zipped then
+  if native then
+    tag, payload = text:sub(2, 7), text:sub(8)
+    if not (NativeHere() and myKey) or tag ~= Hex(Hash(myKey .. payload)) then return end
+    local ok, raw = pcall(function()
+      local packed = EU.DecodeBase64(payload)
+      return packed and EU.DecompressString(packed)
+    end)
+    msg = ok and type(raw) == "string" and ns.Deserialize(raw) or nil
+  elseif zipped then
     -- (compressed: read only once signed with the key, nothing undone for anyone else)
     tag, payload = text:sub(2, 7), text:sub(8)
     if not (Deflate and myKey) or tag ~= Hex(Hash(myKey .. payload)) then return end
@@ -1296,6 +1342,9 @@ local function Handle(sender, chatType, text)
     S.zip[key] = reads
     local whole = WhisperTo(key)
     if whole then S.zipName[whole:lower()] = reads end
+    local readsNative = (msg.n == 1 or native) and true or nil
+    S.native[key] = readsNative
+    if whole then S.nativeName[whole:lower()] = readsNative end
   end
   Job(function()
     if msg.t == "H" then
@@ -1550,8 +1599,16 @@ S.MirrorFriends = MirrorFriends
 -- The player's characters on their other accounts, on this realm and in this world (the gold tracker's; one of another
 -- ruleset is never met here): checked by the friends list without being in it, so that the ones online the hidden
 -- channel does not reach are found and whispered to
+local ownKept
 local function OwnElsewhere()
+  -- (kept five seconds: the friends list asks for it every two seconds)
+  if ownKept and GetTime() - ownKept.at < 5 then
+    local copy = {}
+    for i, name in ipairs(ownKept.list) do copy[i] = name end
+    return copy
+  end
   local out = {}
+  ownKept = { at = GetTime(), list = out }
   if not (S.On() and Gd and Gd.db and Gd.db.chars) then return out end
   for _, rec in pairs(Gd.db.chars) do
     if type(rec) == "table" and rec.n and rec.s and rec.a and rec.a ~= Gd.db.me and OwnAccount(rec.a) and (rec.r or "") == (realm or "")
