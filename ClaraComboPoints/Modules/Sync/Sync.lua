@@ -114,9 +114,13 @@ function S.On() return sdb ~= nil and not sdb.off end
 ---------------------------------------------------------------------------
 -- Hashing (not a lock: it keeps out what is not ours)
 ---------------------------------------------------------------------------
+local Pause -- (the heavy work's pause, below: nothing outside it)
 local function Hash(s)
   local h = 5381
-  for i = 1, #s do h = (h * 33 + s:byte(i)) % 16777216 end
+  for i = 1, #s do
+    h = (h * 33 + s:byte(i)) % 16777216
+    if i % 4096 == 0 and Pause then Pause() end
+  end
   return h
 end
 S.Hash = Hash
@@ -133,7 +137,10 @@ local function Canon(v)
     return type(a) < type(b)
   end)
   local out = {}
-  for i, k in ipairs(keys) do out[i] = tostring(k) .. "=" .. Canon(v[k]) end
+  for i, k in ipairs(keys) do
+    out[i] = tostring(k) .. "=" .. Canon(v[k])
+    if i % 64 == 0 and Pause then Pause() end
+  end
   return "{" .. table.concat(out, ",") .. "}"
 end
 S.Canon = Canon
@@ -563,8 +570,10 @@ end
 -- more than half a second. A job runs at once; past its time (S.SLICE ms) it goes on in the frames after.
 S.SLICE = 5
 local jobs, jobNow, sliceAt = {}, nil, 0
+local jobLabel = setmetatable({}, { __mode = "k" })
+S.jobWorst = {} -- (kind of job -> its longest time in one frame, ms: /cl diag)
 local function Clock() return debugprofilestop and debugprofilestop() or 0 end
-local function Pause()
+function Pause()
   if jobNow and coroutine.running() == jobNow and Clock() - sliceAt > S.SLICE then coroutine.yield() end
 end
 local jobFrame = CreateFrame("Frame")
@@ -574,10 +583,15 @@ local function RunJobs()
   while jobs[1] do
     local co = jobs[1]
     jobNow = co
+    local t0 = Clock()
     local ok, err = coroutine.resume(co)
     jobNow = nil
+    local ms, label = Clock() - t0, jobLabel[co] or "?"
+    S.lastSlice = { label = label, ms = ms, at = GetTime() }
+    if ms > (S.jobWorst[label] or 0) then S.jobWorst[label] = ms end
     if not ok or coroutine.status(co) == "dead" then
       table.remove(jobs, 1)
+      jobLabel[co] = nil
       if not ok and geterrorhandler then geterrorhandler()(err) end
     else
       break -- (its time used: on in the next frame)
@@ -587,8 +601,10 @@ local function RunJobs()
   if jobs[1] then jobFrame:Show() else jobFrame:Hide() end
 end
 jobFrame:SetScript("OnUpdate", RunJobs)
-local function Job(fn)
-  jobs[#jobs + 1] = coroutine.create(fn)
+local function Job(fn, label)
+  local co = coroutine.create(fn)
+  jobs[#jobs + 1] = co
+  jobLabel[co] = label
   if #jobs == 1 and not jobNow then RunJobs() else jobFrame:Show() end
 end
 S.Job, S.Jobs = Job, function() return #jobs end -- (for the tests and the report)
@@ -642,9 +658,17 @@ end
 ---------------------------------------------------------------------------
 local function Bucket(key, n) return Hash(tostring(key)) % n + 1 end
 
+-- (a character's stock, its bank seen: tens of kilobytes to write out at each hello; kept by its time, which changes
+-- with it)
+local printKept = {}
 local function Print(key, kind, d)
+  local at = K[kind].stamp(d, key)
+  local kept = kind == "h" and at > 0 and printKept[key]
+  if kept and kept.at == at then return kept.text end
   local rec = K[kind].get(d, key)
-  return tostring(key) .. "=" .. K[kind].stamp(d, key) .. ":" .. Hash(rec and Canon(rec) or "-")
+  local text = tostring(key) .. "=" .. at .. ":" .. Hash(rec and Canon(rec) or "-")
+  if kind == "h" and at > 0 then printKept[key] = { at = at, text = text } end
+  return text
 end
 
 -- full: the kinds sent only as they change too (an update asked for: the recipes), never the heavy ones (the prices)
@@ -1053,7 +1077,7 @@ end
 
 local function Hello(to)
   if not S.On() then return end
-  Job(function() if S.On() then Send({ t = "H", d = S.Digests(), z = 1 }, to) end end)
+  Job(function() if S.On() then Send({ t = "H", d = S.Digests(), z = 1 }, to) end end, "hello sent")
 end
 S.Hello = Hello
 
@@ -1171,7 +1195,10 @@ end
 -- A change here: out at once (a character's stock at most every half minute)
 local pending, timers, waiting = {}, {}, {}
 S.WAIT_AT_MOST = 600
-local function Flush(kind, now)
+local FlushNow
+-- (sent as a job too: a character's stock, tens of kilobytes to write out and sign)
+local function Flush(kind, now) Job(function() FlushNow(kind, now) end, "sent " .. tostring(kind)) end
+function FlushNow(kind, now)
   timers[kind] = nil
   local d, k, list = Dbs(), K[kind], {}
   -- (a kind that waits: the prices, while the auction house is open, a scan going on; ten minutes at most)
@@ -1280,7 +1307,7 @@ local function Handle(sender, chatType, text)
     elseif msg.t == "W" then
       OnWanted(msg, chatType, key)
     end
-  end)
+  end, "received " .. tostring(msg.t) .. (msg.k and (" " .. tostring(msg.k)) or ""))
 end
 
 local function OnAddon(prefix, text, chatType, sender)
