@@ -7,6 +7,9 @@ local hooksecurefunc = ClaraHookProxy or hooksecurefunc; -- Clara Combo Points -
 -- way, and are left alone (no gear disenchanted from there). Not in a fight (the game moves no
 -- such button then). A box in the game's options (Esc > Options > AddOns > Clara Combo Points)
 -- turns it off.
+-- Disenchant mode: a line in the portrait's menu (at its very end, under Easy Fishing's Fishing part when it is
+-- there; enchanters only): while it is ticked, a plain left click on such an item disenchants it, no Alt needed.
+-- For this session only (off again at each login: no gear disenchanted by surprise later).
 
 local ADDON, ns = ...
 
@@ -14,6 +17,9 @@ local DISENCHANT = 13262
 local issecret = issecretvalue or function() return false end
 
 function ns:DisenchantClick() return not (self.sv and self.sv.disenchantClick == false) end
+
+local modeOn = false -- (the disenchant mode: this session only)
+function ns:DisenchantMode() return modeOn end
 
 local button = CreateFrame("Button", "ClaraDisenchantButton", UIParent, "SecureActionButtonTemplate")
 button:SetFrameStrata("TOOLTIP")
@@ -93,7 +99,8 @@ local function Yes(f, method)
 end
 
 local function Show()
-  if InCombatLockdown() or not ns:DisenchantClick() or not IsAltKeyDown() then return end
+  if InCombatLockdown() then return end
+  if not (modeOn or (ns:DisenchantClick() and IsAltKeyDown())) then return end
   local owner = last.owner
   if not (Yes(owner, "IsVisible") and Yes(owner, "IsMouseOver")) then return end
   if not (Known() and Disenchantable(last.bag, last.slot)) then return end
@@ -144,7 +151,7 @@ if GameTooltip and GameTooltip.SetBagItem then
       return
     end
     last.owner, last.bag, last.slot = owner, bag, slot
-    if ns:DisenchantClick() and Known() then events:RegisterEvent("MODIFIER_STATE_CHANGED") end
+    if (ns:DisenchantClick() or modeOn) and Known() then events:RegisterEvent("MODIFIER_STATE_CHANGED") end
     Show()
   end)
 end
@@ -158,16 +165,43 @@ events:SetScript("OnEvent", function(self, event, key, down)
       self:UnregisterEvent("MODIFIER_STATE_CHANGED") -- (off the bags: until the next item's tooltip)
       return
     end
-    if down == 1 then Show() else Hide() end
+    if down == 1 then Show() elseif not modeOn then Hide() end
   end
+end)
+
+function ns:SetDisenchantMode(on)
+  modeOn = on and true or false
+  if modeOn then Show() else Hide() end
+end
+
+-- Its line in the portrait's menu: added once the addons are loaded, so after theirs (Easy Fishing's Fishing part)
+local function MenuLine(owner, root)
+  if not (root and root.CreateCheckbox) then return end
+  if not (modeOn or Known()) then return end
+  local L = ns.L or {}
+  local line = root:CreateCheckbox(L.MENU_DISENCHANT_MODE or "Disenchant mode", function() return modeOn end,
+    function() ns:SetDisenchantMode(not modeOn) end)
+  if line and line.SetTooltip then
+    line:SetTooltip(function(tooltip)
+      GameTooltip_SetTitle(tooltip, L.MENU_DISENCHANT_MODE or "Disenchant mode")
+      GameTooltip_AddNormalLine(tooltip, L.DISENCHANT_MODE_TIP or "")
+    end)
+  end
+end
+ns.DisenchantMenuLine = MenuLine -- (for the tests)
+local menuWait = CreateFrame("Frame")
+menuWait:RegisterEvent("PLAYER_ENTERING_WORLD")
+menuWait:SetScript("OnEvent", function(self)
+  self:UnregisterAllEvents()
+  if Menu and Menu.ModifyMenu then Menu.ModifyMenu("MENU_UNIT_SELF", MenuLine) end
 end)
 
 -- For the mouse report (/cl souris): where Alt + click stands
 function ns:DisenchantReport()
   local owner = last.owner
   local name = owner and owner.GetName and owner:GetName() or (owner and "?" or "none")
-  return ("Alt-click disenchant: box %s, Disenchant known %s, last bag item %s (%s, %s), disenchantable %s, Alt %s, its button %s"):format(
+  return ("Alt-click disenchant: box %s, Disenchant known %s, last bag item %s (%s, %s), disenchantable %s, Alt %s, its button %s, disenchant mode %s"):format(
     tostring(ns:DisenchantClick()), tostring(Known()), tostring(name), tostring(last.bag), tostring(last.slot),
     tostring(last.bag and Disenchantable(last.bag, last.slot) or false), tostring(IsAltKeyDown and IsAltKeyDown() or false),
-    button:IsShown() and "shown" or "hidden")
+    button:IsShown() and "shown" or "hidden", tostring(modeOn))
 end
